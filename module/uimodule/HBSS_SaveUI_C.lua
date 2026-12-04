@@ -1,8 +1,8 @@
 local SaveUI = {
     Folder = "Gravel_Saves/assets",
     FileName = "SavedUI.json",
-    CurrentTheme = "Dark",
-    CurrentTransparency = 0.15,
+    CurrentTheme = "Monochrome",
+    CurrentTransparency = 0,
     TextCursor1 = "_",
     TextCursor2 = "  ",
     NotifEnabled = true,
@@ -368,7 +368,7 @@ function SaveUI:setNotif(value)
 end
 
 function SaveUI:reset()
-    self.CurrentTheme = "Dark"
+    self.CurrentTheme = "Monochrome"
     self.CurrentTransparency = 0.15
     self.TextCursor1 = "_"
     self.TextCursor2 = "  "
