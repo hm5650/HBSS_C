@@ -1,14 +1,27 @@
 -- BLLEHHH >:P
 local _cr = cloneref or function(x) return x end
 local function svc(n) return _cr(game:GetService(n)) end
+local function gsndname(tag)
+    local ok, n = pcall(function()
+        return getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.rngifynames.instname(tag)
+    end)
+    if ok and type(n) == "string" then return n end
+    local t = {}
+    for i = 1, 4 do
+        local d = { tostring(math.random(1, 9)) }
+        for j = 2, math.random(6, 12) do d[j] = tostring(math.random(0, 9)) end
+        t[i] = table.concat(d)
+    end
+    return table.concat(t, "_")
+end
 
 local BMG = {
     Folder = "Gravel_Saves/assets",
     FileName = "SavedBMG.json",
     CustomIdsFile = "StoredAssetIDs.json",
-    CurrentMusicId = "132061315707843",
-    CurrentTitle = "Kazio Knight",
-    SelectedMusicIds = { "132061315707843" },
+    CurrentMusicId = "nnbshop.mp3",
+    CurrentTitle = "NNB - Shop",
+    SelectedMusicIds = { "nnbshop.mp3" },
     Volume = 1,
     Pitch = 1,
     MusicStrength = 1,
@@ -16,6 +29,7 @@ local BMG = {
     CustomMusicIds = {},
     PresetMusicIds = {
 --        { id = "", title = "" },
+        { id = "nnbshop.mp3", title = "NNB - Shop", file = "nnbshop.mp3", url = "https://github.com/hm5650/HBSS_C/raw/refs/heads/main/assets/nnbshop.mp3" },
         { id = "132061315707843", title = "Kazio Knight" },
         { id = "9048375035", title = "All Dropping" },
         { id = "120187702909985", title = "Still Alive" },
@@ -212,7 +226,7 @@ function BMG:getSelectedValue()
     if current then
         return current.title .. " (" .. current.id .. ")"
     end
-    return "Kazio Knight (132061315707843)"
+    return "NNB - Shop (nnbshop.mp3)"
 end
 
 function BMG:getSelectedValues()
@@ -424,20 +438,11 @@ function BMG:playNext()
     self:playCurrent()
 end
 
-function BMG:playCurrent()
-    self:stop()
-
-    if not self.IsPlaying then
-        return
-    end
-
-    if not self.CurrentMusicId or self.CurrentMusicId == "" or #self.SelectedMusicIds == 0 then
-        return
-    end
-
+function BMG:_startSound(soundId)
     pcall(function()
         local snd = Instance.new("Sound")
-        snd.SoundId = "rbxassetid://" .. self.CurrentMusicId
+        snd.Name = gsndname("bgm_sound")
+        snd.SoundId = soundId
         snd.Volume = self.Volume
         snd.PlaybackSpeed = self.Pitch
         snd.Looped = (#self.SelectedMusicIds <= 1)
@@ -451,6 +456,55 @@ function BMG:playCurrent()
             end
         end)
     end)
+end
+
+function BMG:playCurrent()
+    self:stop()
+
+    if not self.IsPlaying then
+        return
+    end
+
+    if not self.CurrentMusicId or self.CurrentMusicId == "" or #self.SelectedMusicIds == 0 then
+        return
+    end
+
+    local wanted = self.CurrentMusicId
+    local item = self:getMusicIdById(wanted)
+    local soundId
+    if item and item.file then
+        soundId = self._assetCache[item.file]
+        if not soundId then
+            task.spawn(function()
+                local got = self:_ensureFile(item)
+                if not got then
+                    local t = 0
+                    while not self._assetCache[item.file] and self._downloading[item.file] and t < 30 do
+                        task.wait(0.5)
+                        t = t + 0.5
+                    end
+                    got = self._assetCache[item.file]
+                end
+                if self.IsPlaying and self.CurrentMusicId == wanted and not self._sound then
+                    if got then
+                        self:_startSound(got)
+                    else
+                        for _, preset in ipairs(self.PresetMusicIds) do
+                            if not preset.file then
+                                self:_startSound("rbxassetid://" .. preset.id)
+                                break
+                            end
+                        end
+                    end
+                end
+            end)
+            return
+        end
+    else
+        soundId = "rbxassetid://" .. self.CurrentMusicId
+    end
+
+    self:_startSound(soundId)
 end
 
 function BMG:stop()
@@ -623,7 +677,7 @@ function BMG:_ensureFile(item)
     if not isfile(path) then
         if self._downloading[file] then return nil end
         self._downloading[file] = true
-        local url = "https://github.com/hm5650/HBSS" .. suffix() .. "/raw/refs/heads/main/assets/" .. file
+        local url = item.url or ("https://github.com/hm5650/HBSS" .. suffix() .. "/raw/refs/heads/main/assets/" .. file)
         local body
         local req = request or http_request or (syn and syn.request)
         if req then
@@ -688,6 +742,7 @@ function BMG:playBank(kind, part)
     local vol = self[b.volume]
     pcall(function()
         local s = Instance.new("Sound")
+        s.Name = gsndname("hitdeath_sound")
         s.SoundId = soundId
         s.Volume = vol
         local holder = svc("SoundService")
@@ -699,6 +754,7 @@ function BMG:playBank(kind, part)
             s.RollOffMaxDistance = (range and range > 0) and math.max(range, 9) or 500
             if kind == "death" then
                 emitter = Instance.new("Part")
+                emitter.Name = gsndname("sound_emitter")
                 emitter.Anchored = true
                 emitter.CanCollide = false
                 emitter.CanQuery = false
