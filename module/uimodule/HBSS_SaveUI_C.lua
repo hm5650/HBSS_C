@@ -6,7 +6,8 @@ local SaveUI = {
     TextCursor1 = "_",
     TextCursor2 = "  ",
     NotifEnabled = true,
-    AnimMode = "ASCII",
+    AnimModes = {"ASCII"},
+    ReactionMethod = "Spectrum",
     _initialized = false,
     _windUI = nil,
     _config = nil
@@ -37,8 +38,15 @@ function SaveUI:init(windUI, config)
         self.NotifEnabled = config.notif
     end
 
-    if config and config.Gradow and config.Gradow.animMode then
-        self.AnimMode = config.Gradow.animMode
+    if config and config.Gradow then
+        if config.Gradow.anims then
+            self:setAnimMode(config.Gradow.anims)
+        elseif config.Gradow.animMode then
+            self:setAnimMode(config.Gradow.animMode)
+        end
+        if config.Gradow.ascii and config.Gradow.ascii.reactionMethod then
+            self:setReaction(config.Gradow.ascii.reactionMethod)
+        end
     end
 
     self._initialized = true
@@ -71,7 +79,9 @@ function SaveUI:save(theme, transparency)
         textcursor = self:getTextCursor1(),
         textcursor2 = self:getTextCursor2(),
         notif = self:getNotif(),
-        animMode = self:getAnimMode(),
+        animModes = self:getAnimMode(),
+        animMode = self:getAnimMode()[1] or "Off",
+        reactionMethod = self:getReaction(),
         savedAt = os.time()
     }
 
@@ -184,7 +194,8 @@ function SaveUI:load()
             self._config.Gradow.uiThemeSave.CurrentTransparency = self.CurrentTransparency
         end
     end)
-    self:applyAnimMode(decoded.animMode)
+    self:applyAnimMode(decoded.animModes ~= nil and decoded.animModes or decoded.animMode)
+    self:applyReaction(decoded.reactionMethod)
     return true
 end
 
@@ -252,7 +263,8 @@ function SaveUI:autoLoad()
             self._config.Gradow.uiThemeSave.CurrentTransparency = self.CurrentTransparency
         end
     end)
-    self:applyAnimMode(decoded.animMode)
+    self:applyAnimMode(decoded.animModes ~= nil and decoded.animModes or decoded.animMode)
+    self:applyReaction(decoded.reactionMethod)
     return true
 end
 
@@ -316,13 +328,13 @@ function SaveUI:getNotif()
     return self.NotifEnabled
 end
 
-function SaveUI:applyAnimMode(mode)
-    if mode == nil then return false end
-    self:setAnimMode(mode)
+function SaveUI:applyAnimMode(modes)
+    if modes == nil then return false end
+    self:setAnimMode(modes)
     local ok, err = pcall(function()
         local g = self._config and self._config.Gradow
         if g and g.setAnimMode then
-            g.setAnimMode(self.AnimMode)
+            g.setAnimMode(self.AnimModes)
         end
     end)
     if not ok then
@@ -331,16 +343,55 @@ function SaveUI:applyAnimMode(mode)
     return ok
 end
 
+local ANIM_ORDER = {"Stroke", "ASCII", "Matrix", "Stars", "Radar"}
 function SaveUI:getAnimMode()
-    return self.AnimMode or "ASCII"
+    local out = {}
+    for i, v in ipairs(self.AnimModes or {}) do out[i] = v end
+    return out
 end
 
-function SaveUI:setAnimMode(mode)
-    if mode ~= "ASCII" and mode ~= "Stroke" and mode ~= "Off" then
-        mode = "ASCII"
+function SaveUI:setAnimMode(modes)
+    local set = {}
+    if type(modes) == "string" then
+        if modes ~= "Off" then set[modes] = true end
+    elseif type(modes) == "table" then
+        for k, v in pairs(modes) do
+            local name = type(k) == "number" and v or (v and k)
+            if type(name) == "string" then set[name] = true end
+        end
+    else
+        set.ASCII = true
     end
-    self.AnimMode = mode
+    local list = {}
+    for _, name in ipairs(ANIM_ORDER) do
+        if set[name] then list[#list + 1] = name end
+    end
+    self.AnimModes = list
     return true
+end
+
+function SaveUI:getReaction()
+    return self.ReactionMethod or "Spectrum"
+end
+
+function SaveUI:setReaction(method)
+    if method ~= "Spectrum" and method ~= "Loudness" then
+        method = "Spectrum"
+    end
+    self.ReactionMethod = method
+    return true
+end
+
+function SaveUI:applyReaction(method)
+    if method == nil then return false end
+    self:setReaction(method)
+    local ok = pcall(function()
+        local g = self._config and self._config.Gradow
+        if g and g.setReactionMethod then
+            g.setReactionMethod(self.ReactionMethod)
+        end
+    end)
+    return ok
 end
 
 function SaveUI:setTheme(theme)
@@ -373,7 +424,8 @@ function SaveUI:reset()
     self.TextCursor1 = "_"
     self.TextCursor2 = "  "
     self.NotifEnabled = true
-    self.AnimMode = "ASCII"
+    self.AnimModes = {"ASCII"}
+    self.ReactionMethod = "Spectrum"
 
     if self._config and self._config.Gradow then
         if not self._config.Gradow.uiThemeSave then
@@ -390,7 +442,10 @@ function SaveUI:reset()
     end
 
     if self._config and self._config.Gradow and self._config.Gradow.setAnimMode then
-        self._config.Gradow.setAnimMode("ASCII")
+        self._config.Gradow.setAnimMode({"ASCII"})
+    end
+    if self._config and self._config.Gradow and self._config.Gradow.setReactionMethod then
+        self._config.Gradow.setReactionMethod("Spectrum")
     end
 
     if self._windUI then
