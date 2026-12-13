@@ -6395,7 +6395,7 @@ Attempt to index nil with 'idk' 'heylooo' is not a valid number of 'idk'
                 "*sick music*... keep streaking yah",
             },
             {
-                "Bro ts code is 20000+ lines long :(",
+                "Bro ts code is 40000+ lines long :(",
                 "I ''can't'' do dis shi :[",
                 "plz heseelepp me {displayname}",
             },
@@ -6819,7 +6819,7 @@ Attempt to index nil with 'idk' 'heylooo' is not a valid number of 'idk'
             {
                 "me: 'i'll make a clean script'",
                 "also me:",
-                "*20000+ lines later*",
+                "*40000+ lines later*",
                 "what is organization?",
                 "i don't know her",
                 ":s",
