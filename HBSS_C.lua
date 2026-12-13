@@ -29327,12 +29327,6 @@ MainTab:Keybind({
         config.Keybinds.gunmods = key
     end
 })
-    
-    MainTab:Paragraph({
-        Title = "Optimization",
-        Desc = "optimize this optimize that",
-        Color = config.Gradow.uicolor.lightGreen
-    })
 end)
 do
 local RuntimeTab = config.varibz.sec.gravel:Tab({
