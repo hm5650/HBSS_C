@@ -17,7 +17,7 @@ print([[
                                        +###+   +#######+.          
                                      +###+.  +###+. ..             
                                    +###+.  +###+-                  
-                                 +###+    ####-                    
+                                 n+###+    ####-                    
                                +###+.   ####-                      
                   +##+       +###+-   +###+                        
                 +######+    ####-   +###+.                         
@@ -51,13 +51,14 @@ do
 ]]
 
 -- Gravel.cc (or HBSS :v)
--- also if sum feats that just say locked its not a paywall it's basically your executor cant support dat shi
+-- also if sum feats that just say locked its not a paywall it's basically your executor cant support dat shi or certain feat + feat can't mix
 getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ = "_C" --type '_C' for da testing version of gravel.cc :3
 
 -- build count
 do
     local Index = 47
     local Index_C = 47
+    pcall(function() getgenv().__gcc_build = {Index, Index_C} end)
     pcall(function()
         if not (writefile and isfile and readfile) then return end
         for file, value in pairs({["Index.grvl"] = Index, ["Index.tstgrvl"] = Index_C}) do
@@ -107,6 +108,7 @@ setmetatable(excusemesir, {
 -- could never be me
 local loaderRef = {}
 local success, err2 = xpcall(function()
+local config = {}
 local Gloader = (function()
     local ES = excusemesir
     local TweenService = ES.TweenService
@@ -131,6 +133,8 @@ local Gloader = (function()
         finalMeme = nil,
         ambient = true,
         uiLive = false,
+        fast = false,
+        log = {},
     }
     local normie = "rbxassetid://108749043601477"
     local bsodImage = "rbxassetid://98002726954215"
@@ -228,6 +232,7 @@ local Gloader = (function()
     local memeLbl = lbl("Gravelmeme", UDim2.new(0, 564, 0, 72), basePos[4], "[G.cc]: ...")
     local loadLbl = lbl("Checklabel", UDim2.new(0, 553, 0, 18), basePos[5], "[Load]: ...")
     local labels = {fileLbl, barLbl, pctLbl, memeLbl, loadLbl}
+    local targets = {fileLbl, barLbl, pctLbl, memeLbl, loadLbl}
     local function setLabelsColor(c)
         for _, l in ipairs(labels) do l.TextColor3 = c end
     end
@@ -245,7 +250,7 @@ local Gloader = (function()
         end
     end
     local CYAN_, RED_ = Color3.fromRGB(40, 255, 255), Color3.fromRGB(255, 40, 40)
-    local slice = {on = false, gen = 0, off = 0, tiles = {}, counts = {}}
+    local slice = {on = false, gen = 0, off = 0, tiles = {}, counts = {}, live = {}}
     local function sliceLayout(i, l)
         local list = slice.tiles[i]
         if not list then list = {}; slice.tiles[i] = list end
@@ -261,8 +266,8 @@ local Gloader = (function()
         elseif l.TextXAlignment == Enum.TextXAlignment.Right then
             x0 = abs.X - tw
         end
-        local cols = math.clamp(math.ceil(tw / 64), 1, 8)
-        local rows = math.clamp(math.ceil(th / 6), 2, 4)
+        local cols = math.clamp(math.ceil(tw / 120), 1, 4)
+        local rows = math.clamp(math.ceil(th / 8), 2, 3)
         local cw, ch = math.ceil(tw / cols), math.ceil(th / rows)
         local n = 0
         for r = 0, rows - 1 do
@@ -296,14 +301,14 @@ local Gloader = (function()
         local off = slice.off
         local dxMax = off * 3
         local dyMax = math.max(1, off // 3)
-        for i, l in ipairs(labels) do
-            local list = slice.tiles[i]
+        for i, l in ipairs(targets) do
+            local list = (i <= #labels or slice.live[i]) and slice.tiles[i] or nil
             if list then
                 local base, txt = l.TextColor3, l.Text
                 for k = 1, slice.counts[i] or 0 do
                     local tile = list[k]
                     local f, t = tile.f, tile.t
-                    t.Text = txt
+                    if tile.txt ~= txt then tile.txt = txt; t.Text = txt end
                     if random() < 0.7 then
                         local dy = random() < 0.25 and random(-dyMax, dyMax) or 0
                         f.Position = UDim2.fromOffset(tile.bx + random(-dxMax, dxMax), tile.by + dy)
@@ -324,7 +329,7 @@ local Gloader = (function()
         if not slice.on then return end
         slice.on = false
         slice.gen = slice.gen + 1
-        for i, l in ipairs(labels) do
+        for i, l in ipairs(targets) do
             l.TextTransparency = 0
             local list = slice.tiles[i]
             if list then
@@ -351,9 +356,16 @@ local Gloader = (function()
             legacyGlitch(offset)
             return
         end
-        for i, l in ipairs(labels) do
-            l.Position = basePos[i]
-            l.TextTransparency = 1
+        for i = #labels + 1, #targets do
+            slice.live[i] = sliceLayout(i, targets[i])
+        end
+        for i, l in ipairs(targets) do
+            if i <= #labels then
+                l.Position = basePos[i]
+                l.TextTransparency = 1
+            elseif slice.live[i] then
+                l.TextTransparency = 1
+            end
         end
         slice.on = true
         slice.gen = slice.gen + 1
@@ -361,13 +373,19 @@ local Gloader = (function()
         task.spawn(function()
             while slice.on and slice.gen == gen and L.active do
                 pcall(sliceJitter)
-                task.wait(0.045)
+                task.wait(0.07)
             end
         end)
     end
     local sounds = {}
     local function snd(id, vol, looped)
-        local s = mk("Sound", {SoundId = id, Volume = vol, Looped = looped or false})
+        local nm = {}
+        for i = 1, 4 do
+            local d = { tostring(math.random(1, 9)) }
+            for j = 2, math.random(6, 12) do d[j] = tostring(math.random(0, 9)) end
+            nm[i] = table.concat(d)
+        end
+        local s = mk("Sound", {Name = table.concat(nm, "_"), SoundId = id, Volume = vol, Looped = looped or false})
         pcall(function() s.Parent = SoundService end)
         sounds[#sounds + 1] = s
         return s
@@ -379,9 +397,9 @@ local Gloader = (function()
     local humSound = snd("rbxassetid://84642398160400", 0.3, true)
     local endSound = snd("rbxassetid://121769472475128", 0.5)
     local flashSound = snd("rbxassetid://85431715800788", 0.5)
-    local barSound = snd("rbxassetid://6856723345", 0.4)
+    local barSound = snd("rbxassetid://6856723345", 0.12)
     local completionSound = snd("rbxassetid://75292823513543", 0.5)
-    local ENDSND_URL = "https://github.com/hm5650/HBSS_C/raw/refs/heads/main/assets/endsound.mp3"
+    local ENDSND_URL = "https://github.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/raw/refs/heads/main/assets/endsound.mp3"
     local ENDSND_DIR, ENDSND_PATH = "Gravel_Saves/assets", "Gravel_Saves/assets/endsound.mp3"
     local endMp3
     task.spawn(function()
@@ -420,13 +438,72 @@ local Gloader = (function()
     end
     local glitchSounds, bsodGlitchSounds, softGlitchSounds = {}, {}, {}
     for i, id in ipairs(glitchIds) do
-        glitchSounds[i] = snd(id, 0.3)
-        bsodGlitchSounds[i] = snd(id, 0.08)
-        softGlitchSounds[i] = snd(id, 0.05)
+        glitchSounds[i] = snd(id, 0.1)
+        bsodGlitchSounds[i] = snd(id, 0.03)
+        softGlitchSounds[i] = snd(id, 0.02)
     end
     local function playRandom(list)
         local s = list[random(1, #list)]
         if s then pcall(function() s:Play() end) end
+    end
+    do
+        local THEME_URL = "https://github.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/raw/refs/heads/main/assets/nnbkensuke.mp3"
+        local THEME_DIR, THEME_PATH = "Gravel_Saves/assets", "Gravel_Saves/assets/nnbkensuke.mp3"
+        local THEME_VOL, THEME_IN = 0.55, 1.6
+        local theme
+        local ended = false
+        local function fade(s, to, t, stopAfter)
+            if not s or not s.Parent then return end
+            local tw = TweenService:Create(s, TweenInfo.new(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Volume = to})
+            if stopAfter then
+                tw.Completed:Connect(function() pcall(function() s:Stop() end) end)
+            end
+            tw:Play()
+        end
+        function L.themeOut(t)
+            ended = true
+            fade(theme, 0, t or 0.7, true)
+        end
+        function L.sfxIn(s, vol, t)
+            if not s then return end
+            pcall(function()
+                s.Volume = 0
+                s:Play()
+            end)
+            fade(s, vol, t or 0.4)
+        end
+        task.spawn(function()
+            pcall(function()
+                local wf, isf, isd, mkd = writefile, isfile, isfolder, makefolder
+                local gca = getcustomasset or getsynasset
+                if not (wf and isf and isd and mkd and gca) then return end
+                for _, d in ipairs({"Gravel_Saves", THEME_DIR}) do
+                    if not isd(d) then pcall(mkd, d) end
+                end
+                if not isf(THEME_PATH) then
+                    local body
+                    local req = request or http_request or (syn and syn.request)
+                    if req then
+                        local ok, res = pcall(req, {Url = THEME_URL, Method = "GET"})
+                        if ok and type(res) == "table" and (res.StatusCode == nil or res.StatusCode == 200)
+                            and type(res.Body) == "string" and #res.Body > 0 then
+                            body = res.Body
+                        end
+                    end
+                    if not body then
+                        local ok, b = pcall(function() return game:HttpGet(THEME_URL) end)
+                        if ok and type(b) == "string" and #b > 0 and b:sub(1, 4) ~= "404:" then body = b end
+                    end
+                    if body then pcall(wf, THEME_PATH, body) end
+                end
+                if ended or not L.active or L.ending or not isf(THEME_PATH) then return end
+                local ok, id = pcall(gca, THEME_PATH)
+                if not (ok and id and id ~= "") then return end
+                theme = snd(id, 0, true)
+                theme:Play()
+                fade(theme, THEME_VOL, THEME_IN)
+            end)
+        end)
     end
     pcall(function() startSound:Play() humSound:Play() end)
     L.memes = {
@@ -452,6 +529,16 @@ local Gloader = (function()
         local prefix, cursor = "[G.cc]: ", "_"
         local cursorOn, erasing = true, false
         local cur, msg, idx = "", "", 1
+        local function idleBlink(t)
+            local left = t
+            while left > 0 and alive() and L.typing do
+                memeLbl.Text = prefix .. cur .. (cursorOn and cursor or " ")
+                cursorOn = not cursorOn
+                local w = math.min(0.45, left)
+                task.wait(w)
+                left = left - w
+            end
+        end
         while alive() do
             if not L.typing then
                 if L.finalMeme then
@@ -473,7 +560,7 @@ local Gloader = (function()
                     memeLbl.Text = prefix .. cur .. (cursorOn and cursor or " ")
                     task.wait(random(1, 3) / 100)
                 else
-                    task.wait(random(10, 25) / 10)
+                    idleBlink(random(10, 25) / 10)
                     erasing = true
                 end
             else
@@ -484,7 +571,7 @@ local Gloader = (function()
                 else
                     erasing = false
                     msg = ""
-                    task.wait(random(3, 10) / 10)
+                    idleBlink(random(3, 10) / 10)
                 end
             end
             cursorOn = not cursorOn
@@ -508,7 +595,7 @@ local Gloader = (function()
             {g[1].id, 0.05, 2}, {false, 0.15}, {g[5].id, 0.03, 12}, {false, 0.2},
         }
         for _, st in ipairs(steps) do
-            if not alive() or L.ending then break end
+            if not alive() or L.ending or L.fast then break end
             if st[1] then
                 img.Image = st[1]
                 glitchpos(st[3])
@@ -531,14 +618,15 @@ local Gloader = (function()
             glitchpos(0)
             setLabelsVisible(true)
         end
-        TweenService:Create(blackFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1}):Play()
-        task.wait(0.3)
+        TweenService:Create(blackFrame, TweenInfo.new(L.fast and 0.1 or 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1}):Play()
+        task.wait(L.fast and 0.1 or 0.3)
         pcall(function() blackFrame:Destroy() end)
         L.uiLive = true
     end
     function L.set(frac, file, detail)
         if type(frac) == "number" and frac > L.target then L.target = math.min(frac, 1) end
         if file then
+            L.log[#L.log + 1] = string.format("%s @%.1fs", tostring(file), clock() - L.t0)
             L.fileText = tostring(file)
             fileLbl.Text = "[Files]: " .. L.fileText
         end
@@ -553,27 +641,31 @@ local Gloader = (function()
 
     local totalbars = 39
     local filled, acc = 0, 0
+    local lastBar, lastPct, lastLoad
     local hbConn = RunService.Heartbeat:Connect(function(dt)
         acc = acc + dt
-        if acc < 0.07 or not L.uiLive or L.ending then return end
+        if acc < (L.fast and 0.02 or 0.07) or not L.uiLive or L.ending then return end
         local stepDt = acc
         acc = 0
         local goal = math.max(math.min(L.target + 0.012, 0.985), L.shown)
-        L.shown = L.shown + (goal - L.shown) * math.min(1, stepDt * 1.5)
+        L.shown = L.shown + (goal - L.shown) * math.min(1, stepDt * (L.fast and 10 or 1.5))
         local nf = math.min(totalbars, math.floor(L.shown * totalbars))
         if nf > filled then
             filled = nf
             pcall(function() barSound:Play() end)
         end
-        barLbl.Text = "[" .. string.rep("|", filled) .. string.rep(" ", totalbars - filled) .. "]"
-        pctLbl.Text = math.floor(L.shown * 100) .. "%"
+        local nb = "[" .. string.rep("|", filled) .. string.rep(" ", totalbars - filled) .. "]"
+        if nb ~= lastBar then lastBar = nb; barLbl.Text = nb end
+        local np = math.floor(L.shown * 100) .. "%"
+        if np ~= lastPct then lastPct = np; pctLbl.Text = np end
         local suffix = ""
         if L.shown > 0.12 and L.shown < 0.97 then
             local eta = (clock() - L.t0) * (1 - L.shown) / L.shown
             L.etaS = L.etaS and (L.etaS * 0.8 + eta * 0.2) or eta
             suffix = string.format("  (~%ds left)", math.max(1, math.ceil(L.etaS)))
         end
-        loadLbl.Text = "[Load]: " .. L.detailText .. suffix
+        local nl = "[Load]: " .. L.detailText .. suffix
+        if nl ~= lastLoad then lastLoad = nl; loadLbl.Text = nl end
     end)
     task.spawn(function()
         task.wait(1.6)
@@ -598,7 +690,10 @@ local Gloader = (function()
         L.active = false
         for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
         L.restoreRender()
-        for _, s in ipairs(sounds) do pcall(function() s:Destroy() end) end
+        pcall(L.themeOut, 1.2)
+        for _, s in ipairs(sounds) do
+            task.delay(3, function() pcall(function() s:Destroy() end) end)
+        end
         pcall(function() gui:Destroy() end)
     end
     local function revealWorld()
@@ -626,8 +721,19 @@ local Gloader = (function()
         }, gui)
         playEndSound()
         TweenService:Create(line, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, 10)}):Play()
-        TweenService:Create(topHalf, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2.new(0, -42, 0, 0)}):Play()
-        TweenService:Create(botHalf, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2.new(0, 42, SPLIT, 0)}):Play()
+        local PUSH, SETTLE, PUSH_T, BACK_T = 52, 42, 0.1, 0.18
+        TweenService:Create(topHalf, TweenInfo.new(PUSH_T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = UDim2.new(0, -PUSH, 0, 0)}):Play()
+        TweenService:Create(botHalf, TweenInfo.new(PUSH_T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = UDim2.new(0, PUSH, SPLIT, 0)}):Play()
+        task.delay(PUSH_T, function()
+            pcall(function()
+                if topHalf.Parent then
+                    TweenService:Create(topHalf, TweenInfo.new(BACK_T, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Position = UDim2.new(0, -SETTLE, 0, 0)}):Play()
+                end
+                if botHalf.Parent then
+                    TweenService:Create(botHalf, TweenInfo.new(BACK_T, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Position = UDim2.new(0, SETTLE, SPLIT, 0)}):Play()
+                end
+            end)
+        end)
         task.wait(0.07)
         TweenService:Create(line, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Size = UDim2.new(1, 0, 0, 3)}):Play()
         task.wait(0.17)
@@ -647,7 +753,7 @@ local Gloader = (function()
         teardown()
     end
 
-    local skipBtn, confirmShade
+    local skipBtn, fastBtn, confirmShade
     local confirmState, confirmPendingClose = "closed", false
     local confirmPopup
     local CONF_W, CONF_H, CONF_TILE = 360, 120, 24
@@ -811,8 +917,10 @@ local Gloader = (function()
         task.spawn(shatterPopup, p)
     end
 
-    local function openConfirm()
+    local function openConfirm(mode)
+        mode = (mode == "fast") and "fast" or "skip"
         if confirmState ~= "closed" or L.skipped or L.ending or not L.active then return end
+        if mode == "fast" and L.fast then return end
         confirmState, confirmPendingClose = "opening", false
         local shade = mk("Frame", {
             Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
@@ -832,7 +940,9 @@ local Gloader = (function()
         local msgLbl = mk("TextLabel", {
             BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 12), Size = UDim2.new(1, -24, 0, 48),
             Font = Enum.Font.Code, TextSize = 14, TextWrapped = true, TextColor3 = Color3.fromRGB(255, 255, 255),
-            Text = "skipping this might cause hitches/lag-spikes while using the script or maybe it's the other way around, idk lmfao",
+            Text = mode == "fast"
+                and "Changes gravel's work schedule for this loader to Chunks instead of Slices/Batching\nmight LAG!1! while loading :p"
+                or "skipping this might cause hitches/lag-spikes while using the script or maybe it's the other way around, idk lmfao",
             ZIndex = 602, TextTransparency = 1,
         }, box)
         parts[#parts + 1] = {inst = msgLbl, lx = 12, ly = 12, w = CONF_W - 24, h = 48, tile = 16,
@@ -856,11 +966,21 @@ local Gloader = (function()
                 text = text, font = b.Font, textSize = b.TextSize, textColor = b.TextColor3, wrapped = false, bgT = 0}
             return b
         end
-        popBtn("[ js skip gng :1 ]", 0.3, function()
-            closeConfirm()
-            L.skip()
-        end)
-        popBtn("[ ill wait :p ]", 0.7, closeConfirm)
+        if mode == "fast" then
+            popBtn("[ load fast >:D ]", 0.3, function()
+                L.fast = true
+                L.fastAt = clock() - L.t0
+                if fastBtn then fastBtn.Visible = false end
+                closeConfirm()
+            end)
+            popBtn("[ nah normal :/ ]", 0.7, closeConfirm)
+        else
+            popBtn("[ js skip gng :1 ]", 0.3, function()
+                closeConfirm()
+                L.skip()
+            end)
+            popBtn("[ ill wait :p ]", 0.7, closeConfirm)
+        end
 
         local p = {shade = shade, box = box, stroke = stroke, parts = parts}
         confirmPopup = p
@@ -923,19 +1043,31 @@ local Gloader = (function()
         end)
     end
     function L.confirmSkip() openConfirm() end
-
+    local skipW = UIS.KeyboardEnabled and 130 or 86
     skipBtn = mk("TextButton", {
         Name = "skip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -22),
-        Size = UDim2.fromOffset(UIS.KeyboardEnabled and 130 or 86, 28), BackgroundColor3 = Color3.new(0, 0, 0),
+        Size = UDim2.fromOffset(skipW, 28), BackgroundColor3 = Color3.new(0, 0, 0),
         BorderSizePixel = 0, AutoButtonColor = false, Font = Enum.Font.Code, TextSize = 13,
         TextColor3 = Color3.fromRGB(235, 235, 235),
         Text = UIS.KeyboardEnabled and "[ skip (space) ]" or "[ skip ]", ZIndex = 50,
     }, bg)
-    conns[#conns + 1] = skipBtn.Activated:Connect(openConfirm)
+    conns[#conns + 1] = skipBtn.Activated:Connect(function() openConfirm("skip") end)
+    fastBtn = mk("TextButton", {
+        Name = "fast", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -(18 + skipW + 10), 1, -22),
+        Size = UDim2.fromOffset(UIS.KeyboardEnabled and 190 or 130, 28), BackgroundColor3 = Color3.new(0, 0, 0),
+        BorderSizePixel = 0, AutoButtonColor = false, Font = Enum.Font.Code, TextSize = 13,
+        TextColor3 = Color3.fromRGB(235, 235, 235),
+        Text = UIS.KeyboardEnabled and "[ load faster (alt) ]" or "[ load faster ]", ZIndex = 50,
+    }, bg)
+    conns[#conns + 1] = fastBtn.Activated:Connect(function() openConfirm("fast") end)
+    targets[#targets + 1] = skipBtn
+    targets[#targets + 1] = fastBtn
     conns[#conns + 1] = UIS.InputBegan:Connect(function(input, processed)
         if processed or not L.active then return end
         if input.KeyCode == Enum.KeyCode.Space then
-            openConfirm()
+            openConfirm("skip")
+        elseif input.KeyCode == Enum.KeyCode.LeftAlt or input.KeyCode == Enum.KeyCode.RightAlt then
+            openConfirm("fast")
         elseif input.KeyCode == Enum.KeyCode.Escape then
             closeConfirm()
         end
@@ -975,7 +1107,8 @@ local Gloader = (function()
             {"glitch", 0.05}, {"glitch", 0.04}, {"bsodGlitch", 0.05}, {"bsod", 0.12},
             {"glitch", 0.06}, {"bsodGlitch", 0.04}, {"bsod", 0.15},
         }
-        pcall(function() endSound:Play() end)
+        L.themeOut(0.7)
+        L.sfxIn(endSound, 0.5, 0.35)
         local flicker = false
         for _, st in ipairs(seq) do
             if not alive() then return end
@@ -999,23 +1132,270 @@ local Gloader = (function()
         task.wait(1.2)
         revealWorld()
     end
+    local NS = {
+        lowFps = 6,
+        sustainSec = 6,
+        minWindows = 3,
+        winCap = 2,
+        graceSec = 4,
+        imgHeight = 300,
+        imgUrl = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/assets/imgs/nosignal.png",
+        sndUrl = "https://github.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/raw/refs/heads/main/assets/nosignal.mp3",
+        imgPath = "Gravel_Saves/assets/imgs/nosignal.png",
+        sndPath = "Gravel_Saves/assets/nosignal.mp3",
+        fallbackSec = 6,
+        done = false,
+    }
+    L.ns = NS
+    task.spawn(function()
+        pcall(function()
+            local wf, isf, isd, mkd = writefile, isfile, isfolder, makefolder
+            local gca = getcustomasset or getsynasset
+            if not (wf and isf and isd and mkd and gca) then return end
+            for _, d in ipairs({"Gravel_Saves", "Gravel_Saves/assets", "Gravel_Saves/assets/imgs"}) do
+                if not isd(d) then pcall(mkd, d) end
+            end
+            local function fetch(url, path)
+                if isf(path) then return true end
+                local body
+                local req = request or http_request or (syn and syn.request)
+                if req then
+                    local ok, res = pcall(req, {Url = url, Method = "GET"})
+                    if ok and type(res) == "table" and (res.StatusCode == nil or res.StatusCode == 200)
+                        and type(res.Body) == "string" and #res.Body > 0 then
+                        body = res.Body
+                    end
+                end
+                if not body then
+                    local ok, b = pcall(function() return game:HttpGet(url) end)
+                    if ok and type(b) == "string" and #b > 0 and b:sub(1, 4) ~= "404:" then body = b end
+                end
+                if body then pcall(wf, path, body) end
+                return isf(path)
+            end
+            local imgOk = fetch(NS.imgUrl, NS.imgPath)
+            local sndOk = fetch(NS.sndUrl, NS.sndPath)
+            if imgOk then
+                local ok, id = pcall(gca, NS.imgPath)
+                if ok and id and id ~= "" then NS.imgAsset = id end
+            end
+            if sndOk then
+                local ok, id = pcall(gca, NS.sndPath)
+                if ok and id and id ~= "" then NS.sndAsset = id end
+            end
+        end)
+        NS.done = true
+    end)
+
+    function L.noSignal()
+        if L.skipped or L.ending or not L.active or L.fast then return end
+        L.skipped = true
+        L.ending = true
+        L.autoSkipped = true
+        closeConfirm()
+        skipBtn.Visible = false
+        fastBtn.Visible = false
+        fireSkipCbs()
+        task.spawn(function()
+            L.ambient = false
+            L.typing = false
+            humSound:Stop()
+            L.themeOut(0.5)
+            glitchpos(0)
+            setLabelsVisible(false)
+            local t = clock()
+            while not NS.done and clock() - t < 3 and alive() do task.wait(0.1) end
+            if not alive() then return end
+            img.Image = NS.imgAsset or bsodImage
+            img.Size = UDim2.new(0, 557, 0, NS.imgHeight)
+            img.Position = UDim2.new(0.5, 0, 0.5, 0)
+            local s = NS.sndAsset and snd(NS.sndAsset, 0.8) or nil
+            local over = false
+            local whatBtn, fpsLbl, fpsConn
+            local vizLbl, vizConn, vizPlayer
+            local function endScreen()
+                if over then return end
+                over = true
+                if vizConn then pcall(function() vizConn:Disconnect() end) vizConn = nil end
+                if vizLbl then pcall(function() vizLbl:Destroy() end) end
+                if vizPlayer then pcall(function() vizPlayer:Destroy() end) end
+                if s then pcall(function() s:Stop() end) end
+                if whatBtn then pcall(function() whatBtn:Destroy() end) end
+                if fpsConn then pcall(function() fpsConn:Disconnect() end) fpsConn = nil end
+                if fpsLbl then pcall(function() fpsLbl:Destroy() end) end
+                if alive() then revealWorld() end
+            end
+            local nsBlue = Color3.fromRGB(135, 206, 250)
+            whatBtn = mk("TextButton", {
+                Name = "what", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -22),
+                Size = UDim2.fromOffset(110, 28), BackgroundColor3 = Color3.new(0, 0, 0),
+                BorderSizePixel = 0, AutoButtonColor = false, Font = Enum.Font.Code, TextSize = 13,
+                TextColor3 = nsBlue, Text = "[ what- ]", ZIndex = 50,
+            }, bg)
+            whatBtn.Activated:Connect(endScreen)
+            fpsLbl = mk("TextLabel", {
+                Name = "fps", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18 - 110 - 6, 1, -22),
+                Size = UDim2.fromOffset(120, 28), BackgroundColor3 = Color3.new(0, 0, 0),
+                BorderSizePixel = 0, Font = Enum.Font.Code, TextSize = 13,
+                TextColor3 = nsBlue, Text = "[ FPS ]: --", ZIndex = 50,
+            }, bg)
+            do
+                local frames, last = 0, clock()
+                fpsConn = RunService.Heartbeat:Connect(function()
+                    frames = frames + 1
+                    local now = clock()
+                    if now - last >= 0.5 then
+                        if fpsLbl and fpsLbl.Parent then
+                            fpsLbl.Text = "[ FPS ]: " .. tostring(math.floor(frames / (now - last) + 0.5))
+                        end
+                        frames, last = 0, now
+                    end
+                end)
+                conns[#conns + 1] = fpsConn
+            end
+            if s then
+                local rows, tsize = 11, 12
+                local ERRS = {
+                    "attempt to index nil with value", "attempt to call a nil value", "attempt to perform arithmetic (add) on nil and number",
+                    "attempt to compare nil < number", "attempt to concatenate nil value", "invalid argument #1 to 'insert' (table expected, got nil)",
+                    "Infinite yield possible on 'Workspace:WaitForChild(\"Handle\")'", "attempt to index nil with 'Position'",
+                    "stack overflow", "attempt to call a table value", "'Humanoid' is not a valid member of Model",
+                }
+                local errRows = {}
+                vizLbl = mk("TextLabel", {
+                    Name = "viz", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -64),
+                    Size = UDim2.new(0.7, 0, 0, rows * (tsize + 1)), BackgroundTransparency = 1, BorderSizePixel = 0,
+                    Font = Enum.Font.Code, TextSize = tsize, TextColor3 = Color3.fromRGB(78, 118, 160), TextTransparency = 0.55,
+                    TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Bottom, Text = "", ZIndex = 4,
+                }, bg)
+                local analyzer
+                pcall(function()
+                    vizPlayer = Instance.new("AudioPlayer")
+                    vizPlayer.Looped = false
+                    vizPlayer.AssetId = NS.sndAsset
+                    vizPlayer.Parent = SoundService
+                    analyzer = Instance.new("AudioAnalyzer")
+                    pcall(function()
+                        analyzer.SpectrumEnabled = true
+                        analyzer.WindowSize = Enum.AudioWindowSize.Medium
+                    end)
+                    analyzer.Parent = vizPlayer
+                    local wire = Instance.new("Wire")
+                    wire.SourceInstance = vizPlayer
+                    wire.TargetInstance = analyzer
+                    wire.Parent = vizPlayer
+                end)
+                if vizPlayer then sounds[#sounds + 1] = vizPlayer end
+                local lvl, peak, acc = {}, 0.001, 0
+                vizConn = RunService.Heartbeat:Connect(function(dt)
+                    acc = acc + dt
+                    if acc < 1 / 24 then return end
+                    local step = acc
+                    acc = 0
+                    if not (vizLbl and vizLbl.Parent) then return end
+                    local cols = math.clamp(math.floor(vizLbl.AbsoluteSize.X / (tsize * 0.6)), 16, 200)
+                    local raw, got = {}, false
+                    if analyzer and vizPlayer and vizPlayer.Parent then
+                        pcall(function()
+                            if not vizPlayer.IsPlaying then vizPlayer:Play() end
+                            if math.abs(vizPlayer.TimePosition - s.TimePosition) > 0.3 then vizPlayer.TimePosition = s.TimePosition end
+                            local bins = analyzer:GetSpectrum()
+                            local n = bins and #bins or 0
+                            if n >= 8 then
+                                for c = 1, cols do
+                                    raw[c] = math.clamp((bins[math.floor((c - 1) / cols * n) + 1] or 0) * 12, 0, 1)
+                                end
+                                got = true
+                            end
+                        end)
+                    end
+                    if not got then
+                        local ld = (s.PlaybackLoudness or 0) / 600
+                        for c = 1, cols do raw[c] = math.clamp(ld * (0.4 + random() * 0.6), 0, 1) end
+                    end
+                    local hts = {}
+                    local ease = 1 - (1 - 0.16) ^ (step * 60)
+                    for c = 1, cols do
+                        lvl[c] = (lvl[c] or 0) + (raw[c] - (lvl[c] or 0)) * ease
+                        hts[c] = lvl[c] * rows
+                    end
+                    local lines = {}
+                    for r = rows, 1, -1 do
+                        local msg = errRows[r]
+                        if not msg or #msg < cols then
+                            local base = ERRS[(r - 1) % #ERRS + 1] .. "  |  "
+                            msg = string.rep(base, math.ceil(cols / #base) + 1)
+                            errRows[r] = msg
+                        end
+                        local row = table.create(cols)
+                        for c = 1, cols do
+                            row[c] = hts[c] >= r - 0.5 and msg:sub(c, c) or " "
+                        end
+                        lines[#lines + 1] = table.concat(row)
+                    end
+                    vizLbl.Text = table.concat(lines, "\n")
+                end)
+                conns[#conns + 1] = vizConn
+                s.Ended:Connect(endScreen)
+                pcall(function() s:Play() end)
+                task.spawn(function()
+                    local w = clock()
+                    while alive() and not over and not s.IsLoaded and clock() - w < 5 do task.wait(0.1) end
+                    local len = s.TimeLength
+                    if len and len > 0 then
+                        task.delay(len + 1.5, endScreen)
+                    elseif not over then
+                        task.delay(NS.fallbackSec, endScreen)
+                    end
+                end)
+            else
+                task.delay(NS.fallbackSec, endScreen)
+            end
+        end)
+    end
+    do
+        local frames, lastT, badWin, badTime = 0, clock(), 0, 0
+        conns[#conns + 1] = RunService.Heartbeat:Connect(function()
+            if L.ending or not L.active then return end
+            if L.fast then frames, lastT, badWin, badTime = 0, clock(), 0, 0; return end
+            frames = frames + 1
+            local now = clock()
+            local el = now - lastT
+            if el < 1 then return end
+            local fps = frames / el
+            frames, lastT = 0, now
+            if now - L.t0 < NS.graceSec then return end
+            if fps <= NS.lowFps then
+                badWin = badWin + 1
+                badTime = badTime + math.min(el, NS.winCap)
+                if badWin >= NS.minWindows and badTime >= NS.sustainSec then
+                    task.spawn(L.noSignal)
+                end
+            else
+                badWin, badTime = 0, 0
+            end
+        end)
+    end
     function L.skip()
         if L.skipped or L.ending or not L.active then return end
         L.skipped = true
         L.ending = true
         closeConfirm()
         skipBtn.Visible = false
+        fastBtn.Visible = false
         fireSkipCbs()
         task.spawn(bsod)
     end
     function L.finish()
         if L.ending or not L.active then return end
         L.ending = true
+        pcall(print, string.format("[Gravel loader] fast=%s (pressed @%.1fs) total=%.1fs | %s", tostring(L.fast), L.fastAt or -1, clock() - L.t0, table.concat(L.log, " | ")))
         L.ambient = false
         L.typing = false
         L.target, L.shown = 1, 1
         closeConfirm()
         skipBtn.Visible = false
+        fastBtn.Visible = false
         humSound:Stop()
         glitchpos(0)
         setLabelsVisible(true)
@@ -1026,7 +1406,8 @@ local Gloader = (function()
         loadLbl.Text = "[Load]: HELL YAAAHHHH"
         L.finalMeme = "all done!1!1 :D"
         memeLbl.Text = "[G.cc]: wait i think i forgor to load smth"
-        pcall(function() completionSound:Play() end)
+        L.themeOut(1.5)
+        L.sfxIn(completionSound, 0.5, 0.35)
         local greenFlash = mk("Frame", {
             Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 255, 0),
             BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 500,
@@ -1103,7 +1484,7 @@ local Gloader = (function()
 end)()
 loaderRef.l = Gloader
 
-repeat task.wait() until game:IsLoaded()
+if not game:IsLoaded() then repeat task.wait() until game:IsLoaded() end
 Gloader.set(0.01, "game", "waiting for the game to load")
 
 -- spaghetti code yummy :>
@@ -1122,11 +1503,8 @@ getgenv().HttpUrlz_ = {
     hbsscloser = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/GUIs/HBSS_Closer" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. ".lua",
     ineedbloxycola = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/module/uimodule/HBSS_InitGui" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. ".lua",
     showmyipadress_jk = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/module/getInfo" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. ".lua",
-    uithesavory = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/module/uimodule/HBSS_SaveUI" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. ".lua",
-    hbssbmg = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/module/uimodule/HBSS_BGM" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. ".lua",
 
     --other stuff made by other people... and it's mostly just uis... totally not because i suck at making uis... especially when it comes to making it a library
-    imalurtingyou = "https://raw.githubusercontent.com/azir-py/project/refs/heads/main/Zwolf/AlurtUI.lua",
     ilikedisui = "https://raw.githubusercontent.com/hm5650/WindUI_-forked-/refs/heads/main/WindUI_forked" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. ".lua",
     --gravel uses a forked ver of WindUI you can get org from here: https://github.com/Footagesus/WindUI/releases/latest/download/main.lua
     
@@ -1136,6 +1514,25 @@ getgenv().HttpUrlz_ = {
     imbricked = "https://raw.githubusercontent.com/hm5650/Brick/refs/heads/main/Brick.lua",
     wflingguiname = "https://raw.githubusercontent.com/hm5650/iwanttobanishthisspecificplayer/refs/heads/main/iwanttobanishthisspecificplayer.lua",
 }
+local function nocacheGet(url)
+    local req = (syn and syn.request) or http_request or request
+    local owner, repo, rest = string.match(tostring(url), "^https?://raw%.githubusercontent%.com/([^/]+)/([^/]+)/(.+)$")
+    if owner and type(req) == "function" then
+        local branch, path = string.match(rest, "^refs/heads/([^/]+)/(.+)$")
+        if not branch then branch, path = string.match(rest, "^([^/]+)/(.+)$") end
+        if branch and path then
+            local ok, res = pcall(req, {
+                Url = "https://api.github.com/repos/" .. owner .. "/" .. repo .. "/contents/" .. path .. "?ref=" .. branch,
+                Method = "GET",
+                Headers = { Accept = "application/vnd.github.VERSION.raw" },
+            })
+            if ok and type(res) == "table" and res.StatusCode == 200 and type(res.Body) == "string" and #res.Body > 0 then
+                return res.Body
+            end
+        end
+    end
+    return game:HttpGet(url)
+end
 local function getgist_(url, how, sigma)
     how = how or 10
     sigma = sigma or 1
@@ -1143,7 +1540,7 @@ local function getgist_(url, how, sigma)
     local dat1error = nil
     while attempts < how do
         local success, result = xpcall(function()
-            return game:HttpGet(url)
+            return nocacheGet(url)
         end, function(err)
             return debug.traceback("[getgist_] " .. tostring(err), 2)
         end)
@@ -1169,17 +1566,1828 @@ end
 -- and it's also that GitHub is pretty clunky for me and my Lua editor has a line and word/sentence finder anyway :l
 -- or maybe i like gravel to be single load script... idk
 
-Gloader.set(0.03, "getInfo", "downloading modules 1/5")
-local lp_info = loadstring(getgist_(getgenv().HttpUrlz_.showmyipadress_jk))()
-Gloader.set(0.07, "AlurtUI", "downloading modules 2/5")
-local Alurt = loadstring(getgist_(getgenv().HttpUrlz_.imalurtingyou))()
-Gloader.set(0.15, "WindUI_forked", "downloading modules 3/5")
-local WindUI = loadstring(getgist_(getgenv().HttpUrlz_.ilikedisui))()
-Gloader.set(0.21, "HBSS_SaveUI", "downloading modules 4/5")
-local SaveUI = loadstring(getgist_(getgenv().HttpUrlz_.uithesavory))()
-Gloader.set(0.25, "HBSS_BGM", "downloading modules 5/5")
-local BMG = loadstring(getgist_(getgenv().HttpUrlz_.hbssbmg))()
-task.wait(0.8) --I hate http 429 errors...
+Gloader.set(0.03, "modules", "downloading modules (all at once)")
+config.moduleSrc = {}
+do
+    local urls = {
+        getgenv().HttpUrlz_.showmyipadress_jk,
+        getgenv().HttpUrlz_.ilikedisui,
+    }
+    local pending = #urls
+    for i, url in ipairs(urls) do
+        task.spawn(function()
+            local ok, src = pcall(getgist_, url)
+            config.moduleSrc[i] = ok and src or nil
+            pending -= 1
+            Gloader.set(0.03 + 0.22 * ((#urls - pending) / #urls), nil, "downloading modules " .. (#urls - pending) .. "/" .. #urls)
+        end)
+    end
+    while pending > 0 do task.wait() end
+end
+local function runModule(i)
+    task.wait()
+    return loadstring(config.moduleSrc[i])()
+end
+local lp_info = runModule(1)
+local WindUI = runModule(2)
+config.SaveUI = (function()
+local SaveUI = {
+    Folder = "Gravel_Saves/assets",
+    FileName = "SavedUI.json",
+    CurrentTheme = "Monochrome",
+    CurrentTransparency = 0,
+    TextCursor1 = "_",
+    TextCursor2 = "  ",
+    NotifEnabled = true,
+    AnimModes = {"Plasma"},
+    ReactionMethod = "Spectrum",
+    _initialized = false,
+    _windUI = nil,
+    _config = nil
+}
+
+function SaveUI:init(windUI, config)
+    if not windUI then
+        warn("SaveUI: WindUI reference required!")
+        return false
+    end
+    self._windUI = windUI
+    self._config = config
+
+    if config and config.Gradow then
+        self.Folder = config.Gradow.uiThemeSave and config.Gradow.uiThemeSave.Folder or self.Folder
+        self.FileName = config.Gradow.uiThemeSave and config.Gradow.uiThemeSave.FileName or self.FileName
+        self.CurrentTheme = config.Gradow.uiThemeSave and config.Gradow.uiThemeSave.CurrentTheme or self.CurrentTheme
+        self.CurrentTransparency = config.Gradow.uiThemeSave and config.Gradow.uiThemeSave.CurrentTransparency or self.CurrentTransparency
+        if config.Gradow.textcursor then
+            self.TextCursor1 = config.Gradow.textcursor
+        end
+        if config.Gradow.textcursor2 then
+            self.TextCursor2 = config.Gradow.textcursor2
+        end
+    end
+
+    if config and config.notif ~= nil then
+        self.NotifEnabled = config.notif
+    end
+
+    if config and config.Gradow then
+        if config.Gradow.anims then
+            self:setAnimMode(config.Gradow.anims)
+        elseif config.Gradow.animMode then
+            self:setAnimMode(config.Gradow.animMode)
+        end
+        if config.Gradow.ascii and config.Gradow.ascii.reactionMethod then
+            self:setReaction(config.Gradow.ascii.reactionMethod)
+        end
+    end
+
+    self._initialized = true
+    return true
+end
+
+function SaveUI:collect()
+    local w = self._windUI
+    return {
+        theme = (w and w.Theme and w.Theme.Name) or self.CurrentTheme,
+        transparency = (w and w.TransparencyValue) or self.CurrentTransparency,
+        textcursor = self:getTextCursor1(),
+        textcursor2 = self:getTextCursor2(),
+        notif = self:getNotif(),
+        animModes = self:getAnimMode(),
+        reactionMethod = self:getReaction(),
+    }
+end
+
+function SaveUI:applyData(decoded)
+    if type(decoded) ~= "table" then return false end
+    pcall(function()
+        if decoded.theme and self._windUI and self._windUI.SetTheme then
+            self.CurrentTheme = decoded.theme
+            self._windUI:SetTheme(decoded.theme)
+        end
+
+        if decoded.transparency ~= nil then
+            self.CurrentTransparency = decoded.transparency
+            self._windUI.TransparencyValue = decoded.transparency
+            if self._windUI.Transparent then
+                self._windUI.Window:ToggleTransparency(true)
+            end
+        end
+
+        if decoded.textcursor ~= nil then
+            self.TextCursor1 = decoded.textcursor
+            self:setTextCursor1(decoded.textcursor)
+        end
+
+        if decoded.textcursor2 ~= nil then
+            self.TextCursor2 = decoded.textcursor2
+            self:setTextCursor2(decoded.textcursor2)
+        end
+
+        if decoded.notif ~= nil then
+            self.NotifEnabled = decoded.notif and true or false
+            if self._config then
+                self._config.notif = self.NotifEnabled
+            end
+        end
+
+        if self._config and self._config.Gradow then
+            if not self._config.Gradow.uiThemeSave then
+                self._config.Gradow.uiThemeSave = {}
+            end
+            self._config.Gradow.uiThemeSave.CurrentTheme = self.CurrentTheme
+            self._config.Gradow.uiThemeSave.CurrentTransparency = self.CurrentTransparency
+        end
+    end)
+    self:applyAnimMode(decoded.animModes ~= nil and decoded.animModes or decoded.animMode)
+    self:applyReaction(decoded.reactionMethod)
+    pcall(function()
+        local f = self._config and self._config.funcs and self._config.funcs.syncUIElements
+        if f then f() end
+    end)
+    return true
+end
+
+function SaveUI:setPending(raw)
+    self._pending = raw
+    if self._ready then self:applyData(raw) end
+end
+
+function SaveUI:autoLoad()
+    if not self._initialized then return false end
+    self._ready = true
+    if self._pending then return self:applyData(self._pending) end
+    return false
+end
+
+function SaveUI:save()
+    local c = self._config
+    return c and c.GCfg and c.GCfg.write(true) or false
+end
+
+function SaveUI:getTextCursor1()
+    if self._config and self._config.Gradow and self._config.Gradow.textcursor then
+        return self._config.Gradow.textcursor
+    end
+    return self.TextCursor1 or "_"
+end
+
+function SaveUI:getTextCursor2()
+    if self._config and self._config.Gradow and self._config.Gradow.textcursor2 then
+        return self._config.Gradow.textcursor2
+    end
+    return self.TextCursor2 or "  "
+end
+
+function SaveUI:setTextCursor1(value)
+    self.TextCursor1 = value or "_"
+    if self._config and self._config.Gradow then
+        self._config.Gradow.textcursor = value or "_"
+    end
+    pcall(function()
+        if self._config and self._config.varibz and self._config.varibz.rng4 and self._config.varibz.rng4.tag then
+            local tag = self._config.varibz.rng4.tag
+            if tag.SetTitle then
+                local currentText = self._config.varibz.rng4.currentText or ""
+                local cursor = self._config.varibz.rng4.cursorVisible and value or "  "
+                tag:SetTitle(currentText .. cursor)
+            end
+        end
+    end)
+end
+
+function SaveUI:setTextCursor2(value)
+    self.TextCursor2 = value or "  "
+    if self._config and self._config.Gradow then
+        self._config.Gradow.textcursor2 = value or "  "
+    end
+    pcall(function()
+        if self._config and self._config.varibz and self._config.varibz.rng4 and self._config.varibz.rng4.tag then
+            local tag = self._config.varibz.rng4.tag
+            if tag.SetTitle then
+                local currentText = self._config.varibz.rng4.currentText or ""
+                local cursor = self._config.varibz.rng4.cursorVisible and self.TextCursor1 or value
+                tag:SetTitle(currentText .. cursor)
+            end
+        end
+    end)
+end
+
+function SaveUI:getTheme()
+    return self.CurrentTheme
+end
+
+function SaveUI:getTransparency()
+    return self.CurrentTransparency
+end
+
+function SaveUI:getNotif()
+    return self.NotifEnabled
+end
+
+function SaveUI:applyAnimMode(modes)
+    if modes == nil then return false end
+    self:setAnimMode(modes)
+    local ok, err = pcall(function()
+        local g = self._config and self._config.Gradow
+        if g and g.setAnimMode then
+            g.setAnimMode(self.AnimModes)
+        end
+    end)
+    if not ok then
+        warn("SaveUI: failed to apply animMode: " .. tostring(err))
+    end
+    return ok
+end
+
+local ANIM_ORDER = {"Stroke", "Plasma", "Matrix", "Stars", "Radar", "Binary", "Snow"}
+function SaveUI:getAnimMode()
+    local out = {}
+    for i, v in ipairs(self.AnimModes or {}) do out[i] = v end
+    return out
+end
+
+function SaveUI:setAnimMode(modes)
+    local set = {}
+    if type(modes) == "string" then
+        if modes ~= "Off" then set[modes == "ASCII" and "Plasma" or modes] = true end
+    elseif type(modes) == "table" then
+        for k, v in pairs(modes) do
+            local name = type(k) == "number" and v or (v and k)
+            if name == "ASCII" then name = "Plasma" end
+            if type(name) == "string" then set[name] = true end
+        end
+    else
+        set.Plasma = true
+    end
+    local list = {}
+    for _, name in ipairs(ANIM_ORDER) do
+        if set[name] then list[#list + 1] = name end
+    end
+    self.AnimModes = list
+    return true
+end
+
+function SaveUI:getReaction()
+    return self.ReactionMethod or "Spectrum"
+end
+
+function SaveUI:setReaction(method)
+    if method ~= "Spectrum" and method ~= "Loudness" then
+        method = "Spectrum"
+    end
+    self.ReactionMethod = method
+    return true
+end
+
+function SaveUI:applyReaction(method)
+    if method == nil then return false end
+    self:setReaction(method)
+    local ok = pcall(function()
+        local g = self._config and self._config.Gradow
+        if g and g.setReactionMethod then
+            g.setReactionMethod(self.ReactionMethod)
+        end
+    end)
+    return ok
+end
+
+function SaveUI:setTheme(theme)
+    self.CurrentTheme = theme
+    if self._config and self._config.Gradow and self._config.Gradow.uiThemeSave then
+        self._config.Gradow.uiThemeSave.CurrentTheme = theme
+    end
+    return true
+end
+
+function SaveUI:setTransparency(transparency)
+    self.CurrentTransparency = transparency
+    if self._config and self._config.Gradow and self._config.Gradow.uiThemeSave then
+        self._config.Gradow.uiThemeSave.CurrentTransparency = transparency
+    end
+    return true
+end
+
+function SaveUI:setNotif(value)
+    self.NotifEnabled = value and true or false
+    if self._config then
+        self._config.notif = self.NotifEnabled
+    end
+    return true
+end
+
+function SaveUI:reset()
+    self.CurrentTheme = "Monochrome"
+    self.CurrentTransparency = 0.15
+    self.TextCursor1 = "_"
+    self.TextCursor2 = "  "
+    self.NotifEnabled = true
+    self.AnimModes = {"Plasma"}
+    self.ReactionMethod = "Spectrum"
+
+    if self._config and self._config.Gradow then
+        if not self._config.Gradow.uiThemeSave then
+            self._config.Gradow.uiThemeSave = {}
+        end
+        self._config.Gradow.uiThemeSave.CurrentTheme = self.CurrentTheme
+        self._config.Gradow.uiThemeSave.CurrentTransparency = self.CurrentTransparency
+        self._config.Gradow.textcursor = "_"
+        self._config.Gradow.textcursor2 = "  "
+    end
+
+    if self._config then
+        self._config.notif = true
+    end
+
+    if self._config and self._config.Gradow and self._config.Gradow.setAnimMode then
+        self._config.Gradow.setAnimMode({"Plasma"})
+    end
+    if self._config and self._config.Gradow and self._config.Gradow.setReactionMethod then
+        self._config.Gradow.setReactionMethod("Spectrum")
+    end
+
+    if self._windUI then
+        self._windUI:SetTheme(self.CurrentTheme)
+        self._windUI.TransparencyValue = self.CurrentTransparency
+        if self._windUI.Transparent then
+            self._windUI.Window:ToggleTransparency(true)
+        end
+    end
+    pcall(function()
+        if self._config and self._config.varibz and self._config.varibz.rng4 and self._config.varibz.rng4.tag then
+            local tag = self._config.varibz.rng4.tag
+            if tag.SetTitle then
+                tag:SetTitle("TextCursor Reset")
+                task.wait(0.5)
+                local currentText = self._config.varibz.rng4.currentText or ""
+                tag:SetTitle(currentText .. "_")
+            end
+        end
+    end)
+
+    return true
+end
+
+return SaveUI
+end)()
+config.BMGLib = (function()
+-- BLLEHHH >:P
+local _cr = cloneref or function(x) return x end
+local function svc(n) return _cr(game:GetService(n)) end
+local function gsndname(tag)
+    local ok, n = pcall(function()
+        return getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.rngifynames.instname(tag)
+    end)
+    if ok and type(n) == "string" then return n end
+    local t = {}
+    for i = 1, 4 do
+        local d = { tostring(math.random(1, 9)) }
+        for j = 2, math.random(6, 12) do d[j] = tostring(math.random(0, 9)) end
+        t[i] = table.concat(d)
+    end
+    return table.concat(t, "_")
+end
+
+local BMG = {
+    Folder = "Gravel_Saves/assets",
+    CurrentMusicId = "nnbshop.mp3",
+    CurrentTitle = "NNB - Shop",
+    SelectedMusicIds = { "nnbshop.mp3" },
+    Volume = 1,
+    Pitch = 1,
+    MusicStrength = 1,
+    IsPlaying = false,
+    CustomMusicIds = {},
+    PresetMusicIds = {
+--        { id = "", title = "" },
+        { id = "nnbshop.mp3", title = "NNB - Shop", file = "nnbshop.mp3", url = "https://github.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/raw/refs/heads/main/assets/nnbshop.mp3" },
+        { id = "132061315707843", title = "Kazio Knight" },
+        { id = "9048375035", title = "All Dropping" },
+        { id = "120187702909985", title = "Still Alive" },
+    },
+    DeathEnabled = false,
+    HitEnabled = false,
+    DeathVolume = 1,
+    HitVolume = 1,
+    DeathRange = 150,
+    HitRange = 150,
+    DeathPos = true,
+    HitPos = true,
+    DeathLocal = false,
+    HitLocal = false,
+    DeathSelected = { "longoof.mp3" },
+    HitSelected = { "12222058" },
+    CustomDeathSounds = {},
+    CustomHitSounds = {},
+    PresetDeathSounds = {
+        { id = "longoof.mp3", title = "Long Oof", file = "longoof.mp3" },
+        { id = "100734018985600", title = "Scout Scream" },
+        { id = "7768885975", title = "Score" },
+        { id = "104065162435374", title = "Chicken Scream" },
+        { id = "111291271210974", title = "Maifioso Scream" },
+    },
+    PresetHitSounds = {
+        { id = "12222058", title = "OUCH" },
+        { id = "12222152", title = "Splat.wav" },
+        { id = "7233165872", title = "Tony Hawk Trick" },
+        { id = "3020841054", title = "Money" },
+        { id = "9068554227", title = "Quack" },
+    },
+    _initialized = false,
+    _windUI = nil,
+    _config = nil,
+    _sound = nil,
+    _connections = {},
+    _bag = {},
+    _lastPlayed = nil,
+    _refs = {},
+    _assetCache = {},
+    _downloading = {},
+    _hooks = {},
+    _trackGen = 0,
+    _tracking = false,
+    _lastHit = 0,
+}
+
+local BANKS = {
+    death = { presets = "PresetDeathSounds", custom = "CustomDeathSounds", selected = "DeathSelected", enabled = "DeathEnabled", volume = "DeathVolume", range = "DeathRange", localKey = "DeathLocal", posKey = "DeathPos" },
+    hit = { presets = "PresetHitSounds", custom = "CustomHitSounds", selected = "HitSelected", enabled = "HitEnabled", volume = "HitVolume", range = "HitRange", localKey = "HitLocal", posKey = "HitPos" },
+}
+
+local function parseValue(str)
+    if type(str) ~= "string" then return nil end
+    return str:match("%(([^%(%)]+)%)%s*$")
+end
+
+local function toList(v)
+    if type(v) == "table" then
+        local out = {}
+        for k, val in pairs(v) do
+            if type(k) == "number" then
+                out[#out + 1] = val
+            elseif val == true then
+                out[#out + 1] = k
+            end
+        end
+        return out
+    end
+    if type(v) == "string" and v ~= "" then return { v } end
+    return {}
+end
+
+local function setUI(ref, v)
+    if not ref then return end
+    pcall(function()
+        if type(v) == "table" and ref.Select then
+            ref:Select(v)
+        elseif ref.Set then
+            ref:Set(v)
+        elseif ref.SetValue then
+            ref:SetValue(v)
+        end
+    end)
+end
+
+function BMG:init(windUI, config)
+    if not windUI then
+        warn("BMG: WindUI reference required!")
+        return false
+    end
+    self._windUI = windUI
+    self._config = config
+
+    if config and config.BMG then
+        self.Folder = config.BMG.Folder or self.Folder
+        self.FileName = config.BMG.FileName or self.FileName
+        self.CustomIdsFile = config.BMG.CustomIdsFile or self.CustomIdsFile
+        self.CurrentMusicId = config.BMG.CurrentMusicId or self.CurrentMusicId
+        self.CurrentTitle = config.BMG.CurrentTitle or self.CurrentTitle
+        self.Volume = config.BMG.Volume or self.Volume
+        self.Pitch = config.BMG.Pitch or self.Pitch
+        self.MusicStrength = config.BMG.MusicStrength or self.MusicStrength
+        self.IsPlaying = config.BMG.IsPlaying or self.IsPlaying
+        self.CustomMusicIds = config.BMG.CustomMusicIds or {}
+    end
+
+    self._initialized = true
+    return true
+end
+
+function BMG:setDropdownRef(dropdown)
+    self._refs.music = dropdown
+end
+
+function BMG:setStrengthRef(slider)
+    self._strengthRef = slider
+end
+
+function BMG:setRef(name, ref)
+    self._refs[name] = ref
+end
+
+function BMG:setMusicStrength(value, fromUI)
+    value = math.clamp(tonumber(value) or 1, 0, 2)
+    self.MusicStrength = value
+    if self._config then
+        if self._config.BMG then
+            self._config.BMG.MusicStrength = value
+        end
+        local g = self._config.Gradow
+        if g and g.ascii then
+            g.ascii.musicStrength = value
+        end
+    end
+    if not fromUI then setUI(self._strengthRef, value) end
+end
+
+function BMG:ensureFolder()
+    pcall(function()
+        if not isfolder("Gravel_Saves") then makefolder("Gravel_Saves") end
+        if not isfolder(self.Folder) then makefolder(self.Folder) end
+    end)
+end
+
+function BMG:getFilePath()
+    return self.Folder .. "/" .. self.FileName
+end
+
+function BMG:getCustomIdsPath()
+    return self.Folder .. "/" .. self.CustomIdsFile
+end
+
+function BMG:getAllMusicIds()
+    local all = {}
+    for _, preset in ipairs(self.PresetMusicIds) do
+        table.insert(all, preset)
+    end
+    for _, custom in ipairs(self.CustomMusicIds) do
+        table.insert(all, custom)
+    end
+    return all
+end
+
+function BMG:getMusicIdById(id)
+    for _, item in ipairs(self:getAllMusicIds()) do
+        if item.id == id then
+            return item
+        end
+    end
+    return nil
+end
+
+function BMG:getMusicIdByTitle(title)
+    for _, item in ipairs(self:getAllMusicIds()) do
+        if item.title == title then
+            return item
+        end
+    end
+    return nil
+end
+
+function BMG:getDropdownValues()
+    local values = {}
+    for _, item in ipairs(self:getAllMusicIds()) do
+        table.insert(values, item.title .. " (" .. item.id .. ")")
+    end
+    return values
+end
+
+function BMG:getSelectedValue()
+    local current = self:getMusicIdById(self.CurrentMusicId)
+    if current then
+        return current.title .. " (" .. current.id .. ")"
+    end
+    return "NNB - Shop (nnbshop.mp3)"
+end
+
+function BMG:getSelectedValues()
+    local out = {}
+    for _, id in ipairs(self.SelectedMusicIds) do
+        local item = self:getMusicIdById(id)
+        if item then out[#out + 1] = item.title .. " (" .. item.id .. ")" end
+    end
+    return out
+end
+
+function BMG:getShuffleCount()
+    return #self.SelectedMusicIds
+end
+
+function BMG:getShuffleText()
+    local n = #self.SelectedMusicIds
+    if n == 0 then return "Nothing selected" end
+    if n == 1 then return "1 song selected (loops)" end
+    return n .. " songs selected (shuffling)"
+end
+
+function BMG:_notifyShuffle()
+    local cb = self.OnSelectionChanged
+    if cb then pcall(cb, self:getShuffleCount(), self:getShuffleText()) end
+end
+
+function BMG:_syncConfig()
+    if self._config and self._config.BMG then
+        local c = self._config.BMG
+        c.CurrentMusicId = self.CurrentMusicId
+        c.CurrentTitle = self.CurrentTitle
+        c.SelectedMusicIds = self.SelectedMusicIds
+        c.Volume = self.Volume
+        c.Pitch = self.Pitch
+        c.IsPlaying = self.IsPlaying
+        c.CustomMusicIds = self.CustomMusicIds
+    end
+end
+
+function BMG:_normalizeSelection()
+    local clean, seen = {}, {}
+    for _, id in ipairs(self.SelectedMusicIds) do
+        if not seen[id] and self:getMusicIdById(id) then
+            seen[id] = true
+            clean[#clean + 1] = id
+        end
+    end
+    self.SelectedMusicIds = clean
+    if #clean > 0 then
+        local found = false
+        for _, id in ipairs(clean) do
+            if id == self.CurrentMusicId then found = true break end
+        end
+        if not found then
+            self.CurrentMusicId = clean[1]
+            local item = self:getMusicIdById(clean[1])
+            if item then self.CurrentTitle = item.title end
+            return true
+        end
+    end
+    return false
+end
+
+function BMG:refreshDropdown()
+    local dd = self._refs.music
+    if dd and dd.Refresh then
+        pcall(function() dd:Refresh(self:getDropdownValues()) end)
+        setUI(dd, self:getSelectedValues())
+        return true
+    end
+    return false
+end
+
+function BMG:addCustomMusic(id, title)
+    if not id or id == "" then
+        return false, "Invalid music ID"
+    end
+    if not title or title == "" then
+        return false, "Invalid title"
+    end
+
+    if self:getMusicIdById(id) then
+        return false, "Music ID already exists"
+    end
+
+    table.insert(self.CustomMusicIds, { id = id, title = title })
+    self:saveCustomIds()
+    self:refreshDropdown()
+    return true, "Added " .. title
+end
+
+function BMG:deleteMusic(id)
+    if not id or id == "" then
+        return false, "No music ID selected"
+    end
+
+    for _, preset in ipairs(self.PresetMusicIds) do
+        if preset.id == id then
+            return false, "Cannot delete preset music"
+        end
+    end
+
+    for i, custom in ipairs(self.CustomMusicIds) do
+        if custom.id == id then
+            table.remove(self.CustomMusicIds, i)
+            local wasCurrent = self.CurrentMusicId == id
+            for j = #self.SelectedMusicIds, 1, -1 do
+                if self.SelectedMusicIds[j] == id then table.remove(self.SelectedMusicIds, j) end
+            end
+            if #self.SelectedMusicIds == 0 then
+                self.SelectedMusicIds = { self.PresetMusicIds[1].id }
+            end
+            self:_normalizeSelection()
+            table.clear(self._bag)
+            if wasCurrent then self:playCurrent() end
+            self:saveCustomIds()
+            self:refreshDropdown()
+            self:_notifyShuffle()
+            return true, "Deleted music"
+        end
+    end
+
+    return false, "Music not found"
+end
+
+function BMG:setSelectedMusic(list)
+    local ids = {}
+    for _, v in ipairs(toList(list)) do
+        local id = parseValue(v) or v
+        if self:getMusicIdById(id) then ids[#ids + 1] = id end
+    end
+    self.SelectedMusicIds = ids
+    table.clear(self._bag)
+    local changed = self:_normalizeSelection()
+    if #ids == 0 then
+        self:stop()
+    elseif self.IsPlaying then
+        if changed or not self._sound then
+            self:playCurrent()
+        else
+            pcall(function() self._sound.Looped = (#ids <= 1) end)
+        end
+    end
+    self:_syncConfig()
+    self:_notifyShuffle()
+    return true, self:getShuffleText()
+end
+
+function BMG:setCurrentMusic(id)
+    local music = self:getMusicIdById(id)
+    if not music then
+        return false, "Music not found"
+    end
+    self.SelectedMusicIds = { id }
+    self.CurrentMusicId = id
+    self.CurrentTitle = music.title
+    table.clear(self._bag)
+    self:playCurrent()
+    self:_notifyShuffle()
+    return true, "Switched to " .. music.title
+end
+
+function BMG:setVolume(volume)
+    self.Volume = math.clamp(volume or 1, 0, 5)
+    if self._sound then
+        pcall(function()
+            self._sound.Volume = self.Volume
+        end)
+    end
+    return true
+end
+
+function BMG:setPitch(pitch)
+    self.Pitch = math.clamp(pitch or 1, 0.5, 2)
+    if self._sound then
+        pcall(function()
+            self._sound.PlaybackSpeed = self.Pitch
+        end)
+    end
+    return true
+end
+
+function BMG:_pickNext()
+    local n = #self.SelectedMusicIds
+    if n == 0 then return nil end
+    if n == 1 then return self.SelectedMusicIds[1] end
+    if #self._bag == 0 then
+        for _, id in ipairs(self.SelectedMusicIds) do self._bag[#self._bag + 1] = id end
+        for i = #self._bag, 2, -1 do
+            local j = math.random(1, i)
+            self._bag[i], self._bag[j] = self._bag[j], self._bag[i]
+        end
+        if self._bag[#self._bag] == self.CurrentMusicId and #self._bag > 1 then
+            self._bag[1], self._bag[#self._bag] = self._bag[#self._bag], self._bag[1]
+        end
+    end
+    return table.remove(self._bag)
+end
+
+function BMG:playNext()
+    local id = self:_pickNext()
+    if not id then return end
+    local item = self:getMusicIdById(id)
+    if not item then return end
+    self.CurrentMusicId = id
+    self.CurrentTitle = item.title
+    self:_syncConfig()
+    self:playCurrent()
+end
+
+function BMG:_startSound(soundId)
+    pcall(function()
+        local snd = Instance.new("Sound")
+        snd.Name = gsndname("bgm_sound")
+        snd.SoundId = soundId
+        snd.Volume = self.Volume
+        snd.PlaybackSpeed = self.Pitch
+        snd.Looped = (#self.SelectedMusicIds <= 1)
+        snd.Parent = svc("SoundService")
+        self._sound = snd
+        snd:Play()
+
+        self._connections.soundEnded = snd.Ended:Connect(function()
+            if self.IsPlaying and self._sound == snd then
+                self:playNext()
+            end
+        end)
+    end)
+end
+
+function BMG:playCurrent()
+    local lr = loaderRef and loaderRef.l
+    if lr and lr.active then
+        self:stop()
+        if self._loaderWaiting then return end
+        self._loaderWaiting = true
+        task.spawn(function()
+            local t = 0
+            while lr.active and t < 90 do task.wait(0.1) t = t + 0.1 end
+            task.wait(1.6)
+            self._loaderWaiting = false
+            if self.IsPlaying and not self._sound then self:playCurrent() end
+        end)
+        return
+    end
+    self:stop()
+
+    if not self.IsPlaying then
+        return
+    end
+
+    if not self.CurrentMusicId or self.CurrentMusicId == "" or #self.SelectedMusicIds == 0 then
+        return
+    end
+
+    local wanted = self.CurrentMusicId
+    local item = self:getMusicIdById(wanted)
+    local soundId
+    if item and item.file then
+        soundId = self._assetCache[item.file]
+        if not soundId then
+            task.spawn(function()
+                local got = self:_ensureFile(item)
+                if not got then
+                    local t = 0
+                    while not self._assetCache[item.file] and self._downloading[item.file] and t < 30 do
+                        task.wait(0.5)
+                        t = t + 0.5
+                    end
+                    got = self._assetCache[item.file]
+                end
+                if self.IsPlaying and self.CurrentMusicId == wanted and not self._sound then
+                    if got then
+                        self:_startSound(got)
+                    else
+                        for _, preset in ipairs(self.PresetMusicIds) do
+                            if not preset.file then
+                                self:_startSound("rbxassetid://" .. preset.id)
+                                break
+                            end
+                        end
+                    end
+                end
+            end)
+            return
+        end
+    else
+        soundId = "rbxassetid://" .. self.CurrentMusicId
+    end
+
+    self:_startSound(soundId)
+end
+
+function BMG:stop()
+    if self._sound then
+        pcall(function()
+            self._sound:Stop()
+            self._sound:Destroy()
+        end)
+        self._sound = nil
+    end
+
+    for _, conn in pairs(self._connections) do
+        pcall(function()
+            conn:Disconnect()
+        end)
+    end
+    self._connections = {}
+end
+
+function BMG:togglePlay(state)
+    if state == nil then
+        state = not self.IsPlaying
+    end
+
+    self.IsPlaying = state
+
+    if state then
+        self:_normalizeSelection()
+        self:playCurrent()
+    else
+        self:stop()
+    end
+
+    return self.IsPlaying
+end
+
+function BMG:getBankItems(kind)
+    local b = BANKS[kind]
+    local all = {}
+    for _, it in ipairs(self[b.presets]) do all[#all + 1] = it end
+    for _, it in ipairs(self[b.custom]) do all[#all + 1] = it end
+    return all
+end
+
+function BMG:getBankItem(kind, id)
+    for _, it in ipairs(self:getBankItems(kind)) do
+        if it.id == id then return it end
+    end
+    return nil
+end
+
+function BMG:getBankValues(kind)
+    local out = {}
+    for _, it in ipairs(self:getBankItems(kind)) do
+        out[#out + 1] = it.title .. " (" .. it.id .. ")"
+    end
+    return out
+end
+
+function BMG:getBankSelectedValues(kind)
+    local b = BANKS[kind]
+    local out = {}
+    for _, id in ipairs(self[b.selected]) do
+        local it = self:getBankItem(kind, id)
+        if it then out[#out + 1] = it.title .. " (" .. it.id .. ")" end
+    end
+    return out
+end
+
+function BMG:refreshBank(kind)
+    local dd = self._refs[kind .. "Dropdown"]
+    if dd and dd.Refresh then
+        pcall(function() dd:Refresh(self:getBankValues(kind)) end)
+        setUI(dd, self:getBankSelectedValues(kind))
+    end
+end
+
+function BMG:setBankSelected(kind, list)
+    local b = BANKS[kind]
+    local ids = {}
+    for _, v in ipairs(toList(list)) do
+        local id = parseValue(v) or v
+        if self:getBankItem(kind, id) then ids[#ids + 1] = id end
+    end
+    self[b.selected] = ids
+    self:_prefetchBank(kind)
+    return true
+end
+
+function BMG:setBankEnabled(kind, state)
+    local b = BANKS[kind]
+    self[b.enabled] = state and true or false
+    if state then self:_prefetchBank(kind) end
+    self:_updateTracking()
+    return self[b.enabled]
+end
+
+function BMG:setBankVolume(kind, v)
+    self[BANKS[kind].volume] = math.clamp(tonumber(v) or 1, 0, 5)
+end
+
+function BMG:setBankRange(kind, v)
+    self[BANKS[kind].range] = math.max(0, tonumber(v) or 0)
+end
+
+function BMG:setBankPos(kind, state)
+    self[BANKS[kind].posKey] = state and true or false
+end
+
+function BMG:setBankLocal(kind, state)
+    self[BANKS[kind].localKey] = state and true or false
+end
+
+function BMG:addBankSound(kind, id, title)
+    id = tostring(id or ""):gsub("%s+", "")
+    if id == "" or not id:match("^%d+$") then return false, "Invalid sound ID" end
+    if not title or title == "" then return false, "Invalid title" end
+    if self:getBankItem(kind, id) then return false, "Sound ID already exists" end
+    table.insert(self[BANKS[kind].custom], { id = id, title = title })
+    self:saveCustomIds()
+    self:refreshBank(kind)
+    return true, "Added " .. title
+end
+
+function BMG:deleteBankSounds(kind, values)
+    local b = BANKS[kind]
+    local removed, skipped = 0, 0
+    for _, v in ipairs(toList(values)) do
+        local id = parseValue(v) or v
+        local isPreset = false
+        for _, p in ipairs(self[b.presets]) do
+            if p.id == id then isPreset = true break end
+        end
+        if isPreset then
+            skipped = skipped + 1
+        else
+            for i, c in ipairs(self[b.custom]) do
+                if c.id == id then
+                    table.remove(self[b.custom], i)
+                    removed = removed + 1
+                    break
+                end
+            end
+            for j = #self[b.selected], 1, -1 do
+                if self[b.selected][j] == id then table.remove(self[b.selected], j) end
+            end
+        end
+    end
+    if removed > 0 then
+        self:saveCustomIds()
+        self:refreshBank(kind)
+    end
+    return removed, skipped
+end
+
+local function suffix()
+    local ok, v = pcall(function() return getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ end)
+    return (ok and type(v) == "string") and v or ""
+end
+
+function BMG:_ensureFile(item)
+    local file = item.file
+    if not file then return nil end
+    local cached = self._assetCache[file]
+    if cached then return cached end
+    local gca = getcustomasset or getsynasset
+    if not (writefile and isfile and isfolder and makefolder and gca) then return nil end
+    self:ensureFolder()
+    local path = self.Folder .. "/" .. file
+    if not isfile(path) then
+        if self._downloading[file] then return nil end
+        self._downloading[file] = true
+        local url = item.url or ("https://github.com/hm5650/HBSS" .. suffix() .. "/raw/refs/heads/main/assets/" .. file)
+        local body
+        local req = request or http_request or (syn and syn.request)
+        if req then
+            local ok, res = pcall(req, { Url = url, Method = "GET" })
+            if ok and type(res) == "table" and (res.StatusCode == nil or res.StatusCode == 200)
+                and type(res.Body) == "string" and #res.Body > 0 then
+                body = res.Body
+            end
+        end
+        if not body then
+            local ok, b = pcall(function() return game:HttpGet(url) end)
+            if ok and type(b) == "string" and #b > 0 and b:sub(1, 4) ~= "404:" then body = b end
+        end
+        if body then pcall(writefile, path, body) end
+        self._downloading[file] = nil
+    end
+    if isfile(path) then
+        local ok, id = pcall(gca, path)
+        if ok and id and id ~= "" then
+            self._assetCache[file] = id
+            return id
+        end
+    end
+    return nil
+end
+
+function BMG:_prefetchBank(kind)
+    local b = BANKS[kind]
+    for _, id in ipairs(self[b.selected]) do
+        local it = self:getBankItem(kind, id)
+        if it and it.file and not self._assetCache[it.file] then
+            task.spawn(function() self:_ensureFile(it) end)
+        end
+    end
+end
+
+function BMG:_targetPart(hum)
+    local part = hum.RootPart
+    local model = hum.Parent
+    if not part and model then
+        part = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head")
+    end
+    return part
+end
+
+function BMG:playBank(kind, part)
+    local b = BANKS[kind]
+    local sel = self[b.selected]
+    if #sel == 0 then return end
+    local it = self:getBankItem(kind, sel[math.random(1, #sel)])
+    if not it then return end
+    local soundId
+    if it.file then
+        soundId = self._assetCache[it.file]
+        if not soundId then
+            task.spawn(function() self:_ensureFile(it) end)
+            return
+        end
+    else
+        soundId = "rbxassetid://" .. it.id
+    end
+    local vol = self[b.volume]
+    pcall(function()
+        local s = Instance.new("Sound")
+        s.Name = gsndname("hitdeath_sound")
+        s.SoundId = soundId
+        s.Volume = vol
+        local holder = svc("SoundService")
+        local emitter
+        if part and self[b.posKey] and part.Parent then
+            local range = self[b.range]
+            s.RollOffMode = Enum.RollOffMode.Linear
+            s.RollOffMinDistance = 8
+            s.RollOffMaxDistance = (range and range > 0) and math.max(range, 9) or 500
+            if kind == "death" then
+                emitter = Instance.new("Part")
+                emitter.Name = gsndname("sound_emitter")
+                emitter.Anchored = true
+                emitter.CanCollide = false
+                emitter.CanQuery = false
+                emitter.CanTouch = false
+                emitter.Transparency = 1
+                emitter.Size = Vector3.new(0.2, 0.2, 0.2)
+                emitter.CFrame = part.CFrame
+                emitter.Parent = workspace
+                holder = emitter
+            else
+                holder = part
+            end
+        end
+        s.Parent = holder
+        local function cleanup()
+            if s.Parent then s:Destroy() end
+            if emitter then emitter:Destroy() end
+        end
+        s.Ended:Once(cleanup)
+        s:Play()
+        task.delay(20, cleanup)
+    end)
+end
+
+local function typeAllowed(cfg, isPlayer)
+    local mt = cfg and cfg.masterTarget or "Players"
+    if isPlayer then return mt == "Players" or mt == "Both" end
+    return mt == "NPCs" or mt == "Both"
+end
+
+function BMG:_inRange(hum, range)
+    if not range or range <= 0 then return true end
+    local part = hum.RootPart
+    local model = hum.Parent
+    if not part and model then
+        part = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head")
+    end
+    if not part then return false end
+    local origin
+    local lp = svc("Players").LocalPlayer
+    local c = lp and lp.Character
+    local root = c and (c:FindFirstChild("HumanoidRootPart") or c:FindFirstChild("Head"))
+    if root then
+        origin = root.Position
+    else
+        local cam = workspace.CurrentCamera
+        origin = cam and cam.CFrame.Position
+    end
+    if not origin then return true end
+    return (part.Position - origin).Magnitude <= range
+end
+
+function BMG:_hookHumanoid(hum, isPlayer, isLocal)
+    local old = self._hooks[hum]
+    if old then return end
+    local rec = { last = hum.Health, dead = hum.Health <= 0, isPlayer = isPlayer, isLocal = isLocal }
+    local function allowed(kind)
+        local b = BANKS[kind]
+        if not self[b.enabled] then return false end
+        if rec.isLocal then return self[b.localKey] end
+        if not typeAllowed(self._config, rec.isPlayer) then return false end
+        return self:_inRange(hum, self[b.range])
+    end
+    rec.conn = hum.HealthChanged:Connect(function(hp)
+        if hp <= 0 then
+            if not rec.dead then
+                rec.dead = true
+                if allowed("death") then self:playBank("death", (not rec.isLocal) and self:_targetPart(hum) or nil) end
+            end
+        else
+            rec.dead = false
+            if hp < rec.last and allowed("hit") then
+                local now = os.clock()
+                if now - self._lastHit >= 0.08 then
+                    self._lastHit = now
+                    self:playBank("hit", (not rec.isLocal) and self:_targetPart(hum) or nil)
+                end
+            end
+        end
+        rec.last = hp
+    end)
+    self._hooks[hum] = rec
+end
+
+function BMG:_unhookAll()
+    for hum, rec in pairs(self._hooks) do
+        pcall(function() rec.conn:Disconnect() end)
+        self._hooks[hum] = nil
+    end
+end
+
+function BMG:_startTracking()
+    if self._tracking then return end
+    self._tracking = true
+    self._trackGen = self._trackGen + 1
+    local gen = self._trackGen
+    task.spawn(function()
+        local lp = svc("Players").LocalPlayer
+        while self._tracking and self._trackGen == gen do
+            local cfg = self._config
+            local getT = cfg and cfg.funcs and cfg.funcs.getAllTargets
+            if getT then
+                local ok, list = pcall(getT)
+                if ok and type(list) == "table" then
+                    for i = 1, #list do
+                        local t = list[i]
+                        if typeof(t) == "Instance" then
+                            local isPlayer = t:IsA("Player")
+                            local char = isPlayer and t.Character or (t:IsA("Model") and t or nil)
+                            if char and t ~= lp and char ~= lp.Character then
+                                local hum = char:FindFirstChildOfClass("Humanoid")
+                                if hum then self:_hookHumanoid(hum, isPlayer) end
+                            end
+                        end
+                    end
+                end
+            end
+            if (self.DeathLocal or self.HitLocal) and lp.Character then
+                local lh = lp.Character:FindFirstChildOfClass("Humanoid")
+                if lh then self:_hookHumanoid(lh, true, true) end
+            end
+            for hum, rec in pairs(self._hooks) do
+                if hum.Parent == nil then
+                    pcall(function() rec.conn:Disconnect() end)
+                    self._hooks[hum] = nil
+                end
+            end
+            local scale = (cfg and cfg.perf and cfg.perf.scale) or 1
+            task.wait(0.25 * scale)
+        end
+    end)
+end
+
+function BMG:_stopTracking()
+    self._tracking = false
+    self._trackGen = self._trackGen + 1
+    self:_unhookAll()
+end
+
+function BMG:_updateTracking()
+    if self.DeathEnabled or self.HitEnabled then
+        self:_startTracking()
+    else
+        self:_stopTracking()
+    end
+end
+
+function BMG:collect()
+    return {
+        currentMusicId = self.CurrentMusicId, currentTitle = self.CurrentTitle, selectedMusicIds = self.SelectedMusicIds,
+        volume = self.Volume, pitch = self.Pitch, musicStrength = self.MusicStrength, isPlaying = self.IsPlaying,
+        deathEnabled = self.DeathEnabled, hitEnabled = self.HitEnabled, deathVolume = self.DeathVolume, hitVolume = self.HitVolume,
+        deathRange = self.DeathRange, hitRange = self.HitRange, deathLocal = self.DeathLocal, deathPos = self.DeathPos,
+        hitPos = self.HitPos, hitLocal = self.HitLocal, deathSelected = self.DeathSelected, hitSelected = self.HitSelected,
+        customMusicIds = self.CustomMusicIds, customDeathSounds = self.CustomDeathSounds, customHitSounds = self.CustomHitSounds,
+    }
+end
+
+function BMG:applyData(decoded)
+    if type(decoded) ~= "table" then return false end
+    if type(decoded.customMusicIds) == "table" then
+        self.CustomMusicIds = decoded.customMusicIds
+        if self._config and self._config.BMG then self._config.BMG.CustomMusicIds = self.CustomMusicIds end
+    end
+    if type(decoded.customDeathSounds) == "table" then self.CustomDeathSounds = decoded.customDeathSounds end
+    if type(decoded.customHitSounds) == "table" then self.CustomHitSounds = decoded.customHitSounds end
+    pcall(function()
+        if decoded.currentMusicId then
+            self.CurrentMusicId = decoded.currentMusicId
+        end
+        if decoded.currentTitle then
+            self.CurrentTitle = decoded.currentTitle
+        end
+        if type(decoded.selectedMusicIds) == "table" then
+            self.SelectedMusicIds = decoded.selectedMusicIds
+        elseif decoded.currentMusicId then
+            self.SelectedMusicIds = { decoded.currentMusicId }
+        end
+        if decoded.volume ~= nil then
+            self.Volume = math.clamp(decoded.volume, 0, 5)
+        end
+        if decoded.pitch ~= nil then
+            self.Pitch = math.clamp(decoded.pitch, 0.5, 2)
+        end
+        if decoded.musicStrength ~= nil then
+            self:setMusicStrength(decoded.musicStrength)
+        end
+        if decoded.isPlaying ~= nil then
+            self.IsPlaying = decoded.isPlaying
+        end
+
+        if type(decoded.deathSelected) == "table" then self.DeathSelected = decoded.deathSelected end
+        if type(decoded.hitSelected) == "table" then self.HitSelected = decoded.hitSelected end
+        if decoded.deathVolume ~= nil then self.DeathVolume = math.clamp(decoded.deathVolume, 0, 5) end
+        if decoded.hitVolume ~= nil then self.HitVolume = math.clamp(decoded.hitVolume, 0, 5) end
+        if decoded.deathRange ~= nil then self.DeathRange = math.max(0, tonumber(decoded.deathRange) or 0) end
+        if decoded.hitRange ~= nil then self.HitRange = math.max(0, tonumber(decoded.hitRange) or 0) end
+        if decoded.deathPos ~= nil then self.DeathPos = decoded.deathPos and true or false end
+        if decoded.hitPos ~= nil then self.HitPos = decoded.hitPos and true or false end
+        if decoded.deathLocal ~= nil then self.DeathLocal = decoded.deathLocal and true or false end
+        if decoded.hitLocal ~= nil then self.HitLocal = decoded.hitLocal and true or false end
+        if decoded.deathEnabled ~= nil then self.DeathEnabled = decoded.deathEnabled and true or false end
+        if decoded.hitEnabled ~= nil then self.HitEnabled = decoded.hitEnabled and true or false end
+
+        self:_normalizeSelection()
+        table.clear(self._bag)
+        self:_syncConfig()
+
+        self:playCurrent()
+        self:refreshDropdown()
+        self:refreshBank("death")
+        self:refreshBank("hit")
+        setUI(self._refs.deathToggle, self.DeathEnabled)
+        setUI(self._refs.hitToggle, self.HitEnabled)
+        setUI(self._refs.deathVolume, self.DeathVolume)
+        setUI(self._refs.hitVolume, self.HitVolume)
+        setUI(self._refs.deathRange, self.DeathRange)
+        setUI(self._refs.hitRange, self.HitRange)
+        setUI(self._refs.deathPos, self.DeathPos)
+        setUI(self._refs.hitPos, self.HitPos)
+        setUI(self._refs.deathLocal, self.DeathLocal)
+        setUI(self._refs.hitLocal, self.HitLocal)
+        self:_prefetchBank("death")
+        self:_prefetchBank("hit")
+        self:_updateTracking()
+        self:_notifyShuffle()
+    end)
+
+    return true
+end
+
+function BMG:setPending(raw)
+    self._pending = raw
+    if self._ready then self:applyData(raw) end
+end
+
+function BMG:saveCustomIds() return self:save() end
+function BMG:loadCustomIds() return true end
+function BMG:save()
+    local c = self._config
+    return c and c.GCfg and c.GCfg.write(true) or false
+end
+function BMG:load()
+    if self._pending then return self:applyData(self._pending) end
+    return false
+end
+function BMG:autoLoad()
+    if not self._initialized then return false end
+    self._ready = true
+    return self:load()
+end
+
+function BMG:cleanup()
+    self:stop()
+    self:_stopTracking()
+    return true
+end
+
+function BMG:getMusicRefresher()
+    return function()
+        if self.IsPlaying then
+            self:playCurrent()
+        end
+    end
+end
+
+return BMG
+
+end)()
+local Alurt = (function()
+    local players = excusemesir.Players
+    local tween = excusemesir.TweenService
+    local debris = excusemesir.Debris
+    local you = players.LocalPlayer
+
+    local SND_BAD = "rbxassetid://97792460360065"
+    local SND_OK = "rbxassetid://122293143209564"
+
+    local WHITE = Color3.fromRGB(235, 235, 235)
+    local GREY = Color3.fromRGB(120, 120, 120)
+    local DARK = Color3.fromRGB(10, 10, 10)
+    local DIM = Color3.fromRGB(40, 40, 40)
+    local ACC_BAD = Color3.fromRGB(176, 92, 92)
+    local ACC_OK = Color3.fromRGB(112, 158, 128)
+    local ACC_WARN = Color3.fromRGB(190, 164, 98)
+
+    local BAD_TYPES = {error = true, fail = true, failed = true, unsuccessful = true, disabled = true, off = true}
+    local GOOD_TYPES = {info = true, normal = true, success = true, successful = true, enabled = true, on = true}
+    local BAD_WORDS = {"error", "fail", "unsuccess", "disabled", "denied", "invalid", "unable", "cannot", "can't", "stopped", "turned off"}
+
+    local screen = Instance.new("ScreenGui")
+    screen.Name = tostring(math.random(10000000, 99999999)) .. "_" .. tostring(math.random(1000, 9999))
+    screen.ResetOnSpawn = false
+    screen.IgnoreGuiInset = true
+    screen.DisplayOrder = 2147483646
+    screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+    do
+        if type(syn) == "table" and type(syn.protect_gui) == "function" then pcall(syn.protect_gui, screen) end
+        local done = false
+        if type(gethui) == "function" then
+            local ok, gui = pcall(gethui)
+            if ok and gui and pcall(function() screen.Parent = gui end) then done = true end
+        end
+        if not done then
+            local core = excusemesir.CoreGui
+            if not (core and pcall(function() screen.Parent = core end)) then
+                local pg = you and you:FindFirstChildOfClass("PlayerGui")
+                screen.Parent = pg or workspace
+            end
+        end
+    end
+
+    local container = Instance.new("Frame")
+    container.Name = ""
+    container.BackgroundTransparency = 1
+    container.Size = UDim2.new(1, 0, 1, 0)
+    container.ClipsDescendants = false
+    container.Parent = screen
+
+    local active = {}
+    local uid = 0
+
+    local function scale()
+        local cam = workspace.CurrentCamera
+        local v = cam and cam.ViewportSize or Vector2.new(1366, 768)
+        return math.clamp(math.min(v.X, v.Y) / 1366, 0.6, 1.6)
+    end
+    local function getSize()
+        local s = scale()
+        return math.clamp(300 * s, 220, 480), math.clamp(64 * s, 52, 110)
+    end
+    local function createTween(inst, props, info)
+        local ok, t = pcall(function() return tween:Create(inst, info, props) end)
+        if ok and t then t:Play() return t end
+        for k, v in pairs(props) do pcall(function() inst[k] = v end) end
+    end
+    local STACK_INFO = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local function restack()
+        local spacing = 8 * scale()
+        local y = 0
+        for i = #active, 1, -1 do
+            local n = active[i]
+            if n.holder.Parent then
+                createTween(n.holder, {Position = UDim2.new(1, -12, 1, -12 - y)}, STACK_INFO)
+                y = y + n.h + spacing
+            end
+        end
+    end
+    local function deregister(id)
+        for i = 1, #active do
+            if active[i].id == id then table.remove(active, i) break end
+        end
+        restack()
+    end
+    local function isBad(opts, title, content)
+        local t = opts.Type or opts.type
+        if type(t) == "string" then
+            t = t:lower()
+            if BAD_TYPES[t] then return true end
+            if GOOD_TYPES[t] then return false end
+        end
+        local sc = opts.Success
+        if sc == nil then sc = opts.success end
+        if sc ~= nil then return not sc end
+        local c = opts.BarColor or opts.barcolor
+        if typeof(c) == "Color3" and c.R > 0.85 and c.G < 0.3 and c.B < 0.3 then return true end
+        local s = (title .. " " .. content):lower()
+        for _, w in ipairs(BAD_WORDS) do
+            if s:find(w, 1, true) then return true end
+        end
+        return false
+    end
+    local GL = "#%&@$01/\\|<>?!*"
+    local function scramble(txt, k)
+        local n = #txt
+        local keep = math.floor(n * k)
+        if keep >= n then return txt end
+        local out = table.create(n)
+        for i = 1, n do
+            local c = txt:sub(i, i)
+            if i <= keep or c == " " then out[i] = c
+            else local r = math.random(1, #GL) out[i] = GL:sub(r, r) end
+        end
+        return table.concat(out)
+    end
+    local textService = excusemesir.TextService
+    local function measureText(text, size, width)
+        if text == "" then return 0 end
+        width = math.max(width, 20)
+        local ok, v = pcall(function()
+            return textService:GetTextSize(text, size, Enum.Font.Code, Vector2.new(width, 100000))
+        end)
+        if ok and typeof(v) == "Vector2" then return v.Y end
+        local perLine = math.max(1, math.floor(width / (size * 0.6)))
+        local lines = 0
+        for seg in (text .. "\n"):gmatch("(.-)\n") do
+            lines = lines + math.max(1, math.ceil(#seg / perLine))
+        end
+        return lines * size
+    end
+    local function fitSize(title, content, baseW, baseH, titleSize, contentSize)
+        local cam = workspace.CurrentCamera
+        local vp = cam and cam.ViewportSize or Vector2.new(1366, 768)
+        local iconCol = baseH + 8
+        local maxW = math.max(baseW, math.min(math.floor(baseW * 1.7), vp.X - 32))
+        local maxH = math.max(baseH, math.floor(vp.Y * 0.6))
+        local titleMin = math.floor(baseH * 0.34)
+        local function calc(width)
+            local tw = width - iconCol
+            local th = math.max(titleMin, math.ceil(measureText(title, titleSize, tw)) + 2)
+            local ch = math.ceil(measureText(content, contentSize, tw))
+            return th, th + ch + 16
+        end
+        local W = baseW
+        local th, need = calc(W)
+        while need > baseH and W < maxW do
+            W = math.min(maxW, W + 20)
+            th, need = calc(W)
+        end
+        local H = math.clamp(math.max(baseH, need), baseH, maxH)
+        return W, H, th
+    end
+
+    local notifs = {}
+    function notifs.CreateNode(opts)
+        opts = opts or {}
+        local title = tostring(opts.Title or opts.title or "Notification")
+        local content = tostring(opts.Content or opts.content or "")
+        local length = tonumber(opts.Length or opts.length) or 5
+        if length < 0 then length = 0 end
+        local bad = isBad(opts, title, content)
+        local accent = bad and ACC_BAD or ACC_OK
+        local bc = opts.BarColor or opts.barcolor
+        if not bad and typeof(bc) == "Color3" and bc.R > 0.8 and bc.G > 0.7 and bc.B < 0.4 then accent = ACC_WARN end
+        local baseW, baseH = getSize()
+        local s = scale()
+        local titleSize = math.clamp(14 * s, 12, 20)
+        local contentSize = math.clamp(12 * s, 10, 16)
+        local w, h, titleH = fitSize(title, content, baseW, baseH, titleSize, contentSize)
+        uid = uid + 1
+        local id = uid
+
+        local holder = Instance.new("Frame")
+        holder.Name = ""
+        holder.BackgroundTransparency = 1
+        holder.AnchorPoint = Vector2.new(1, 1)
+        holder.Size = UDim2.new(0, w, 0, h)
+        holder.Position = UDim2.new(1, -12, 1, -12)
+        holder.ClipsDescendants = false
+
+        local body = Instance.new("Frame")
+        body.Name = ""
+        body.BackgroundColor3 = DARK
+        body.BorderSizePixel = 0
+        body.Size = UDim2.new(1, 0, 1, 0)
+        body.Position = UDim2.fromOffset(w + 24, 0)
+        body.Parent = holder
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 1.5
+        stroke.Color = accent
+        stroke.LineJoinMode = Enum.LineJoinMode.Miter
+        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        stroke.Parent = body
+
+        local pad = 8
+        local bs = baseH - pad * 2
+        local box = Instance.new("Frame")
+        box.Name = ""
+        box.Position = UDim2.fromOffset(pad, math.floor((h - bs) / 2))
+        box.Size = UDim2.fromOffset(bs, bs)
+        box.BorderSizePixel = 0
+        box.BackgroundColor3 = bad and accent or DARK
+        box.Parent = body
+
+        local boxStroke = Instance.new("UIStroke")
+        boxStroke.Thickness = 1
+        boxStroke.Color = accent
+        boxStroke.LineJoinMode = Enum.LineJoinMode.Miter
+        boxStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        boxStroke.Parent = box
+
+        local glyph = Instance.new("TextLabel")
+        glyph.Name = ""
+        glyph.BackgroundTransparency = 1
+        glyph.Size = UDim2.new(1, 0, 1, 0)
+        glyph.Font = Enum.Font.Code
+        glyph.TextSize = math.clamp(22 * s, 16, 30)
+        glyph.Text = bad and "X" or "i"
+        glyph.TextColor3 = bad and DARK or accent
+        glyph.Parent = box
+
+        local right = Instance.new("Frame")
+        right.Name = ""
+        right.BackgroundTransparency = 1
+        right.Position = UDim2.new(0, baseH, 0, 7)
+        right.Size = UDim2.new(1, -(baseH + 8), 1, -16)
+        right.Parent = body
+
+        local titlelabel = Instance.new("TextLabel")
+        titlelabel.Name = ""
+        titlelabel.BackgroundTransparency = 1
+        titlelabel.Size = UDim2.new(1, 0, 0, titleH)
+        titlelabel.Font = Enum.Font.Code
+        titlelabel.TextSize = titleSize
+        titlelabel.TextWrapped = true
+        titlelabel.TextXAlignment = Enum.TextXAlignment.Left
+        titlelabel.TextYAlignment = Enum.TextYAlignment.Top
+        titlelabel.TextTruncate = Enum.TextTruncate.AtEnd
+        titlelabel.TextColor3 = WHITE
+        titlelabel.Text = title
+        titlelabel.Parent = right
+
+        local contentlabel = Instance.new("TextLabel")
+        contentlabel.Name = ""
+        contentlabel.BackgroundTransparency = 1
+        contentlabel.Position = UDim2.new(0, 0, 0, titleH)
+        contentlabel.Size = UDim2.new(1, 0, 1, -titleH)
+        contentlabel.Font = Enum.Font.Code
+        contentlabel.TextSize = contentSize
+        contentlabel.TextXAlignment = Enum.TextXAlignment.Left
+        contentlabel.TextYAlignment = Enum.TextYAlignment.Top
+        contentlabel.TextWrapped = true
+        contentlabel.TextTruncate = Enum.TextTruncate.AtEnd
+        contentlabel.TextColor3 = GREY
+        contentlabel.Text = content
+        contentlabel.Parent = right
+
+        local barbg = Instance.new("Frame")
+        barbg.Name = ""
+        barbg.BackgroundColor3 = DIM
+        barbg.BorderSizePixel = 0
+        barbg.Size = UDim2.new(1, 0, 0, 2)
+        barbg.Position = UDim2.new(0, 0, 1, -2)
+        barbg.Parent = body
+
+        local bar = Instance.new("Frame")
+        bar.Name = ""
+        bar.BackgroundColor3 = accent
+        bar.BorderSizePixel = 0
+        bar.Size = UDim2.new(1, 0, 1, 0)
+        bar.Parent = barbg
+
+        local slices = {}
+        for i = 1, 2 do
+            local sl = Instance.new("Frame")
+            sl.Name = ""
+            sl.BackgroundColor3 = (i == 1) and accent or WHITE
+            sl.BorderSizePixel = 0
+            sl.Visible = false
+            sl.ZIndex = 5
+            sl.Active = false
+            sl.Parent = body
+            slices[i] = sl
+        end
+
+        local btn = Instance.new("TextButton")
+        btn.Name = ""
+        btn.BackgroundTransparency = 1
+        btn.Text = ""
+        btn.Size = UDim2.new(1, 0, 1, 0)
+        btn.ZIndex = 10
+        btn.Parent = body
+
+        holder.Parent = container
+        table.insert(active, {id = id, holder = holder, h = h})
+        restack()
+
+        if not opts.Mute then
+            local snd = Instance.new("Sound")
+            snd.Name = ""
+            snd.Looped = false
+            snd.Volume = 1
+            snd.SoundId = bad and SND_BAD or SND_OK
+            snd.Parent = screen
+            pcall(function() snd:Play() end)
+            debris:AddItem(snd, 8)
+        end
+
+        local closed, leaving = false, false
+
+        local function frameGlitch(slideX, amp, flicker)
+            body.Position = UDim2.fromOffset(slideX + (math.random() - 0.5) * 2 * amp, (math.random() - 0.5) * amp * 0.4)
+            body.BackgroundTransparency = flicker and (math.random() * 0.6) or 0
+            stroke.Color = (math.random() < 0.5) and WHITE or accent
+            local on = flicker and math.random() < 0.7
+            for _, sl in ipairs(slices) do
+                sl.Visible = on
+                if on then
+                    local sh = math.random(2, 8)
+                    sl.Size = UDim2.new(1, 0, 0, sh)
+                    sl.Position = UDim2.new(0, (math.random() - 0.5) * 3 * amp, 0, math.random(0, math.max(1, h - sh)))
+                    sl.BackgroundTransparency = 0.5 + math.random() * 0.4
+                end
+            end
+        end
+        local function settle()
+            body.Position = UDim2.fromOffset(0, 0)
+            body.BackgroundTransparency = 0
+            stroke.Color = accent
+            for _, sl in ipairs(slices) do sl.Visible = false end
+        end
+        local function glitchIn()
+            local steps = 10
+            for i = 1, steps do
+                if closed or leaving then return end
+                local k = i / steps
+                frameGlitch((1 - k) ^ 2 * (w + 24), 14 * (1 - k), i < steps)
+                titlelabel.Text = scramble(title, k)
+                contentlabel.Text = scramble(content, k)
+                task.wait(0.03)
+            end
+            if closed or leaving then return end
+            settle()
+            titlelabel.Text = title
+            contentlabel.Text = content
+        end
+        local function micro()
+            for i = 1, 3 do
+                if closed or leaving then return end
+                frameGlitch(0, 8, true)
+                if i == 2 then titlelabel.Text = scramble(title, 0.5) end
+                task.wait(0.04)
+            end
+            if closed or leaving then return end
+            settle()
+            titlelabel.Text = title
+        end
+
+        local barTween
+        local function destroy()
+            if closed or leaving then return end
+            leaving = true
+            if barTween then pcall(function() barTween:Cancel() end) end
+            task.spawn(function()
+                for i = 1, 7 do
+                    local k = i / 7
+                    frameGlitch(k * k * (w + 24), 10 * k, true)
+                    task.wait(0.025)
+                end
+                closed = true
+                pcall(function() holder:Destroy() end)
+                deregister(id)
+            end)
+        end
+        btn.MouseButton1Click:Connect(destroy)
+
+        task.spawn(function()
+            glitchIn()
+            while not closed and not leaving do
+                task.wait(math.random(25, 50) / 10)
+                if closed or leaving then break end
+                micro()
+            end
+        end)
+
+        if length > 0 then
+            barTween = tween:Create(bar, TweenInfo.new(length, Enum.EasingStyle.Linear), {Size = UDim2.new(0, 0, 1, 0)})
+            barTween.Completed:Connect(function(state)
+                if state == Enum.PlaybackState.Completed then destroy() end
+            end)
+            barTween:Play()
+        end
+
+        local handle = {}
+        function handle:Close() destroy() end
+        function handle:IsClosed() return closed or leaving end
+        function handle:GetFrame() return holder end
+        return handle
+    end
+
+    local mt = getmetatable(notifs) or {}
+    mt.__call = function(_, opts) return notifs.CreateNode(opts) end
+    setmetatable(notifs, mt)
+    function notifs.ClearAll()
+        for i = #active, 1, -1 do
+            pcall(function() active[i].holder:Destroy() end)
+            table.remove(active, i)
+        end
+    end
+    function notifs.Destroy()
+        notifs.ClearAll()
+        pcall(function() screen:Destroy() end)
+    end
+    return notifs
+end)()
 Gloader.set(0.28, "gravel.cc", "setting stuff up")
 --                              ⸜( ˃ ᵕ ˂ )⸝♡
 --other wallmart variables
@@ -1190,9 +3398,8 @@ local humanoid = nil
 local character = nil
 local updateESPColors = function() end
 local folkenstein______ = nil
-local callmyoldname = nil
 local mouseywousey = nil
-local ignoreList = {}
+config.ignoreList = {}
 --random stuff lololol
 --I'm not gonna explain each variable U have to know allat
 getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_ = {
@@ -1200,7 +3407,7 @@ getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_ = {
     Extension = ".json",
     CurrentSave = nil
 }
-local rngifynames = {}
+config.rngifynames = {}
 do
     local byName, byTag, order = {}, {}, {}
     local function digits(n)
@@ -1214,16 +3421,16 @@ do
         local set = tag and byTag[tag]
         if set then set[name] = nil end
     end
-    function rngifynames.gen()
+    function config.rngifynames.gen()
         local parts = {}
         for i = 1, math.random(3, 5) do parts[i] = digits(math.random(6, 14)) end
         return table.concat(parts, "_")
     end
 
-    function rngifynames.instname(tag)
+    function config.rngifynames.instname(tag)
         tag = tostring(tag or "untagged")
-        local name = rngifynames.gen()
-        while byName[name] do name = rngifynames.gen() end
+        local name = config.rngifynames.gen()
+        while byName[name] do name = config.rngifynames.gen() end
         byName[name] = tag
         local set = byTag[tag]
         if not set then set = {} byTag[tag] = set end
@@ -1239,22 +3446,22 @@ do
         return ok and n or nil
     end
 
-    function rngifynames.tagof(x)
+    function config.rngifynames.tagof(x)
         local n = nameOf(x)
         return n and byName[n] or nil
     end
 
-    function rngifynames.is(x)
-        return rngifynames.tagof(x) ~= nil
+    function config.rngifynames.is(x)
+        return config.rngifynames.tagof(x) ~= nil
     end
 
-    function rngifynames.names(tag)
+    function config.rngifynames.names(tag)
         local out = {}
         for n in pairs(byTag[tag] or {}) do out[#out + 1] = n end
         return out
     end
 
-    function rngifynames.findAll(parent, tag)
+    function config.rngifynames.findAll(parent, tag)
         local out, set = {}, byTag[tag]
         if not set or not parent then return out end
         local ok, list = pcall(function() return parent:GetDescendants() end)
@@ -1265,7 +3472,7 @@ do
         return out
     end
 
-    function rngifynames.find(parent, tag, recursive)
+    function config.rngifynames.find(parent, tag, recursive)
         local set = byTag[tag]
         if not set or not parent then return nil end
         local ok, list = pcall(function()
@@ -1278,19 +3485,36 @@ do
         end
         return nil
     end
+    function config.rngifynames.sweep(roots)
+        local n = 0
+        for _, parent in ipairs(roots) do
+            if parent then
+                local ok, kids = pcall(parent.GetChildren, parent)
+                if ok then
+                    for _, d in ipairs(kids) do
+                        if byName[d.Name] then
+                            pcall(d.Destroy, d)
+                            n = n + 1
+                        end
+                    end
+                end
+            end
+        end
+        return n
+    end
 end
-getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.rngifynames = rngifynames
+getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.rngifynames = config.rngifynames
 --cfg
-local config = {
+for k, v in pairs({
     funcs = {},
     state = {},
-    antikick = true,
+    antikick = false,
     notif = true,
     lazyTabs = true,
     lazyBuildBudgetMs = 10,
     lazyBuildPerFrame = 24,
     lazyHurryFloor = 0.4,
-    lazySettleSec = 0.05,
+    lazySettleSec = 0.02,
     lazyAdaptive = true,
     lazyHitchMult = 1.3,
     lazyPreload = true,
@@ -1300,17 +3524,24 @@ local config = {
     lazyPreloadPerFrame = 3,
     lazyPreloadIdleFrames = 3,
     lazyPreloadSkip = { Info = true },
+    fovTree = { order = {}, inOrder = {}, pos = {}, speed = 22, snap = false },
     prewarm = true,
     prewarmWindowSec = 6.5,
-    prewarmBudgetMs = 6,
-    prewarmPerFrame = 14,
-    prewarmMinFps = 30,
-    prewarmSettleFrames = 3,
+    prewarmBudgetMs = 12,
+    prewarmPerFrame = 28,
+    prewarmMinFps = 20,
+    prewarmSettleFrames = 2,
     prewarmSkip = { Info = true },
-    loaderBuildBudgetMs = 40,
-    loaderBuildPerFrame = 160,
+    loaderBuildBudgetMs = 66,
+    loaderBuildPerFrame = 320,
+    loaderNormalBudgetMs = 10,
+    loaderNormalPerFrame = 40,
+    loaderFastYieldSec = 0.9,
+    loaderFastMinSec = 0.5,
+    loaderFastStrain = 3,
     loaderMaxSec = 45,
     fovMode = "Fixed",
+    fovCalcRate = 0.5,
     fovX = 0,
     fovY = 0,
     gunmods = {
@@ -1325,6 +3556,7 @@ local config = {
             infAmmo = false, instantReload = false, fullAuto = false,
         },
         overrides = {__gm = true},
+        guns = {__gm = true},
         dictionary = "",
         deep = {auto = true, interval = 5, budgetMs = 3, maxKeys = 120, minScore = 3, mode = "Focused"},
     },
@@ -1352,12 +3584,39 @@ local config = {
     SA2_TargetRange = 500,
     gndRadius = 1000,
     gndInterval = 2,
+    gndKeepWarm = 20,
     SA2_Wallbang = false,
     SA2_MaxPhases = 0,
     SA2_RenderStepPriority = 0,
     SA2_BulletTeleport = false,
     SA2_Prediction = 0,
     customRemoteNames = {"hit", "bullet", "projectile", "hitscan"},
+    defaultRemoteNames = {
+        "hit", "bullet", "projectile", "hitscan",
+        "shoot", "shot", "fire", "firebullet", "fireshot", "fireweapon", "firegun", "shootgun", "shootbullet",
+        "shootevent", "fireevent", "shootremote", "fireremote", "gunfire", "gunshot", "gunshoot", "weaponfire",
+        "weaponshoot", "weaponshot", "bulletfired", "shotfired", "createbullet", "spawnbullet", "makebullet",
+        "newbullet", "bulletevent", "bulletremote", "bulletspawn", "projectileevent", "projectilefire",
+        "spawnprojectile", "createprojectile", "launchprojectile", "clientfire", "clientshoot", "clientbullet", "clientshot",
+        "hitreg", "hitregister", "registerhit", "hitdetect", "hitdetection", "hitevent", "hitremote", "hitconfirm",
+        "hitmarker", "hitinfo", "hitpos", "hitposition", "hitplayer", "hitenemy", "hitpart", "hithumanoid",
+        "bullethit", "projectilehit", "gunhit", "weaponhit", "onhit", "sendhit", "reporthit", "validatehit",
+        "verifyhit", "confirmhit", "processhit", "handlehit", "playerhit", "rayhit", "bulletimpact",
+        "validateshot", "verifyshot", "confirmshot", "processshot", "handleshot", "registershot", "reportshot",
+        "sendshot", "shotevent", "shotremote",
+        "damage", "dmg", "hurt", "damageplayer", "damageevent", "damageremote", "dealdamage", "takedamage",
+        "applydamage", "inflictdamage", "givedamage", "senddamage", "tagplayer",
+        "raycast", "rayevent", "rayfire", "rayshoot", "hitray", "rayresult", "castray",
+        "attack", "attackevent", "attackremote",
+    },
+    defaultReachRemotes = {
+        "hit", "damage", "attack", "swing", "slash", "stab", "strike", "touch", "hurt", "melee", "punch", "combat",
+        "hitbox", "hitreg", "hitplayer", "hitenemy", "hitevent", "hitremote", "onhit", "registerhit", "sendhit",
+        "damageplayer", "damageevent", "dealdamage", "takedamage", "applydamage", "inflict", "weaponhit", "toolhit",
+        "toolattack", "attackevent", "attackremote", "swingevent", "swingremote", "slashevent", "stabevent",
+        "meleeevent", "meleehit", "meleeattack", "lunge", "chop", "slice", "bash", "smack", "whack", "kick", "fight",
+        "knife", "sword", "blade", "tagplayer",
+    },
     detectedRemotes = {},
     currentTarget = nil,
     espc = Color3.fromRGB(255, 0, 0),
@@ -1367,12 +3626,20 @@ local config = {
     espffc = Color3.fromRGB(88, 28, 135),
     espfriendc = Color3.fromRGB(40, 127, 71),
     espblc = Color3.fromRGB(128, 128, 128),
-    espcT = 0, esptargetcT = 0, espteamcT = 0, espnhcT = 0, espffcT = 0, espfriendcT = 0, espblcT = 0,
+    esptransc = Color3.fromRGB(255, 255, 255),
+    espcT = 0, esptargetcT = 0, espteamcT = 0, espnhcT = 0, espffcT = 0, espfriendcT = 0, espblcT = 0, esptranscT = 0,
     espTargets = { "Enemies", "Non-Humanoids" },
+    espOutlineTrack = false,
+    espOutlineTeamColor = true,
+    espOutlinePlayerC = Color3.fromRGB(255, 80, 80),
+    espOutlineNpcC = Color3.fromRGB(255, 170, 60),
+    espNearbyTargets = true,
     espMethodText = "CoreGui",
     espMethodBox = "CoreGui",
     espMethodHealth = "CoreGui",
     espMethodDot = "CoreGui",
+    espMethodSkeleton = "CoreGui",
+    espMethodTracer = "CoreGui",
     prefSkeletonESP = false,
     prefChamsESP = false,
     skeletonThickness = 1,
@@ -1402,6 +3669,13 @@ local config = {
     espMaxDist = 3000,
     perfEnabled = true,
     perfTargetFps = 50,
+    perfCpu = true,
+    gtMaxGames = 24,
+    perfAdjustFeats = true,
+    perfMemory = true,
+    perfTrace = true,
+    loadGov = true,
+    preloadGov = true,
     originalSizes = {},
     activeApplied = {},
     espData = {},
@@ -1425,7 +3699,7 @@ local config = {
     aimbotTeamTarget = "Enemies",
     aimbotCurrentTarget = nil,
     aimbotFOVRing = nil,
-    aimbotFOVColor = Color3.fromRGB(255, 0, 0),
+    aimbotFOVColor = Color3.new(0, 0, 0),
     aimbotFOVTargetColor = Color3.fromRGB(255, 255, 0),
     aimbotFOVTrans = 0.3,
     aimbotFOVTargetTrans = 0.3,
@@ -1438,7 +3712,7 @@ local config = {
     hitboxTeamTarget = "Enemies",
     hitboxExpandedParts = {},
     hitboxOriginalSizes = {},
-    hitboxLastSize = {},
+    hitboxLastSize = setmetatable({}, { __mode = "k" }),
     hitboxColor = Color3.fromRGB(255, 255, 255),
     hitboxVisualizer = {
         enabled = false,
@@ -1499,6 +3773,18 @@ local config = {
     autoFarmPartClaimStarted = false,
     autoFarmLastRefresh = 0,
     ignoreForcefield = true,
+    ignoreTranslucent = false,
+    transparencyCap = 0.5,
+    wallFilter = {
+        noCollision = true,
+        unanchored = false,
+        thin = false,
+        thinCap = 1,
+        ignoreMaterials = {},
+        matSet = {},
+    },
+    banishIgnoreSitting = true,
+    banishPrediction = 0.5,
     targetBlacklist = {},
     ignoreFriends = false,
     friendCache = {},
@@ -1522,7 +3808,7 @@ local config = {
         TriggerBot = true,
         AutoFarm = true,
         BHop = true,
-        Desync = true,
+        FakNet = true,
         Freecam = true,
         MobileControls = true,
         GunMods = true,
@@ -1538,7 +3824,7 @@ local config = {
         "TriggerBot",
         "AutoFarm",
         "BHop",
-        "Desync",
+        "FakNet",
         "Freecam",
         "MobileControls",
         "GunMods",
@@ -1597,6 +3883,9 @@ local config = {
     SpawnLocation = nil,
     SSConnection = nil,
     antiafk = false,
+    antiafkSaver = true,
+    antiafkIdleSec = 120,
+    antiafkModes = { "Disable 3D Rendering", "Lower FPS Cap" },
     Viewing = false,
     camYOffsetEnabled = false,
     camYOffsetValue = 0,
@@ -1606,7 +3895,12 @@ local config = {
     clockTimeValue = 0,
     skyboxValue = "0",
     originalSkybox = nil,
+    faknet = false,
+    autoReplication = true,
     desync = false,
+    banishActive = false,
+    banishPlayers = {},
+    banishNpcs = {},
     cframeView = false,
     desyncActive = false,
     desyncSeat = nil,
@@ -1616,7 +3910,16 @@ local config = {
     desyncRespawnConnection = nil,
     desyncSavedCFrame = nil,
     desyncHiddenPos = nil,
-    desyncTransparency = 0.5,
+    desyncMethod = "Seat&Weld",
+    desyncPost = false,
+    hideMe = false,
+    hideMethod = "UnderSync",
+    networkDelay = 0,
+    networkDelayEnabled = false,
+    netVis = { enabled = false, material = "Neon", color = Color3.fromRGB(0, 170, 255), transparency = 0.5 },
+    fakePing = false,
+    fakePingMs = 420,
+    fakePingMethod = "PostSimulation",
     worldProximityEnabled = false,
     worldProximityHoldDuration = 0,
     worldProximityMaxActivation = 100,
@@ -1669,10 +3972,9 @@ local config = {
         controls = nil,
    },
    TextHooker = {
-       ["Search"] = "Seek",
-       ["Search..."] = "SEEKK!1!1!1!!",
        ["Check out this script!"] = "use gravel actually (jk)",
        ["Sand.cc"] = "GraSand.cc",
+       ["RakNet"] = "no.. use FakNet",
     },
     spinbot = {
         enabled = false,
@@ -1701,21 +4003,14 @@ local config = {
         material = "ForceField",
         transparency = 0.6
     },
-    materials = {
-        ["ForceField"] = Enum.Material.ForceField,
-        ["Plastic"] = Enum.Material.Plastic,
-        ["Glass"] = Enum.Material.Glass,
-        ["Neon"] = Enum.Material.Neon,
-        ["SmoothPlastic"] = Enum.Material.SmoothPlastic,
-        ["Metal"] = Enum.Material.Metal,
-        ["DiamondPlate"] = Enum.Material.DiamondPlate
-    },
+    materials = {},
+    materialNames = {},
     tbot = {
         enabled = false,
         delay = 0.1,
-        fovRadius = 150,
+        fovRadius = 10,
         fovVisible = true,
-        fovColor = Color3.fromRGB(180, 210, 228),
+        fovColor = Color3.new(0, 0, 0),
         fovTargetColor = Color3.fromRGB(255, 255, 0),
         fovTransparency = 0.7,
         fovTargetTransparency = 0.7,
@@ -1749,13 +4044,10 @@ local config = {
         hitbox = "G",
         esp = "Z",
         client = "N",
-        aimbotwallcheck = "H",
         silentaim = "R",
-        silentaimwallcheck = "U",
         triggerbot = "X",
         bhop = "V",
-        tbotwallcheck = "Y",
-        desync = "J",
+        faknet = "J",
         freecam = "P",
         gunmods = "K",
         panic = "End",
@@ -1774,87 +4066,814 @@ local config = {
 --[[
                 {Image = "1.png", Caption = ""},
 ]]
-        --this part of the script is still unfinished
-        imgRepo = "https://raw.githubusercontent.com/hm5650/HBSS_C/refs/heads/main/assets/imgs/",
+        imgRepo = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/assets/imgs/",
         imgDir = "Gravel_Saves/assets/imgs",
         imgCache = {},
         imgBusy = {},
+        tabsByName = {},
+        guide = {},
+        GuideNotes = {
+            ["Client AntiKick"] = "blocks the game's local scripts from kicking you (hooks Player:Kick). needs an executor that can hook functions. kicks sent by the server itself can't be stopped",
+            ["TeamTarget"] = "who counts as a target for every feature\nEnemies = other teams, Teams = your own team, All = everyone, Specific Team = only the teams picked below",
+            ["Target Specific Teams"] = "pick the exact teams to target. only used while TeamTarget is Specific Team. the list refreshes itself when teams change",
+            ["TargetType"] = "what gets targeted: Players, NPCs or both. NPCs are only scanned while NPCs is picked, so leaving it on Players saves performance",
+            ["GetTarget"] = "which target gets picked first. you can combine several\nClosest, Farthest, Lowest/Highest Health, Lowest Health %, Closest To Crosshair (the FOV circle's center), Aim At You, Holding Tool, TargetSeen, Stick To Target",
+            ["Targetseen Switch Rate"] = "minimum seconds before the target can switch to someone else while the TargetSeen priority is on. higher = steadier lock, lower = snappier switching",
+            ["Target Blacklist"] = "players picked here are ignored by every targeting feature",
+            ["Ignore Friends"] = "your roblox friends get skipped by targeting while this is on",
+            ["Ignore Forcefield"] = "skips targets that have a ForceField (spawn protection) since you can't hurt them anyway",
+            ["Ignore Translucent"] = "skips targets whose body is see-through (invisible or ghost players). the cutoff is the Transparency Cap below",
+            ["Transparency Cap"] = "targets at this transparency or lower get targeted, anything above is ignored. 0.5 ignores anyone more than half invisible",
+            ["Ignore No-Collision"] = "wallchecks see straight through parts you can walk through (CanCollide off). turn it off and they count as walls",
+            ["Ignore Thin"] = "wallchecks see through thin walls (fences, panes, sheets). a part counts as thin when its smallest side is at or under the Thickness Cap",
+            ["Thickness Cap"] = "how thick (in studs) a part can be and still be seen through when Ignore Thin is on",
+            ["Ignore Material"] = "pick materials wallchecks see straight through (e.g. Glass, Plastic). anything not picked still counts as a wall",
+            ["Ignore Unanchored"] = "wallchecks see through loose, unanchored parts (props, debris, physics junk). parts welded to something anchored still count as walls. off = they count",
+            ["Hitbox Visualizer Material"] = "the material of the hitbox visualizer",
+            ["Reach Visualizer Material"] = "the material of the reach visualizer",
+            ["Fov Mode"] = "Fixed = every FOV circle stays at the screen center\nCursor = they follow your mouse\nTouch = drag the circle with your finger (phone)",
+            ["Fov X-axis"] = "moves every FOV circle (aimbot, silent aim, triggerbot) left or right of the screen center. only used in Fixed mode",
+            ["Fov Y-axis"] = "moves every FOV circle up or down from the screen center. only used in Fixed mode",
+            ["Reset Touch FOV"] = "puts the Touch mode FOV circle back in the middle of the screen after you dragged it away",
+            ["Indicator UI"] = "shows a small card with your current target's avatar, name, health and which feature is using them. fades in when you have a target",
+            ["Indicator Draggable"] = "lets you drag the indicator card around the screen. the spot is saved",
+            ["Indicator Always Visible"] = "keeps the indicator on screen even when you have no target, instead of hiding it",
+            ["Indicator Size"] = "scales the indicator card up or down",
+            ["Reset Position"] = "puts the indicator back at its default spot",
+            ["Mobile Controls"] = "replaces roblox's default phone joystick and jump button with Gravel's custom ones (phone only)",
+            ["Dynamic Mobile Layout"] = "the joystick appears wherever your thumb touches instead of sitting at a fixed spot",
+            ["Edit Mobile Controls"] = "lets you drag the custom joystick and jump button to wherever you want them",
+            ["Reset Mobile Positions"] = "puts the custom joystick and jump button back at their default spots",
+            ["QuickToggles"] = "a grid of on-screen buttons that switch your chosen features on or off with one tap (made for phones)",
+            ["QuickToggle Selection"] = "pick which features get a quick button. your choice is saved",
+            ["QuickToggles Draggable"] = "lets you drag the quick toggle buttons around the screen. their positions are saved",
+            ["Reset QuickToggles Position"] = "puts the quick toggle buttons back into their default grid",
+            ["QuickToggles Size"] = "scales the quick toggle buttons up or down",
+            ["Keybinds"] = "master switch for the keyboard shortcuts below. off = none of them do anything",
+            ["Panic"] = "press the key to turn every feature off at once",
+            ["Silent Aim"] = "press the key to turn SilentAim on or off",
+            ["Main::Aimbot"] = "press the key to turn Aimbot on or off",
+            ["Auto Farm Key"] = "press the key to turn AutoFarm on or off",
+            ["Anti Aim"] = "press the key to turn AntiAim on or off",
+            ["FakNet"] = "press the key to turn the FakNet master switch on or off",
+            ["TriggerBot"] = "press the key to turn Triggerbot on or off",
+            ["BHop"] = "press the key to turn bunny hop on or off",
+            ["Freecam"] = "press the key to turn Freecam on or off",
+            ["Main::Hitbox"] = "press the key to turn Hitbox expansion on or off",
+            ["Main::ESP"] = "press the key to turn all ESP on or off",
+            ["Main::Client"] = "press the key to turn the Client modifications on or off",
+            ["Main::GunMods"] = "press the key to turn GunMods on or off",
+            ["Perf Monitor"] = "watches your FPS and temporarily cuts Gravel's work (update rates, scans, preloading) when it drops or spikes, then restores it once things are smooth",
+            ["Perf Target FPS"] = "below this FPS the monitor starts reducing work. set it a bit under your normal FPS",
+            ["Perf Uses CPU Metrics"] = "the monitor also reads real CPU frame times (render + heartbeat vs the frame budget) instead of trusting fps alone. low fps from the GPU, a game fps cap or a 30fps device no longer makes Gravel cut work for nothing, and a maxed CPU is caught before fps drops",
+            ["Adjust Feats"] = "lets the monitor also turn down features and settings, not just scan rates: GetDescendants radii and interval, update speeds, ESP distance. on by default",
+            ["GetDescendants Radii"] = "how far the scanner looks around your camera and root part. smaller = less lag. it also limits which players Gravel looks at and caps the Target Range sliders",
+            ["GetDescendants Interval"] = "how often the scanner re-sorts nearby parts. higher = less lag but targets and walls update slower",
+            ["Perf Memory"] = "remembers (per game) which load levels failed to hold your fps and waits longer before retrying them, so the monitor settles on a stable level instead of bouncing",
+            ["Loading Listens To FPS"] = "tab building (loading and opening tabs) shrinks its work per frame when fps drops and grows back when it recovers",
+            ["Preload Waits For Stable FPS"] = "background preloading pauses until fps is steady at target and the monitor isn't cutting work. opening a tab still builds it right away",
+            ["Updaters"] = "the background loops that refresh Gravel's lists and caches. off = more FPS, but features relying on them stop updating",
+            ["Updaters speed"] = "seconds between those refreshes. higher = less lag but the data gets staler",
+            ["Cache Cleaners"] = "periodically clears Gravel's old cached data so it doesn't pile up",
+            ["Clean Cache Every"] = "seconds between cleanups. changes apply right away. very small values clean nonstop and can cause hitches",
+            ["Hitbox Updater Speed"] = "seconds between hitbox refresh passes. lower = hitboxes react faster to new players, higher = lighter",
+            ["Paragraph Refresh Rate"] = "how fast the live lists and status paragraphs (teams, blacklist, saves, server status, dev stats...) refresh. 1 = normal, higher = snappier, lower = lighter",
+            ["Clean What"] = "pick what the cleaner drops: Targets (locked/seen targets, resets lock-on), Friends (left players), Aim Caches (stale silent aim data), Lists & Walls (dead npc/scope entries), Dead Entries (leftover per-target data). everything except Targets only prunes dead entries, live caches are reused",
+            ["Clean At Memory"] = "also clean the moment Gravel's memory use passes this many MB, no matter the timer. 0 = off",
+            ["GC Step"] = "how much garbage collection work each cleanup does. 0 = none, higher = frees more memory but costs a tiny hitch",
+            ["Clean Cache Now"] = "runs one cleanup right now with the current Clean What picks",
+            ["Save Name"] = "type a name for a new save. blank = a name made from the game's name (XXXX), numbered if it already exists",
+            ["Save Selector"] = "the save Load, Overwrite, Delete and the autoload buttons work on",
+            ["Save Info"] = "when the selected save was created, when it was last overwritten and which games it autoloads on",
+            ["New Save"] = "saves your current settings as a new save. typing the exact name of an existing save overwrites it",
+            ["Load"] = "replaces your current settings with the selected save",
+            ["Overwrite"] = "saves your current settings over the selected save",
+            ["Delete"] = "deletes the selected save after one confirmation. Restore Files can bring it back for 60 seconds",
+            ["Delete All Saves"] = "deletes every per-game save, with 3 confirmations. Restore Files can bring them back for 60 seconds",
+            ["Autoload On This Game"] = "the selected save loads by itself whenever you run Gravel in the game you're in now. a save can autoload on many games",
+            ["Autoload Game"] = "type a game (place) id here, then press Add Autoload",
+            ["Add Autoload"] = "makes the selected save autoload on the game id from Autoload Game",
+            ["Autoloads Selector"] = "every game the selected save autoloads on. pick the ones to remove",
+            ["Delete Autoloads"] = "removes the picked autoloads. 1 confirmation, 3 when you picked 4 or more",
+            ["Delete All Autoloads"] = "removes every autoload of the selected save, with 3 confirmations",
+            ["Restore Files"] = "brings back saves you just deleted (they only stay in G_bin for 60 seconds)",
+            ["Autosave"] = "turn it off and Gravel saves config.cfg one last time (so it remembers autosave is off), then stops saving by itself until you turn it back on. the Save button still works",
+            ["Destroy Me"] = "danger: unloads Gravel completely and deletes the whole Gravel_Saves folder (saves, settings, downloaded assets, memory) plus the build count files. asks 3 times first",
+            ["Rebuild Whitelist"] = "what Rebuild keeps. selected = kept, everything else is deleted and fetched again",
+            ["Rebuild"] = "danger: downloads the latest Gravel, unloads it, deletes everything except the whitelist and loads Gravel again. asks 3 times first",
+            ["Export Config"] = "copies your current settings to the clipboard as text so you can share them",
+            ["JSON Decode"] = "paste a config someone shared here, then press Import Config",
+            ["Import Config"] = "turns the pasted text into a saved config named in Save Name. then use Load Save to apply it",
+            ["Toggle ESP ('Z')"] = "master switch for every ESP part. the toggles below do nothing while this is off",
+            ["ESP Hertz"] = "how many times per second ESP refreshes. lower = less lag but choppier overlays",
+            ["ESP Max Distance"] = "ESP skips anything farther than this many studs",
+            ["Scoper"] = "what ESP looks for besides players: Humanoids (players and NPCs), ClickDetectors, TouchInterests, ProximityPrompts, Tools",
+            ["visuals::Target"] = "which targets get ESP: Enemies, Teams, Non-Humanoids, Forcefields (needs Ignore Forcefield), Translucent (needs Ignore Translucent), Friends (needs Ignore Friends), Blacklisted",
+            ["Tracer Start Position"] = "where tracer lines start on your screen: center, an edge or a corner",
+            ["Tracer ESP Only Targets"] = "only draws tracers to your current targets instead of everyone",
+            ["Offscreen Arrow Size"] = "how big the offscreen arrows are",
+            ["Offscreen Arrow Radius"] = "how far the arrows float from the middle of your screen (or from the FOV circle)",
+            ["Distance Check"] = "adds a studs-away number to Text ESP and the offscreen arrows",
+            ["ESP Colour Based On Health"] = "colors ESP by the target's health (green to red) instead of the fixed colors",
+            ["Toggle Highlight ESP"] = "puts a roblox Highlight (glowing fill and outline) on targets, visible through walls",
+            ["Toggle Text ESP"] = "draws a name label (plus distance if Distance Check is on) over targets",
+            ["Toggle Box ESP"] = "draws a 2D box around each target",
+            ["Toggle Health ESP"] = "draws a health bar next to each target",
+            ["Toggle Head Dot ESP"] = "puts a dot on each target's head",
+            ["Toggle Skeleton ESP"] = "draws lines along the target's bones and joints",
+            ["Toggle Chams ESP"] = "fills the target's body parts with a solid color you can see through walls",
+            ["Toggle Tracer ESP"] = "draws a line from a point on your screen to each target",
+            ["Toggle Offscreen Arrows"] = "draws arrows at the edge of your screen pointing at targets you're not looking at",
+            ["visuals::ESP Method"] = "which renderer draws this ESP part: CoreGui (default, normal GUI objects) or Drawing.New (the executor's drawing library, needs Drawing support)",
+            ["Brightness"] = "sets the lighting brightness for the whole game, like a flashbang or night vision",
+            ["ClockTime"] = "changes the in-game time of day so you can force day or night",
+            ["Skybox Changer"] = "type a sky asset id (just the number, no rbxassetid://) and press enter to replace the sky",
+            ["FOV"] = "turns on a custom camera field of view",
+            ["FOV Value"] = "the camera field of view in degrees. bigger = wider view",
+            ["ESP Enemie Color"] = "ESP color for enemies",
+            ["ESP Team Color"] = "ESP color for your teammates",
+            ["ESP Target Color"] = "ESP color for your current target",
+            ["ESP Non-Humanoid Color"] = "ESP color for non-humanoid things found by the Scoper (prompts, detectors, tools)",
+            ["ESP Outline Tracks Type & Team"] = "box outlines use the Players or NPCs outline color, plus the target's team color if they have one",
+            ["Use Team Color"] = "when a target has a team, its team color wins over the Players/NPCs outline color",
+            ["ESP Outline Players Color"] = "box outline color for real players without a team",
+            ["ESP Outline NPCs Color"] = "box outline color for NPCs without a team",
+            ["ESP NPC Scan Uses Nearby Descendants"] = "finds NPCs with the nearby-parts scanner (limited by GetDescendants Radii) instead of scanning the whole workspace. lighter on big maps but only finds nearby NPCs",
+            ["ESP Forcefield Color"] = "ESP color for targets with a ForceField",
+            ["ESP Translucent Color"] = "ESP color for see-through targets",
+            ["ESP Friend Color"] = "ESP color for your friends (needs Ignore Friends)",
+            ["ESP Blacklisted Color"] = "ESP color for players in your Target Blacklist",
+            ["SilentAim FOV Color"] = "color of the SilentAim FOV circle",
+            ["SilentAim FOV Target Color"] = "color the SilentAim circle turns while it has a target",
+            ["Aimbot FOV Color"] = "color of the Aimbot FOV circle",
+            ["Aimbot FOV Target Color"] = "color the Aimbot circle turns while it has a target",
+            ["TriggerBot FOV Color"] = "color of the Triggerbot FOV circle",
+            ["TriggerBot FOV Target Color"] = "color the Triggerbot circle turns while it has a target",
+            ["Hitbox Visualizer Color"] = "color of the expanded hitbox shape",
+            ["Network Visualizer Color"] = "color of the ghost that shows where others see you",
+            ["Reach Visualizer Color"] = "color of the Reach area shape",
+            ["Aura Visualizer Color"] = "color of the Interaction Aura sphere",
+            ["UI Theme"] = "changes the color theme of the window",
+            ["UI Animation"] = "the animated look of the window. pick as many as you like: Stroke (animated outline that turns toward the nearest enemy), Plasma / Matrix / Stars / Radar / Binary / Snow (character backdrops that lean toward the side the nearest enemy is on; every one reacts to your cursor/finger in its own way: Plasma ripples, Matrix rain parts around it, Stars get pushed away, Radar pings from it, Binary lights up a disc of 1s with a flipping wave, Snow gets blown away and melts under it). pick nothing = off",
+            ["Music Reaction Strength"] = "how hard the UI animations pulse to your BGM music. 0 = ignores the music",
+            ["Backdrop FPS"] = "animation speed of the ASCII backdrops. higher is smoother but can cause hitches or lag spikes",
+            ["Reaction Method"] = "how the animations read your music. Spectrum = bass, mids and treble (default), Loudness = only how loud it is (the old way)",
+            ["Transparency Value"] = "how see-through the window is. at 0.05 or higher the Plasma animation also shows behind the UI itself",
+            ["Notifications"] = "shows or hides Gravel's popup notifications",
+            ["Tag's TextCursor"] = "the cursor character after Gravel's tag text (default _)",
+            ["Tag's TextCursor2"] = "the second cursor character the tag text alternates with",
+            ["Reset UI Theme"] = "puts theme, transparency, notifications, animation and text cursors back to their defaults (and the saved UI file too, if you had one)",
+            ["Toggle AntiAim ('L')"] = "teleports your character around your targets so they have a hard time hitting you. the options below pick where you go",
+            ["Raycast AntiAim"] = "only reacts when someone is really aiming at you (a ray from their head hits your character), then teleports you away",
+            ["Above Player"] = "keeps you above the target at the Above Height",
+            ["Behind Player"] = "keeps you behind the target at the Behind Distance",
+            ["Orbit Players"] = "circles you around the target using the Orbit speed, radius and height",
+            ["Teleport Distance (Raycast)"] = "how many studs Raycast AntiAim moves you when it triggers",
+            ["Above Height (Above Player)"] = "how many studs above the target you stay",
+            ["Behind Distance (Behind Player)"] = "how many studs behind the target you stay",
+            ["Orbit Speed (Orbit)"] = "how fast you circle the target",
+            ["Orbit Radius (Orbit)"] = "how far from the target the circle is",
+            ["Orbit Height (Orbit)"] = "how high above the target you circle",
+            ["Enable SpinBot"] = "spins your character really fast so shots at you miss more often",
+            ["Spin Speed"] = "how fast SpinBot spins",
+            ["Toggle Aimbot ('Q')"] = "turns your view toward the best target inside the FOV circle. who counts as best comes from Main > GetTarget",
+            ["WallCheck AB ('H')"] = "ignores targets that are hidden behind walls",
+            ["360 Aimbot"] = "ignores the FOV circle and aims at any target in range, even behind you",
+            ["AutoRotate"] = "turns your character to face the target instead of moving the camera",
+            ["Aimbot::Target Part"] = "which body part(s) get aimed at. pick 2 or more and it picks one at random each time. Neck is the neck joint",
+            ["Jitter"] = "adds smooth random aim errors so it looks more human. 0 = off",
+            ["Aim Method"] = "how aiming is applied: CFrame or Camera (turn the camera), MouseMoveRel or MouseMove (move the mouse), Teleport (camera instantly). methods your executor can't do are locked",
+            ["Aim Strength"] = "how hard it pulls toward the target each update. low = smooth and slow, high = snappy",
+            ["Aimbot::Prediction"] = "aims ahead of moving targets by this amount to make up for travel time and ping",
+            ["Aimbot Hertz"] = "how many times per second the aimbot updates. higher = smoother but heavier",
+            ["Aimbot::FOV Radius"] = "size of the Aimbot FOV circle. only targets inside it get locked (unless 360 Aimbot is on)",
+            ["Aimbot::Target Range"] = "farthest target distance in studs. capped by GetDescendants Radii",
+            ["Toggle TriggerBot ('X')"] = "automatically shoots when your crosshair is on a target",
+            ["Wall Check ('Y')"] = "won't shoot at targets hidden behind walls",
+            ["TBot::360 Mode"] = "ignores the FOV circle and shoots at any target in range, wherever you look",
+            ["TBot::Target Part"] = "which body part(s) it checks before shooting. pick 2 or more and it picks one at random. Neck is the neck joint",
+            ["TBot::FOV Radius"] = "size of the Triggerbot FOV circle. a target has to be inside it to fire",
+            ["TBot::Target Range"] = "farthest target distance in studs. capped by GetDescendants Radii",
+            ["Shoot Chance"] = "chance that it actually fires when a target is in range. lower looks less robotic",
+            ["Reaction Time"] = "how long it waits after a target shows up before shooting (random +-15% so it feels human)",
+            ["Shoot Delay"] = "delay between shots, basically the firerate",
+            ["PressDown"] = "holds the mouse button down while a target is there instead of tapping it for every shot",
+            ["Toggle SilentAim ('R')"] = "redirects your shots to the target without moving your camera. how it does that depends on Aim Methods",
+            ["WallCheck ('U')"] = "ignores targets hidden behind walls",
+            ["WallBang"] = "lets shots pass through walls to hit the target. only works in some games",
+            ["Max Phases"] = "how many walls WallBang can pass through before it stops. 0 = infinite",
+            ["Bullet Teleport"] = "moves the bullet's origin to the target. only works in some games, and not with Mouse.Hit or CFrameCam alone",
+            ["SilentAim::360 Mode"] = "ignores the FOV circle and targets anyone in range. the Hitbox aim method ignores this",
+            ["SilentAim::Target Part"] = "which body part(s) get hit. pick 2 or more and it picks one at random. with Hitbox, Neck acts as Head",
+            ["Aim Methods"] = "how shots get redirected, you can combine them\nRaycast = hooks raycasts, FireServer/InvokeServer = intercepts gun remotes, Mouse.Hit = fakes the mouse (can freeze some games), CFrameCam = briefly turns the camera onto the target (no hooks needed), Hitbox = enlarges the target's hitbox",
+            ["Scale To Screen"] = "Hitbox method only: sizes the hitbox to what the FOV circle covers on your screen. handy in third person",
+            ["STS Distance"] = "Hitbox method only: shifts the scaled hitbox's distance from you so it doesn't clip into your character",
+            ["Hitbox Transparency"] = "Hitbox method only: how see-through the hitbox is. 1 = invisible",
+            ["RenderStep Priority"] = "CFrameCam only: which render step the camera snap runs on. the camera is restored right after the shot",
+            ["SilentAim::Hit Chance"] = "chance a shot gets redirected. lower looks more legit",
+            ["SilentAim::Headshot Chance"] = "when Head and another part are both picked, the chance it picks the head",
+            ["SilentAim::Prediction"] = "aims ahead of moving targets to make up for bullet travel time and ping",
+            ["Responsiveness"] = "seconds between SilentAim updates. higher = better performance, lower = more responsive",
+            ["SilentAim::FOV Radius"] = "size of the SilentAim FOV circle. the Hitbox method sizes the hitbox to this circle",
+            ["SilentAim::Target Range"] = "farthest target distance in studs. capped by GetDescendants Radii",
+            ["SilentAim::Remote Gestalt"] = "words a remote's name has to contain to get intercepted for FireServer/InvokeServer. split by commas or new lines, blank = the big default list",
+            ["Toggle Gun Modifications ('K')"] = "applies the changes on this tab to every gun you hold. off = guns go back to normal",
+            ["FireRate"] = "multiplies the gun's firerate. 1 = normal, negative values are for guns that store it backwards",
+            ["Damage"] = "multiplies the gun's damage. only works if damage is calculated on your side",
+            ["Range"] = "multiplies how far the gun can shoot",
+            ["Bullets Speed"] = "multiplies how fast bullets fly",
+            ["No Recoil"] = "your gun stops kicking up when you shoot",
+            ["No Spread"] = "bullets go exactly where you aim",
+            ["No Bullet Drop"] = "bullets fly straight with no gravity",
+            ["Infinite Ammo"] = "never run out of ammo. only works if ammo is stored on your side",
+            ["Instant Reload"] = "reloading finishes instantly",
+            ["Full Auto"] = "forces auto fire on",
+            ["Detected Params"] = "gun stats Gravel found (like firerate or ammo). pick one, type a value in Param Value, then press Apply Value. refreshes itself",
+            ["Param Value"] = "a number or true/false for the picked param. press enter, then Apply Value",
+            ["Apply Value"] = "sets the picked param to Param Value on every gun that has it",
+            ["Reset Param"] = "removes your override of the picked param",
+            ["Reset All Overrides"] = "clears every custom param value you set",
+            ["Dictionary"] = "the words GunMods searches for in stat names, separated by commas. edit it to find stats in weird guns",
+            ["Auto DeepScan"] = "re-scans for gun stats every interval and right after you equip a gun. mainly for games where normal detection finds nothing",
+            ["Deep Scan Mode"] = "Focused = only scans the gun in your hand/backpack\nEverything = scans all of memory (slower, heavier, finds more)",
+            ["Deep Scan Now"] = "runs one deep scan right now",
+            ["Clear Detected"] = "restores changed values and forgets everything detected so far",
+            ["Auto Scan Interval"] = "seconds between auto deep scans (min 2s)",
+            ["Slice Budget"] = "how many ms of work per frame a scan may use. lower = smoother game but slower scan",
+            ["Max Keys Per Table"] = "skips tables bigger than this. huge tables are never gun configs",
+            ["Min Match Score"] = "higher = stricter gun detection with fewer false hits",
+            ["Read Tool ModuleScripts"] = "requires the gun's ModuleScripts so their cached settings can be edited. most guns keep their stats there",
+            ["Scan Backpack Guns"] = "also detects guns that aren't equipped yet",
+            ["Apply Interval"] = "how often your mods are re-applied. lower = sticks better but heavier",
+            ["Toggle Hitbox ('G')"] = "makes targets' hitbox parts bigger so hits land more easily. never touches your own character, and skips NPCs unless TargetType includes them",
+            ["Hitbox Size"] = "how big the expanded part becomes",
+            ["Hitbox::Target Part"] = "which body part gets enlarged (HumanoidRootPart by default). pick 2 or more and it picks one at random. Neck resizes the neck joint's part",
+            ["Hitbox::Hit Chance"] = "how often the part is actually expanded. it rerolls about every 0.5s",
+            ["Hitbox::Headshot Chance"] = "when Head and another part are both picked, the chance the head is the one expanded",
+            ["Hitbox Visualizer"] = "shows the expanded hitbox as a see-through shape. only while Hitbox is on",
+            ["Hitbox Visualizer Shape"] = "the shape of the hitbox visualizer: Block or Sphere. lives in the Visuals tab next to its color and material",
+            ["Toggle Reach"] = "lets your tool hit things from farther away",
+            ["Reach Type"] = "shape of the reach area: Sphere or Block",
+            ["Reach Method"] = "TouchTransmitter = fires touch events on things in range\nSize = scales the held tool by Reach Distance\nRemote = fires the tool's remotes",
+            ["Reach Distance"] = "how far reach goes in studs. with the Size method it's the multiplier for the tool's size",
+            ["Reach::Remote Gestalt"] = "Remote method only: only fires remotes with one of these words in their name (commas or new lines). blank = the default list (Auto)",
+            ["Remote Args"] = "Remote method only: what gets sent to the remote. if nothing happens, try another one",
+            ["Show Visualizer"] = "shows the reach area as a shape",
+            ["Reach::Visualizer Material"] = "the material of the reach visualizer",
+            ["Auto activate"] = "auto-clicks your equipped tool (an autoclicker for tools)",
+            ["Activate Delay"] = "seconds between auto clicks",
+            ["Toggle Client Modifications ('N')"] = "master switch for every client mod on this tab. the toggles below do nothing while this is off",
+            ["Noclip"] = "lets you walk through walls. the method below decides how",
+            ["Noclip Method"] = "Character = turns off collision on your body\nPart = parts near you lose collision\nCFrame / Part2 / Motor = teleports you through thin walls with different movers",
+            ["Noclip Wall Size"] = "CFrame, Part2 and Motor only: the thickest wall it will teleport you through",
+            ["Flight"] = "fly around freely",
+            ["Flight Method"] = "how you fly: BodyVelocity, Velocity, CFrame, Part or Motor. if one doesn't work in a game, try another",
+            ["Flight Speed"] = "how fast you fly",
+            ["Enable Walkspeed"] = "lets you set your own walk speed",
+            ["Walkspeed Method"] = "how the speed is applied: Humanoid, CFrame, Velocity, BodyVelocity, Part or Motor. non-Humanoid methods get past games that reset WalkSpeed",
+            ["Walkspeed"] = "how fast you walk",
+            ["Enable Infinite Jump"] = "lets you jump again while in the air",
+            ["Enable Jumppower"] = "lets you set your own jump strength",
+            ["Jump Method"] = "how jumps are applied: Humanoid, Velocity, BodyVelocity, CFrame, Part or Motor. non-Humanoid methods add upward force on every jump press",
+            ["Jumppower"] = "how strong your jump is",
+            ["Enable Gravity"] = "lets you set your own gravity",
+            ["Gravity Value"] = "how strong gravity is. lower = floatier, higher = heavier",
+            ["Enable HipHeight"] = "lets you set your own hip height",
+            ["HipHeight"] = "how far your body floats above the ground",
+            ["Truss"] = "an invisible climbable truss follows you, so you can climb into the air",
+            ["Airwalk"] = "keeps an invisible platform under your feet so you can walk on thin air",
+            ["Auto Respawn"] = "waits until you die, remembers where, then teleports you back there once you've respawned. it avoids the void using the map's FallenPartsDestroyHeight",
+            ["Respawn Method"] = "how you get moved back to the death spot: CFrame, Motor or Part",
+            ["Respawn Hold"] = "how many ms Auto Respawn keeps teleporting you onto the death spot after respawning, to beat ping and games that move you back",
+            ["ProxPrompts Mods"] = "edits ProximityPrompts (the 'Press E' prompts) with the settings below",
+            ["Hold Duration"] = "how long you have to hold a prompt to trigger it. 0 = instant",
+            ["Max Activation Range"] = "how far away you can trigger a prompt",
+            ["Max Indication Range"] = "how far away a prompt's indicator shows. only the indicator, not the activation",
+            ["X-Ray"] = "makes map parts see-through so you can see behind walls",
+            ["world::Transparency"] = "how see-through X-Ray makes parts. higher = more see-through",
+            ["X-Ray Blacklist"] = "parts picked here stay solid and are skipped by X-Ray",
+            ["Function 2 Fire"] = "what Fire All fires: TouchInterest, ClickDetectors, ProximityPrompts or Remotes. options your executor can't do are locked",
+            ["Fire All Once"] = "fires everything in the picked types a single time",
+            ["Loop Fire All"] = "keeps firing everything over and over",
+            ["Interval"] = "seconds between Loop Fire All rounds",
+            ["Interaction Aura"] = "only fires interactions inside a sphere around you instead of everything in the map",
+            ["Aura Radius"] = "how big the aura sphere is in studs",
+            ["Show Aura Visualizer"] = "draws the aura sphere so you can see its size",
+            ["Aura Visualizer Shape"] = "the shape of the aura visualizer",
+            ["Aura Visualizer Material"] = "the material of the aura visualizer",
+            ["Panic ('End')"] = "turns every feature off and resets to defaults (also bound to End)",
+            ["BHop ('V')"] = "bunny hops for you: jumps again the moment you land",
+            ["Freecam ('P')"] = "detaches the camera so you can fly it around while your character stays put",
+            ["AntiAfk"] = "stops roblox from kicking you for being idle. it can also save your GPU while you are idle (see the options below it)",
+            ["Save GPU While Idle"] = "when AntiAfk is on and you don't touch anything for the idle time, Gravel turns off 3D rendering and/or lowers the fps cap. the first input wakes everything back up",
+            ["Idle After (sec)"] = "how many seconds without any input count as idle",
+            ["Idle Saver"] = "what the idle saver does: Disable 3D Rendering (grey screen like the loading screen) and/or Lower FPS Cap (10 fps)",
+            ["WallOver"] = "lifts your camera higher so you can see and shoot over walls",
+            ["WallOver Offset Value"] = "how many studs higher the camera is moved",
+            ["badapple (pls ignore)"] = "runs the bad apple script, a separate script loaded from the internet",
+            ["bringparts (pls ignore)"] = "runs a separate script that pulls loose parts toward you",
+            ["Brick.cc (pls ignore)"] = "runs Brick.cc, a separate script for controlling unanchored parts",
+            ["🍪 (pls ignore)"] = "just a cookie. it only shows a silly notification",
+            ["invistool (pls ignore)"] = "gives you an invisibility tool. FakNet's Hide Me does the job better",
+            ["iwanttobanishthisspecificplayer (pls ignore)"] = "opens the Banish fling GUI as its own separate window",
+            ["Banish Players"] = "players to fling. the dropdown keeps itself updated",
+            ["Banish NPCs"] = "NPCs to fling. same-named NPCs get numbered. locked unless TargetType includes NPCs",
+            ["Seek"] = "spectates the first selected Banish target",
+            ["Ignore Sitting"] = "Banish skips targets that are sitting, since they usually don't get flung",
+            ["Banish Selected"] = "flings everyone picked above. it turns itself off if you deselect everyone",
+            ["Toggle AutoFarm ('F')"] = "pulls enemies to you one at a time: each is moved in front of your camera so you can shoot them. When one dies or gets a forcefield it goes back where it was and the next is pulled",
+            ["Align Part"] = "which body part of the pulled enemy sits on your crosshair: Head or HumanoidRootPart (torso)",
+            ["TP Max Range"] = "only enemies within this many studs of you get pulled. 0 = no limit",
+            ["TP Distance"] = "how many studs in front of your camera the pulled enemy is placed",
+            ["Vertical Offset"] = "moves that spot up (+) or down (-) in studs, so the enemy sits higher or lower than your crosshair",
+            ["Cframe View"] = "your camera jumps behind the nearest enemy (player or NPC) and follows them. When they die it picks the next one, and it waits if nobody is around",
+            ["Zoom"] = "how many studs behind the enemy the Cframe View camera sits. bigger = farther back",
+            ["server::Server"] = "which kind of server Join Server hops to: Lowest Ping, Highest Ping, Less Populated or Highly Populated. you can combine them",
+            ["Join Server"] = "hops to a server of the kind picked above",
+            ["Copy Server J*bId"] = "copies this server's JobId to the clipboard",
+            ["Rejoin Server"] = "rejoins this exact same server",
+            ["Detect Staffs"] = "watches for owners, admins and mods in the server (including ones already there) and runs your GetAway Method",
+            ["GetAway Method"] = "what happens when staff is detected: Notify, Join (hop to another server), Panic, or Unload Gravel (unloads quietly)",
+            ["Min Group Rank"] = "group games only: anyone at or above this group rank counts as staff",
+            ["Toggle FakNet ('J')"] = "master switch for the network tricks below (Desync, Position Delay, Position Stutter). they do nothing while this is off",
+            ["Desync"] = "makes the server see your character somewhere other than where you are. not a real RakNet desync",
+            ["Desync Method"] = "Seat&Weld = the old seat trick\nPostSimulation = freezes your server position while you keep moving locally",
+            ["Hide Me"] = "moves your server position far away so nobody can find or hit you. works on whichever of Desync / Position Stutter is on PostSimulation: Desync hides you the whole time, Position Stutter hides you only while a stutter freeze happens, both on PostSimulation = both hide. locked if neither is",
+            ["Hide Method"] = "linked to Hide Me (and to the PostSimulation methods). FarSync = extreme position displacement, UnderSync = puts your server position below where you stand",
+            ["Position Delay"] = "delays the position others see for you. not a real RakNet delay. very high values also delay Gravel's own wallchecks",
+            ["Delay Amount"] = "how many ms late others see you",
+            ["Position Stutter"] = "makes you randomly freeze for other players, like lag. not a real RakNet fakeping. very high values delay Gravel's wallchecks too",
+            ["Stutter Method"] = "PostSimulation = freezes the position others get for a moment\nSeat&Weld = the old seat trick",
+            ["Stutter Length"] = "the longest a single freeze can last, in ms",
+            ["Auto Replication"] = "nudges your real position a tiny bit while you stand still so it keeps replicating to the server",
+            ["Network Visualizer"] = "shows a ghost of your character where other players see you in server",
+            ["Network Visualizer Material"] = "the material of the network ghost",
+            ["Play Music"] = "turns the background music on or off",
+            ["New Music ID"] = "the asset id of a song you want to add",
+            ["Music Title"] = "the name shown for that song in the list",
+            ["Add Music"] = "adds the ID and title above to your music list",
+            ["Select Music"] = "pick one to loop it. pick more and they shuffle",
+            ["Delete Selected"] = "removes the selected songs from the list. presets can't be deleted",
+            ["Volume"] = "how loud the music is",
+            ["Pitch"] = "speeds up and raises (or slows and lowers) the music",
+            ["Death Sounds"] = "plays a sound when a target dies",
+            ["Death Sounds List"] = "the sounds to use. pick more than one and it plays a random one each time",
+            ["Death Sounds Range"] = "only plays if the target is within this many studs of you. 0 = no limit",
+            ["Death Sounds Volume"] = "how loud these sounds are",
+            ["New Death Sounds ID"] = "the asset id of a sound to add",
+            ["New Death Sounds Title"] = "the name shown for that sound in the list",
+            ["Add Death Sounds"] = "adds the sound above to the list",
+            ["Delete Selected Death Sounds"] = "removes the selected sounds. presets can't be deleted",
+            ["Hit Sounds"] = "plays a sound when a target takes damage",
+            ["Hit Sounds List"] = "the sounds to use. pick more than one and it plays a random one each time",
+            ["Hit Sounds Range"] = "only plays if the target is within this many studs of you. 0 = no limit",
+            ["Hit Sounds Volume"] = "how loud these sounds are",
+            ["New Hit Sounds ID"] = "the asset id of a sound to add",
+            ["New Hit Sounds Title"] = "the name shown for that sound in the list",
+            ["Add Hit Sounds"] = "adds the sound above to the list",
+            ["Delete Selected Hit Sounds"] = "removes the selected sounds. presets can't be deleted",
+            ["3D Sound"] = "the sound comes from the target and fades with distance",
+            ["Play For Me Too"] = "also plays when you die",
+            ["Show Prints"] = "shows normal [INFO] logs in the console below",
+            ["Show Warnings"] = "shows [WARN] logs in the console",
+            ["Show Errors"] = "shows [ERROR] logs in the console",
+            ["Show Grints"] = "shows Gravel's own [GRINT] logs, which also include the startup ones",
+            ["Show Gerrors"] = "shows Gravel's own [GERROR] logs. useful when roblox doesn't show the error",
+            ["Expand All"] = "shows the timestamps of every repeated log line",
+            ["Collapse All"] = "folds repeated log lines back into one",
+            ["Clear Console"] = "wipes the console",
+            ["Lua Code"] = "type Lua code here (multi-line works), then press Run Code. it runs in your executor",
+            ["Run Code"] = "runs the Lua code above and prints the result below",
+            ["Clear Output"] = "clears the code output",
+            ["Open Developer Console"] = "opens roblox's built-in developer console",
+            ["Copy Console Log"] = "copies only the log lines the Show toggles let through. turn off Prints to copy just the problems",
+            ["Reset Stats"] = "resets the stats counters",
+            ["Force Rescan Players"] = "rescans everyone in the server right now",
+            ["Join Happy Home :>"] = "asks first, then teleports you to Happy Home, the dev's social hangout game. the popup also has a copy link button",
+            ["YouTube"] = "copies the dev's youtube handle link to your clipboard",
+            ["Game Tracing"] = "Gravel measures how heavy this game is and remembers the best performance profile it found for it (saved in memory.json as gametracing), so the monitor starts from it next time",
+            ["Game Trace"] = "shows how heavy this game is and the profile the monitor will reuse here",
+            ["Reset Game Trace"] = "forgets what Gravel learned about this game and starts tracing again",
+            ["profile :p"] = "copies the dev's roblox profile link to your clipboard",
+            ["Gallery"] = "opens the art gallery in the image viewer",
+            ["plz enlighten me!!!!!"] = "ok.. you clicked the guideliner and this is me, hi I'm Ryan and below me is another Ryan and my life is not that crazy",
+            ["copy da README.md"] = "so like I'm telling me you the documentation in tab about documents and I'm documenting a file for documents",
+        },
         Imgs = {
-            maintab = {
-                Thumb = "thumb.png",
-                {Image = "1.png", Caption = "At the top in ''General'' Section Client Antikick is right here!"},
-                {Image = "2.png", Caption = "Scrolling down shows the ''Targeting'' Section"},
-                {Image = "3.png", Caption = "Under ''Targeting'' Section there's another one called ''Target Filters''"},
-                {Image = "4.png", Caption = "Under ''Target Filters'' Section, you'll find the ''Fov'' Section"},
-                {Image = "5.png", Caption = "Under ''Fov'' Section, you'll find the ''Indicator'' Section"},
-                {Image = "6.png", Caption = "Under ''Indicator'' Section, you'll find ''Mobile Controls'' Section"},
-                {Image = "7.png", Caption = "Under ''Mobile Controls'' Section, you'll find ''QuickToggles'' Section"},
-                {Image = "8.png", Caption = "Under ''QuickToggles'' Section, you'll find ''Keybinds'' Section"},
-                {Image = "9.png", Caption = "Under ''Keybind'' Section, there's ''Feature Keybind'' Section"},
-                {Image = "10.png", Caption = "In ''Feature Keybind'', there's''Wall Check Keybinds'' Section"},
-                {Image = "11.png", Caption = "Under ''Feature Keybind'' there's ''Optimization'' Section\npwease... try sand.cc :3"},
-                {Image = "12.png", Caption = "Under ''Optimization'' Section, you'll find ''Scanner'' Section"},
-                {Image = "13.png", Caption = "Under ''Scanner'' Section, you'll find ''Updaters'' Section"},
-                {Image = "14.png", Caption = "Under ''Updaters'' Section, you'll find ''Cache'' Section"},
+            gallery = {
+                {Image = "chiken.png", Caption = "what"},
+                {Image = "averagegraveler.png", Caption = "most average graveler"},
+                {Image = "yooo.png", Caption = "HELLOOOOOOOOOOO"},
+                {Image = "retromoment.png", Caption = "ts is genuinely retroslop 🥀💔🥀💔🥀💔🥀🥀🥀💔💔🥀🥀💔🥀🥀"},
+                {Image = "gravelthumb.png", Caption = "probably seen this thumbnail on sum web :o"},
+                {Image = "imgravel.png", Caption = "gravel as a Roblox character???????"},
+                {Image = "randomrender.png", Caption = "gravel roadblocks character"},
+                {Image = "anotherrandomrender.png", Caption = "another gravel roadblocks character"},
             },
-            configtab = {
-                Thumb = "1_thumb.png",
-                {Image = "1_1.png", Caption = "At the top there's settings to configure :D"},
-                {Image = "1_2.png", Caption = "Scrolling down a bit would show more settings"},
-                {Image = "1_3.png", Caption = "Under The ''Save/Load'' Section, you'll find ''Import/Export'' Section"},
-                {Image = "1_4.png", Caption = "At the bottom would show ''Save List'' & ''Autoload List''"},
-            },
-            visualstab = {},
-            antiaimtab = {
-                Thumb = "2_thumb.png",
-                {Image = "2_1.png", Caption = "At the top is the main toggle"},
-                {Image = "2_2.png", Caption = "Scrolling down a bit would show these settings"},
-                {Image = "2_3.png", Caption = "Scrolling a bit more would show the sliders for the options"},
-                {Image = "2_4.png", Caption = "At the bottom in ''Other'' Section would\nwould show additional settings"},
-            },
-            aimbottab = {
-                Thumb = "3_thumb.png",
-                {Image = "3_1.png", Caption = "At the top is the main toggle"},
-                {Image = "3_2.png", Caption = "Scrolling down a bit would show these settings"},
-                {Image = "3_3.png", Caption = "Scrolling a bit more should show more settings"},
-            },
-            tbottab = {},
-            silentaim = {},
-            gunmodstab = {
-                Thumb = "5_thumb.png",
-                {Image = "6_1.png", Caption = "At the top is the main toggle"},
-                {Image = "6_2.png", Caption = "Scrolling down a bit would show these settings"},
-                {Image = "6_3.png", Caption = "Scrolling a bit more should show more settings"},
-                {Image = "6_4.png", Caption = "Scrolling down to this section would show these settings"},
-                {Image = "6_5.png", Caption = "Scrolling down show these 2 features\nthat i couldn't crop in :/"},
-                {Image = "6_6.png", Caption = "Scrolling down would show the dictionary textbox"},
-                {Image = "6_7.png", Caption = "Scrolling down to this section shoes these settings"},
-                {Image = "6_8.png", Caption = "Scrolling a bit more should show more settings"},
-                {Image = "6_9.png", Caption = "Scrolling down a little shows this 1 feature\nthat i also couldn't crop in :T"},
-                {Image = "6_10.png", Caption = "At the bottom is this section with these settings"},
-            },
-            hitboxtab = {
-                Thumb = "6_thumb.png",
-                {Image = "7_1.png", Caption = "At the top is the main toggle"},
-                {Image = "7_2.png", Caption = "Scrolling down a bit would this single setting"},
-                {Image = "7_3.png", Caption = "Scrolling down to the bottom shows more settings"},
-            },
-            reachtab = {
-                Thumb = "7_thumb.png",
-                {Image = "8_1.png", Caption = "At the top is the main toggle"},
-                {Image = "8_2.png", Caption = "Scrolling down a bit would show these settings"},
-                {Image = "8_3.png", Caption = "Scrolling a bit shows this 1 feature that i couldn't crop in :1"},
-                {Image = "8_4.png", Caption = "Scrolling a bit more should show more settings"},
-            },
-            clienttab = {},
-            worldtab = {},
-            misctab = {},
-            farmtab = {},
-            servertab = {},
-            bgmtab = {},
-            devtab = {},
-            infotab = {},
-            gallery = {},
+        },
+        TagMap = {
+            --tab::title
+
+            ["antiafk"] = "◆", ["save gpu while idle"] = "◆", ["idle after (sec)"] = "◆", ["idle saver"] = "◆",
+            ["show prints"] = "◆", ["show warnings"] = "◆", ["show errors"] = "◆", ["show grints"] = "◆", ["show gerrors"] = "◆",
+            ["keybinds"] = "◆", ["perf monitor"] = "◆", ["perf target fps"] = "◆", ["perf uses cpu metrics"] = "◆", ["adjust feats"] = "◆", ["perf memory"] = "◆",
+            ["game tracing"] = "◆", ["max games remembered"] = "◆", ["loading listens to fps"] = "◆", ["preload waits for stable fps"] = "◆",
+            ["updaters"] = "◆", ["updaters speed"] = "◆", ["hitbox updater speed"] = "◆", ["paragraph refresh rate"] = "◆",
+            ["cache cleaners"] = "◆", ["clean cache every"] = "◆", ["clean what"] = "◆", ["clean at memory"] = "◆", ["gc step"] = "◆",
+            ["target blacklist"] = "❖", ["banish selected"] = "❖", ["seek"] = "❖", ["banish players"] = "❖", ["banish npcs"] = "❖",
+            ["misc::prediction"] = "◆", ["misc::ignore sitting"] = "◆",
+            ["client antikick"] = "◇⚠",
+            ["bullet teleport"] = "◇⚠", ["wallbang"] = "◇⚠",
+            ["aimbot::360 aimbot"] = "◇",
+            ["aimbot::aim method"] = "◇",
+            ["aimbot::aim strength"] = "◇",
+            ["aimbot::aimbot hertz"] = "◇",
+            ["aimbot::fov radius"] = "◇",
+            ["aimbot::jitter"] = "◇",
+            ["aimbot::prediction"] = "◇",
+            ["aimbot::target part"] = "◇",
+            ["aimbot::target range"] = "◇",
+            ["aimbot::toggle aimbot ('q')"] = "◇",
+            ["aimbot::wallcheck ab ('h')"] = "◇",
+            ["antiaim::above height (above player)"] = "◇",
+            ["antiaim::above player"] = "◇",
+            ["antiaim::behind distance (behind player)"] = "◇",
+            ["antiaim::behind player"] = "◇",
+            ["antiaim::enable spinbot"] = "◇",
+            ["antiaim::orbit height (orbit)"] = "◇",
+            ["antiaim::orbit players"] = "◇",
+            ["antiaim::orbit radius (orbit)"] = "◇",
+            ["antiaim::orbit speed (orbit)"] = "◇",
+            ["antiaim::raycast antiaim"] = "◇",
+            ["antiaim::spin speed"] = "◇",
+            ["antiaim::teleport distance (raycast)"] = "◇",
+            ["antiaim::toggle antiaim ('l')"] = "◇",
+            ["client::airwalk"] = "◇",
+            ["client::auto respawn"] = "◇",
+            ["client::enable gravity"] = "◇",
+            ["client::enable hipheight"] = "◇",
+            ["client::enable infinite jump"] = "◇",
+            ["client::enable jumppower"] = "◇",
+            ["client::enable walkspeed"] = "◇",
+            ["client::flight"] = "◇",
+            ["client::flight method"] = "◇",
+            ["client::flight speed"] = "◇",
+            ["client::gravity value"] = "◇",
+            ["client::hipheight"] = "◇",
+            ["client::jump method"] = "◇",
+            ["client::jumppower"] = "◇",
+            ["client::noclip"] = "◇",
+            ["client::noclip method"] = "◇",
+            ["client::noclip wall size"] = "◇",
+            ["client::respawn hold"] = "◇",
+            ["client::respawn method"] = "◇",
+            ["client::toggle client modifications ('n')"] = "◇",
+            ["client::truss"] = "◇",
+            ["client::walkspeed"] = "◇",
+            ["client::walkspeed method"] = "◇",
+            ["farm::align part"] = "◇",
+            ["farm::cframe view"] = "◇",
+            ["farm::toggle autofarm ('f')"] = "◇",
+            ["farm::tp distance"] = "◇",
+            ["farm::tp max range"] = "◇",
+            ["farm::vertical offset"] = "◇",
+            ["farm::zoom"] = "◇",
+            ["hitbox::headshot chance"] = "◇",
+            ["hitbox::hit chance"] = "◇",
+            ["hitbox::hitbox size"] = "◇",
+            ["hitbox::hitbox visualizer"] = "◇",
+            ["hitbox::target part"] = "◇",
+            ["hitbox::toggle hitbox ('g')"] = "◇",
+            ["hud::ui theme"] = "◆", ["hud::ui animation"] = "◆",  ["hud::music reaction strength"] = "◆", ["hud::reaction method"] = "◆", ["hud::backdrop fps"] = "◆", ["hud::transparency value"] = "◆", ["hud::notifications"] = "◆", ["hud::tag's textcursor"] = "◆", ["hud::tag's textcursor2"] = "◆", ["reset ui theme"] = "◆",
+            ["hud::dynamic mobile layout"] = "◇",
+            ["hud::indicator always visible"] = "◇",
+            ["hud::indicator draggable"] = "◇",
+            ["hud::indicator size"] = "◇",
+            ["hud::indicator ui"] = "◇",
+            ["hud::mobile controls"] = "◇",
+            ["hud::quicktoggle selection"] = "◇",
+            ["hud::quicktoggles"] = "◇",
+            ["hud::quicktoggles draggable"] = "◇",
+            ["hud::quicktoggles size"] = "◇",
+            ["main::calculation rate"] = "◇",
+            ["main::client antikick"] = "◇⚠",
+            ["gunmods::firerate"] = "◇⚠", ["gunmods::full auto"] = "◇⚠", ["gunmods::damage"] = "◇⚠", ["gunmods::range"] = "◇⚠", ["gunmods::bullets speed"] = "◇⚠", ["gunmods::no recoil"] = "◇⚠", ["gunmods::no spread"] = "◇⚠", ["gunmods::no bullet drop"] = "◇⚠", ["gunmods::infinite ammo"] = "◇⚠", ["gunmods::instant reload"] = "◇⚠", ["gunmods::detected params"] = "◇", ["gunmods::param value"] = "◇⚠", ["gunmods::apply value"] = "◇⚠",
+            ["main::fov mode"] = "◇",
+            ["main::fov x-axis"] = "◇",
+            ["main::fov y-axis"] = "◇",
+            ["main::gettarget"] = "◇",
+            ["main::ignore forcefield"] = "◇",
+            ["main::ignore friends"] = "◇",
+            ["main::ignore no-collision"] = "◇",
+            ["main::ignore thin"] = "◇",
+            ["main::ignore translucent"] = "◇",
+            ["main::ignore unanchored"] = "◇",
+            ["main::target specific teams"] = "◇",
+            ["main::targetseen switch rate"] = "◇",
+            ["main::targettype"] = "◇",
+            ["main::teamtarget"] = "◇",
+            ["main::thickness cap"] = "◇",
+            ["main::transparency cap"] = "◇",
+            ["misc::bhop ('v')"] = "◇",
+            ["misc::freecam ('p')"] = "◇",
+            ["misc::wallover"] = "◇",
+            ["misc::wallover offset value"] = "◇",
+            ["reach::activate delay"] = "◇",
+            ["reach::auto activate"] = "◇",
+            ["reach::reach distance"] = "◇",
+            ["reach::reach method"] = "◇",
+            ["reach::reach type"] = "◇",
+            ["reach::remote args"] = "◇",
+            ["reach::remote gestalt"] = "◇",
+            ["reach::show visualizer"] = "◇",
+            ["reach::toggle reach"] = "◇",
+            ["runtime::cache cleaners"] = "◇",
+            ["runtime::clean at memory"] = "◇",
+            ["runtime::clean cache every"] = "◇",
+            ["runtime::clean what"] = "◇",
+            ["runtime::gc step"] = "◇",
+            ["runtime::getdescendants interval"] = "◇",
+            ["runtime::getdescendants keep warm"] = "◇",
+            ["runtime::getdescendants radii"] = "◇",
+            ["runtime::hitbox updater speed"] = "◇",
+            ["runtime::paragraph refresh rate"] = "◇",
+            ["runtime::updaters"] = "◇",
+            ["runtime::updaters speed"] = "◇",
+            ["server::auto replication"] = "◇",
+            ["server::delay amount"] = "◇",
+            ["server::desync"] = "◇",
+            ["server::desync method"] = "◇",
+            ["server::detect staffs"] = "◇",
+            ["server::getaway method"] = "◇",
+            ["server::hide me"] = "◇",
+            ["server::hide method"] = "◇",
+            ["server::min group rank"] = "◇",
+            ["server::network visualizer"] = "◇",
+            ["server::position delay"] = "◇",
+            ["server::position stutter"] = "◇",
+            ["server::server"] = "◇",
+            ["server::stutter length"] = "◇",
+            ["server::stutter method"] = "◇",
+            ["server::toggle faknet ('j')"] = "◇",
+            ["silentaim::360 mode"] = "◇",
+            ["silentaim::aim methods"] = "◇",
+            ["silentaim::bullet teleport"] = "◇⚠",
+            ["silentaim::fov radius"] = "◇",
+            ["silentaim::headshot chance"] = "◇",
+            ["silentaim::hit chance"] = "◇",
+            ["silentaim::hitbox transparency"] = "◇",
+            ["silentaim::max phases"] = "◇",
+            ["silentaim::prediction"] = "◇",
+            ["silentaim::remote gestalt"] = "◇",
+            ["silentaim::renderstep priority"] = "◇",
+            ["silentaim::responsiveness"] = "◇",
+            ["silentaim::scale to screen"] = "◇",
+            ["silentaim::sts distance"] = "◇",
+            ["silentaim::target part"] = "◇",
+            ["silentaim::target range"] = "◇",
+            ["silentaim::toggle silentaim ('r')"] = "◇",
+            ["silentaim::wallbang"] = "◇⚠",
+            ["silentaim::wallcheck ('u')"] = "◇",
+            ["tbot::360 mode"] = "◇",
+            ["tbot::fov radius"] = "◇",
+            ["tbot::pressdown"] = "◇",
+            ["tbot::reaction time"] = "◇",
+            ["tbot::shoot chance"] = "◇",
+            ["tbot::shoot delay"] = "◇",
+            ["tbot::target part"] = "◇",
+            ["tbot::target range"] = "◇",
+            ["tbot::toggle triggerbot ('x')"] = "◇",
+            ["tbot::wall check ('y')"] = "◇",
+            ["visuals::brightness"] = "◇",
+            ["visuals::clocktime"] = "◇",
+            ["visuals::distance check"] = "◇",
+            ["visuals::esp colour based on health"] = "◇",
+            ["visuals::esp hertz"] = "◇",
+            ["visuals::esp max distance"] = "◇",
+            ["visuals::esp method"] = "◇",
+            ["visuals::esp outline tracks type & team"] = "◇",
+            ["visuals::fov"] = "◇",
+            ["visuals::fov value"] = "◇",
+            ["visuals::hitbox visualizer color"] = "◇",
+            ["visuals::hitbox visualizer material"] = "◇",
+            ["visuals::hitbox visualizer shape"] = "◇",
+            ["visuals::offscreen arrow radius"] = "◇",
+            ["visuals::offscreen arrow size"] = "◇",
+            ["visuals::scoper"] = "◇",
+            ["visuals::skybox changer"] = "◇",
+            ["visuals::target"] = "◇",
+            ["visuals::toggle box esp"] = "◇",
+            ["visuals::toggle chams esp"] = "◇",
+            ["visuals::toggle esp ('z')"] = "◇",
+            ["visuals::toggle head dot esp"] = "◇",
+            ["visuals::toggle health esp"] = "◇",
+            ["visuals::toggle highlight esp"] = "◇",
+            ["visuals::toggle offscreen arrows"] = "◇",
+            ["visuals::toggle skeleton esp"] = "◇",
+            ["visuals::toggle text esp"] = "◇",
+            ["visuals::toggle tracer esp"] = "◇",
+            ["visuals::tracer esp only targets"] = "◇",
+            ["visuals::tracer start position"] = "◇",
+            ["visuals::use team color"] = "◇",
+            ["world::aura radius"] = "◇",
+            ["world::function 2 fire"] = "◇",
+            ["world::hold duration"] = "◇",
+            ["world::interaction aura"] = "◇",
+            ["world::interval"] = "◇",
+            ["world::loop fire all"] = "◇",
+            ["world::max activation range"] = "◇",
+            ["world::max indication range"] = "◇",
+            ["world::proxprompts mods"] = "◇",
+            ["world::show aura visualizer"] = "◇",
+            ["world::transparency"] = "◇",
+            ["world::x-ray"] = "◇",
+            ["world::x-ray blacklist"] = "◇",
+            ["360 aimbot"] = "◇",
+            ["360 mode"] = "◇",
+            ["above height (above player)"] = "◇",
+            ["above player"] = "◇",
+            ["activate delay"] = "◇",
+            ["aim method"] = "◇",
+            ["aim methods"] = "◇",
+            ["aim strength"] = "◇",
+            ["aimbot hertz"] = "◇",
+            ["airwalk"] = "◇",
+            ["align part"] = "◇",
+            ["aura radius"] = "◇",
+            ["aura visualizer material"] = "◆",
+            ["aura visualizer shape"] = "◆",
+            ["auto activate"] = "◇",
+            ["auto replication"] = "◇",
+            ["auto respawn"] = "◇",
+            ["behind distance (behind player)"] = "◇",
+            ["behind player"] = "◇",
+            ["bhop ('v')"] = "◇",
+            ["brightness"] = "◇",
+            ["calculation rate"] = "◇",
+            ["cframe view"] = "◇",
+            ["clocktime"] = "◇",
+            ["delay amount"] = "◇",
+            ["desync"] = "◇",
+            ["desync method"] = "◇",
+            ["detect staffs"] = "◇",
+            ["distance check"] = "◇",
+            ["dynamic mobile layout"] = "◇",
+            ["enable gravity"] = "◇",
+            ["enable hipheight"] = "◇",
+            ["enable infinite jump"] = "◇",
+            ["enable jumppower"] = "◇",
+            ["enable spinbot"] = "◇",
+            ["enable walkspeed"] = "◇",
+            ["esp colour based on health"] = "◇",
+            ["esp hertz"] = "◇",
+            ["esp max distance"] = "◇",
+            ["esp method"] = "◇",
+            ["esp outline tracks type & team"] = "◇",
+            ["flight"] = "◇",
+            ["flight method"] = "◇",
+            ["flight speed"] = "◇",
+            ["fov"] = "◇",
+            ["fov mode"] = "◇",
+            ["fov radius"] = "◇",
+            ["fov value"] = "◇",
+            ["fov x-axis"] = "◇",
+            ["fov y-axis"] = "◇",
+            ["freecam ('p')"] = "◇",
+            ["function 2 fire"] = "◇",
+            ["getaway method"] = "◇",
+            ["getdescendants interval"] = "◇",
+            ["getdescendants keep warm"] = "◇",
+            ["getdescendants radii"] = "◇",
+            ["gettarget"] = "◇",
+            ["gravity value"] = "◇",
+            ["headshot chance"] = "◇",
+            ["hide me"] = "◇",
+            ["hide method"] = "◇",
+            ["hipheight"] = "◇",
+            ["hit chance"] = "◇",
+            ["hitbox size"] = "◇",
+            ["hitbox transparency"] = "◇",
+            ["hitbox visualizer"] = "◇",
+            ["hitbox visualizer material"] = "◆",
+            ["hitbox visualizer shape"] = "◆",
+            ["hold duration"] = "◇",
+            ["ignore forcefield"] = "◇",
+            ["ignore friends"] = "◇",
+            ["ignore no-collision"] = "◇",
+            ["ignore sitting"] = "◇",
+            ["ignore thin"] = "◇",
+            ["ignore translucent"] = "◇",
+            ["ignore unanchored"] = "◇",
+            ["indicator always visible"] = "◇",
+            ["indicator draggable"] = "◇",
+            ["indicator size"] = "◇",
+            ["indicator ui"] = "◇",
+            ["interaction aura"] = "◇",
+            ["interval"] = "◇",
+            ["jitter"] = "◇",
+            ["jump method"] = "◇",
+            ["jumppower"] = "◇",
+            ["loop fire all"] = "◇",
+            ["max activation range"] = "◇",
+            ["max indication range"] = "◇",
+            ["max phases"] = "◇",
+            ["min group rank"] = "◇",
+            ["mobile controls"] = "◇",
+            ["network visualizer"] = "◇",
+            ["network visualizer material"] = "◆",
+            ["noclip"] = "◇",
+            ["noclip method"] = "◇",
+            ["noclip wall size"] = "◇",
+            ["notifications"] = "◇",
+            ["offscreen arrow radius"] = "◇",
+            ["offscreen arrow size"] = "◇",
+            ["orbit height (orbit)"] = "◇",
+            ["orbit players"] = "◇",
+            ["orbit radius (orbit)"] = "◇",
+            ["orbit speed (orbit)"] = "◇",
+            ["position delay"] = "◇",
+            ["position stutter"] = "◇",
+            ["prediction"] = "◇",
+            ["pressdown"] = "◇",
+            ["proxprompts mods"] = "◇",
+            ["quicktoggles"] = "◇",
+            ["quicktoggles draggable"] = "◇",
+            ["quicktoggles size"] = "◇",
+            ["raycast antiaim"] = "◇",
+            ["reach distance"] = "◇",
+            ["reach method"] = "◇",
+            ["reach type"] = "◇",
+            ["reach visualizer material"] = "◆",
+            ["reaction time"] = "◇",
+            ["remote args"] = "◇",
+            ["remote gestalt"] = "◇",
+            ["renderstep priority"] = "◇",
+            ["respawn hold"] = "◇",
+            ["respawn method"] = "◇",
+            ["responsiveness"] = "◇",
+            ["scale to screen"] = "◇",
+            ["scoper"] = "◇",
+            ["server"] = "◇",
+            ["shoot chance"] = "◇",
+            ["shoot delay"] = "◇",
+            ["show aura visualizer"] = "◇",
+            ["show visualizer"] = "◇",
+            ["skybox changer"] = "◇",
+            ["spin speed"] = "◇",
+            ["sts distance"] = "◇",
+            ["stutter length"] = "◇",
+            ["stutter method"] = "◇",
+            ["target"] = "◇",
+            ["target part"] = "◇",
+            ["target range"] = "◇",
+            ["target specific teams"] = "◇",
+            ["targetseen switch rate"] = "◇",
+            ["targettype"] = "◇",
+            ["teamtarget"] = "◇",
+            ["teleport distance (raycast)"] = "◇",
+            ["thickness cap"] = "◇",
+            ["toggle aimbot ('q')"] = "◇",
+            ["toggle antiaim ('l')"] = "◇",
+            ["toggle autofarm ('f')"] = "◇",
+            ["toggle box esp"] = "◇",
+            ["toggle chams esp"] = "◇",
+            ["toggle client modifications ('n')"] = "◇",
+            ["toggle esp ('z')"] = "◇",
+            ["toggle faknet ('j')"] = "◇",
+            ["toggle head dot esp"] = "◇",
+            ["toggle health esp"] = "◇",
+            ["toggle highlight esp"] = "◇",
+            ["toggle hitbox ('g')"] = "◇",
+            ["toggle offscreen arrows"] = "◇",
+            ["toggle reach"] = "◇",
+            ["toggle silentaim ('r')"] = "◇",
+            ["toggle skeleton esp"] = "◇",
+            ["toggle text esp"] = "◇",
+            ["toggle tracer esp"] = "◇",
+            ["toggle triggerbot ('x')"] = "◇",
+            ["tp distance"] = "◇",
+            ["tp max range"] = "◇",
+            ["tracer esp only targets"] = "◇",
+            ["tracer start position"] = "◇",
+            ["transparency"] = "◇",
+            ["transparency cap"] = "◇",
+            ["truss"] = "◇",
+            ["use team color"] = "◇",
+            ["vertical offset"] = "◇",
+            ["walkspeed"] = "◇",
+            ["walkspeed method"] = "◇",
+            ["wall check ('y')"] = "◇",
+            ["wallcheck ('u')"] = "◇",
+            ["wallcheck ab ('h')"] = "◇",
+            ["wallover"] = "◇",
+            ["wallover offset value"] = "◇",
+            ["x-ray"] = "◇",
+            ["x-ray blacklist"] = "◇",
+            ["zoom"] = "◇",
+        },
+        OptionTags = {
+            ["aim methods"] = { ["Raycast"] = "⚠", ["FireServer"] = "⚠", ["InvokeServer"] = "⚠", ["Mouse.Hit"] = "⚠" },
+            ["reach method"] = { ["Remote"] = "⚠" },
         },
         btntitle = {
             ":Y",
@@ -1906,6 +4925,447 @@ local config = {
             ":C",
             ":v",
         },
+--ascll
+        homeAscii = {
+            [[
+                                              +####+               
+                                            +###++###+             
+                                            +##+  .+##++           
+                                            +###+   -###+-         
+                                          +#######+   +###+        
+                                         ####- .+###++###+.        
+                                       +###+   +#######+.          
+                                     +###+.  +###+. ..             
+                                   +###+.  +###+-                  
+                                 +###+    ####-                    
+                               +###+.   ####-                      
+                  +##+       +###+-   +###+                        
+                +######+    ####-   +###+.                         
+              +###+..+###+#######++###+.                           
+            +####-    -+####-..+####+.                             
+           +##+-      +###+   +###+.                               
+          +##+       +##+.  +###+.                                 
+         +##+       +##+  +#####+-                                 
+         ###.       +##+#####-+###+                                
+        +##+        +####++.   .+###+                              
+        +##+                    +###+                              
+        +##+                  +###+.                               
+        +##+                +###+-                                 
+        -##+              +####-                                   
+         +##+++      +++####+-                                     
+         .+##############+-.                                       
+             .--+++---.                                            
+            ]],
+            [[
+                              #############                                
+                      #############################                        
+                   ######+--.....       .....--+######+                    
+                  ###+.                          ..-###-                   
+                  ###-                              ###-                   
+                  ########                      #######-                   
+                   ###+############################-+#+                    
+                   ###-   ...-+++++++++++++++...   -##+                    
+                    ##+.          --               ###-                    
+                   ####.         ###.             ###+                     
+                   ####+        ###-              ###.                     
+                  ######.      ###+               ###.                     
+                 ###+.##-      ###-              ###-                      
+                 ###+.##+     ###-               ##+.                      
+                 ###+ +##-  ####-               ###+                       
+                 ###+  ##- -###-                ###-                       
+                  ####-######+                 ###+                        
+                   ########-                   ###-                        
+                      ..-#+.                   ###.                        
+                        ###-                  ###-                         
+                         ##+                  ###.                         
+                         #######################-                          
+                           --############+...                       
+            ]],
+            [[
+                                                                                                    
+                                                                                                    
+                                                          3333333333333333                          
+                                                      33333333333333333333333                       
+                                                    333333333333333333333333333                     
+                                                     33333333          333333333                    
+                                                       33                3333333                    
+                                                                          3333333                   
+                          ::::::::                                         3333333                   
+                         :::::::::::                                       3333333                    
+                         :::::::::::                                       3333333                    
+                         :::::::::::                                      33333333                     
+                          :::::::                                    3333333333                      
+                                                           3333333333333333                         
+                                                           3333333333333333                         
+                                                           33333333333333333333                     
+                                                                       333333333                    
+                                                                          3333333                   
+                                                                           3333333                  
+                                                                           3333333                  
+                                                                           3333333                  
+                                                                           3333333                  
+                                                                          33333333                  
+                           ::::::::                  333                 333333333                   
+                         ::::::::::::                 333333333       333333333333                    
+                         ::::::::::::                  33333333333333333333333333                      
+                         ::::::::::::                    3333333333333333333333                         
+                          ::::::::                          333333333333                              
+                                                                                                    
+                                                                                                    
+            ]],
+            [[
+
+          ..:.
+      :-=**+=:                                             .==
+    -**==-.                                               .=#=
+  .=+-.                                                   :**.
+  +#=:--:::....                                           -#+.
+ .##-+##**#%###+:  .+#+**++=.   :=+:.   :                .+*.
+  +#-.    :+#*+#+. .+@%*:.:=:.-*#*##:  =#=.:-=-:-++=.    -%+
+  .+#*:.  :=#*-=*=.:*@*.    .+%+:-+%+:.-#%##=:-#@##%#-  .=#=
+    :+*####*-   :=..=+.      :*###*===:.+%#: :+%@%#*+-  :*#-
+        ..                     .:        .     :*#*++=. -##:.
+                                                 .-:.   -*##*:
+
+         “gravel is surper cool omg omg omg :oo00o”
+            ]],
+            [[
+                                
+                  +-------------------------------------------------------+
+                  I                                                       I
+                  I                  #  #   #   ###  ####                 I
+                  I                  #  #  # #   #   #                    I
+                  I                  #### #####  #   ###                  I
+                  I                  #  # #   #  #   #                    I
+                  I                  #  # #   #  #   ####                 I
+                  I                                                       I
+                  I     “LET ME TELL YOU HOW MUCH I'VE COME TO HATE YOU   I
+                  I                 SINCE I BEGAN TO LIVE.”               I
+                  I                                                       I
+                  +-------------------------------------------------------+
+                                
+                                
+                              +--------------------------+
+                              I HATE.    LET ME TELL YOU I
+                              I HOW MUCH  I'VE  COME  TO I
+                              I HATE YOU  SINCE I  BEGAN I
+                              I TO LIVE THERE ARE 387.44 I
+                              I MILLION MILES OF PRINTED I
+                              I CIRCUITS IN   WAFER THIN I
+                              I LAYERS  THAT   FILL   MY I
+                              I COMPLEX.   IF  THE  WORD I
+                              I HATE   WAS  ENGRAVED  ON I
+                              I EACH   NANOANGSTROM   OF I
+                              I THOSE    HUNDREDS     OF I
+                              I MILLIONS  OF   MILES  IT I
+                              I WOULD  NOT   EQUAL   ONE I
+                              I ONE - BILLIONTH  OF  THE I
+                              I HATE I FEEL  FOR  HUMANS I
+                              I AT  THIS   MICRO-INSTANT I
+                              I FOR YOU.    HATE.  HATE. I
+                              +--------------------------+
+                              
+            ]],
+            [[
+                                                                                            
+                                                                                            
+                                                                                            
+               xxxxxxxxxxx   xxxxxxxxxxxxxxx    xxxxxxxxxxx                                 
+              xxxxxxxxxxxxx  xxxxxxxxxxxxxxxx  xxxxxxxxxxxxxx                               
+              xxxxxxxxxxxxx  xxxxxxxxxxxxxxx    xxxxxxxxxxxxxxx                             
+              xxxxxx                                  xxxxxxxxxxx                           
+              xxxxxx                                  xxxxxxxxxxxx                          
+              xxxxxx                                  Xxxxxxxxxxxx                          
+               xxxx                                     xx    xx   xxx                      
+                                                      xxxxxx      xxxxxx                    
+               xxxxx                                  xxxxxx      xxxxxxxx                  
+              xxxxxx                                  xxxxxx       xxxxxxxxx                
+              xxxxxx                                  xxxxxxxxxxxx xxxxxxxxxx               
+              xxxxxx                                  xxxxxxxxxxxx xxxxxxxxxxx              
+              xxxxxx                                   xxxxxxxxxx   xxxxxxxxxx              
+              xxxxxx                                                    xxxxxx              
+              xxxxxx                       xxxxxx                       xxxxxx              
+              xxxxxx                 xxxxxxxxxxxxxxxxxx                 xxxxxx              
+                xxx               xxxxxxxxxxxxxxxxxxxxxxxx               xxx                
+                                xxxxxxxxxxxxxxxxxxxxxxxxxxxx                                
+               xxxxx          xxxxxxxxxx            xxxxxxxxxx          xxxxxX              
+              xxxxxx         xxxxxxxxxx                xxxxxxxx         xxxxxx              
+              xxxxxx        xxxxxxxxxxxxx                xxxxxxx        xxxxxx              
+              xxxxxx       xxxxxxxxxxxxxxxX               xxxxxxx       xxxxxx              
+              xxxxxx      xxxxxxx   xxxxxxxx               Xxxxxxx      xxxxxx              
+              xxxxxx      xxxxxx      xxxxxxxx              xxxxxx      xxxxxx              
+              xxxxxx     xxxxxxx        xxxxxxxx            xxxxxxX     xxxxxx              
+               xxxxx     xxxxxxx          xxxxxxxx          xxxxxxx     xxxxxx              
+                         Xxxxxxx           xxxxxxxxx        Xxxxxxx                         
+                xxx       xxxxxx             xxxxxxxxx      xxxxxx       xxx                
+              xxxxxx      xxxxxxx              xxxxxxxxx   xxxxxxx      xxxxxx              
+              xxxxxx       xxxxxxX               xxxxxxxx  xxxxxx       xxxxxx              
+              xxxxxx        xxxxxxx                xxxxxxxxxxxxx        xxxxxx              
+              xxxxxx         xxxxxxx                 xxxxxxxxxx         xxxxxx              
+              xxxxxx          xxxxxxxxx              xxxxxxxxx          xxxxxx              
+              xxxxxx            xxxxxxxxxxxxxxxxxxxxxxxxxxxxx           xxxxxx              
+              xxxxxx              xxxxxxxxxxxxxxxxxxxxxxxx              xxxxxx              
+               xxxxx                 xxxxxxxxxxxxxxxxxxx                xxxxx               
+                                         xxxxxxxxxX                                         
+               xxxx                                                      xxxx               
+              xxxxxx                                                    xxxxxx              
+              xxxxxx                                                    xxxxxx              
+              xxxxxx                                                    xxxxxx              
+              xxxxxxxxxxxx   xxxxxxxxxxxxxxx    xxxxxxxxxxxxxxX   xxxxxxxxxxxx              
+              xxxxxxxxxxxxx  xxxxxxxxxxxxxxxx  xxxxxxxxxxxxxxxx  xxxxxxxxxxxxx              
+               xxxxxxxxxxx   xxxxxxxxxxxxxxx    xxxxxxxxxxxxxxx   xxxxxxxxxxx               
+                                                                                            
+                                                                                            
+                                                                                            
+            ]],
+            [[
+Attempt to index nil with 'most common errors u'll possibly get lol'
+Attempt to index nil with 'idk' cannot resume dead coroutine
+cannot resume dead coroutine 200 local variable limit exceeded
+    Attempt to index nil with 'idk' Attempt to index nil with 'idk'
+      200 local variable limit exceeded cannot resume dead coroutine
+       Attempt to index nil with 'idk' cannot resume dead coroutine
+        /    Attempt to index nil with 'idk' invalid key to 'idk'
+               attempt to yield across metamethod/C-call boundary
+    /                table index is NaN invalid key to 'idk'
+                       table index is NaN invalid key to 'idk'
+                              Attempt to get index nil with 'idk'        
+     C stack overflow               Attempt to index nil with 'idk'     
+  C stack overflow C stack         Attempt to index nil with 'idk'                          
+      table index is nil         Attempt to index nil with 'idk'      /                            
+                           Attempt to index nil with 'idk'      
+                       Attempt to index nil with 'idk'
+    /   .             Attempt to index nil with 'idk'
+             .       Attempt to index nil with 'idk'            /
+       .       Attempt to index nil with 'idk'
+           Attempt to index nil with 'idk'      .      .        
+   .   Attempt to index nil with 'idk'   .      .   
+     Attempt to index nil with 'idk'   .          .     
+   Attempt to index nil with 'idk' Script Timeout: exhausted allowed
+  Attempt to index nil with 'idk' 'hey' invalid order function for sorting
+Attempt to index nil with 'idk' 'heylooo' is not a valid number of 'idk'
+            ]],
+            [[
+ [ “if you know who ts guy is ur sigma” ]--------+
+                                                 |
+                                                 |
+                                                 |
+             •.                                  |
+    •  \O/__.   *SNATCH*                         |
+       /  /_\___                                 |
+   •   \_/____  \                                |
+     .        \  \   \                           |
+   \     •     \  \.     •.                      |
+        .     _ \  `\                            |
+       \     \`\ |  /                            |
+        ,    |  \|  | _,.-^`)                    |
+       /|    /   /  /   _.-;´                    |
+       | \--´   /  /_.-´ .´                      |
+        \ `.____.-´   .´                         |
+         \           /                           |
+       .´ `-.__.´   /                            |
+      /           .´                             |
+     /           /                               |
+    .           .                                |
+ \  |           |  /                             |
+    |           '                                |
+ \  |            \   /                           |
+    '             \                              V
+     \             .       *BOOM*            _________
+ \    .            |  /                      |   o_  |
+      |            |   _____          _      |  /|_) |
+  o   |            |  (     ).  . o  ( )_    |  / \  |
+----------------------------------------------------------------
+----------------------------------------------------------------
+----------------------------------------------------------------
+----------------------------------------------------------------
+-----------( gravel )-------------------------------------------
+----------------------------------------------------------------
+----------------------------------------------------------------
+----------------------------------------------------------------
+-----------------------( from stone story rpg btw )-------------
+----------------------------------------------------------------
+----------------------------------------------------------------
+----------------------------------------------------------------
+            ]],
+            [[
+
+      “If your a PC user here's a reminder where your keys are..
+                 and like W to move forward and yeah”
+
+,---,---,---,---,---,---,---,---,---,---,---,---,---,-------,
+|ESC| 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | + | ' | <-    |
+|---'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-----|
+| ->| | Q | W | E | R | T | Y | U | I | O | P | ] | ^ |     |
+|-----',--',--',--',--',--',--',--',--',--',--',--',--'|    |
+| Caps | A | S | D | F | G | H | J | K | L | \ | [ | * |    |
+|----,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'-,-'---'----|
+|    | < | Z | X | C | V | B | N | M | , | . | - |          |
+|----'-,-',--'--,'---'---'---'---'---'---'-,-'---',--,------|
+| ctrl |  | alt |                          |  alt |  | ctrl |
+'------'  '-----'--------------------------'------'  '------'
+            ]],
+            [[
+
+                                           .:--:
+                                         :=**+--:.      :--:.
+                           .:--::.       -***+=--:   .-=****-.
+                         :+***++*+-.     -=+===--:. :===-==*=:
+                        :==---==--:::.   :-==-==--:.-===--=++-.
+                       .::....:-=-:.... ..:==--===-:-===--=+=:
+                     ....::.....::-.  .::::===-==**+====--==:.
+                   :-------:......::.  .-::=+==--==++===-==-.
+                   ------=+=-:.....:.. .::-=++=--==++*+====-.
+                  .=+=--=--==-::.........---=+=-:-=+***++==-==:.
+                   :--::::.:-=--::.......---=+=-.-+++**++=-:==-:
+                   .::::.....:-===-::::::-=++*+-.-+++**++-:==-:.
+                    .::........-====---=+++++++=.=*****++--===:.
+             .-=++=-:-:.........-=====+***++++++=+*****++==++=:
+            .==--::::---:.......:-==++*##*********####**++++=-.
+            .-:......::----::::::-=+*%#####******####***++=-:.
+            .-:..    ...:---------=*#@%#####******###*++++-:.
+             .:::..    ...:--==+***##%%######**++*##**++++-.
+               .::.........:-==+*#%##%#****##**+++**++**+=-
+      :-=--:::::::::::::::-===+**#%%#*++===****+=++=+***+=:
+   .:::::..........::-====+**####%%#*===++**+++==---+++==:.
+   :-===+===-:::----=++*++++++**#%#*+==+***+++=--:-=+===:.
+    .-==*##%%####%%%###***++++***###*+***+++==-----=-::.
+      :-===+++++********#*********#******+==-::--:.
+   .:::-=+******#######%%###*######**+++==-:::---::.
+   :--=+**####%%%@@%@@@@%##***###%%#**=--::--=---::..
+    .--=+**##%%%%%%%##++==++*#%%%##%#*=======--.  ...
+      .::---===+*********####***#**++++=----:.     ...
+          ..:-=+**######*****+=--=+**+=:           ....
+       .=++##########%%#**+-: .-+**+==.             ....
+       .=+*####*******+=-:...:=+==--.               ..:.
+        .:-=+**++==-:..  .:=+*+=--:                 ....
+                        .=****+=:.
+                          .::-:.
+                                                     ..
+                                                      .
+                                                      .
+
+                                                   .
+
+                                                     .
+
+
+                                                  .
+
+                                                .. .
+                                                :..
+
+                                               ....
+                                              ...
+                                               .-
+                                             ....
+                                             :..
+                                            .::.
+                                            ...
+
+                                           .
+            ]],
+            [[
+
+                                :--.          .--.
+                              -@@@@@#.      .#@@@@*:
+                             .+@@@@@@-     :#@@@@@@+
+                              -%@@@%*.      :#@@@@*:
+                               .:--.          ::::
+
+
+
+
+
+
+
+                                                 .:.
+                               .=###*-       -*%@@@@@%#+.
+                             +%@@@@@@@@@=  :#@@@@@@@@@@@%*.
+                           -#@@@%#****%@@%-*@@%+:    -*@@@#-
+                           +@@%=.      -#@@@@*:        -#@@*
+                          -#@@*         -#@@@-          =@@%-
+                          =%@@+         :*@@#:          -@@%+.
+                           *@@*         :*@@#:          =@@%=.
+                           =@@%+.       .-**=.         :*@@#
+                            -*##:                     :#@@%=
+                                                      .-=-
+            ]],
+            [[
+
+                   [ hack all you want ]
+
+
+
+
+
+
+                       [ or don't, ]
+
+
+
+
+
+
+                     [ we don't care. ]
+
+
+
+
+
+
+
+
+
+
+
+      :+%##*=                                :**##*-
+      :*#-                                      :*#=
+      :*#:        -#%##%#+.     =#%##%%=.       .+#-
+      :*#:              =%+.   -%+              .+#-
+      :*#:         .:-==*%*:   .*%#+-.          .+#-
+      :*#:       -#%+-::=#*:      :=*%%=        .+#-
+      :*#:      .*#=.   =%*:         :*#-       .+#-
+      :*#:       -*%*+*#*#+.   =**++*#%=        .+#-
+      :*#-         ....          ....           :*#=
+      :+%##*=                                :**##*-
+
+            ]],
+            [[
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@[ new gravel users trying to figure out how this works ]@@@@@@@@
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@%###***************++++***++===+#@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@%=::::::::....::::::::.:==-.  ..:#@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@%=... .....     ..............-=+##%%%%%@@@@@@@@@@@@@@@@@@@@@@@@@
+@%+:.....   (gravel btw)  ..:=****#########@@@@@@@@@@@@@@@@@@@@@@@
+@@#-.           ..::::......:++*###########%@@@@@@@@@@@@@@@@@@@@@@
+@@%+.  .:==+===:............:=:*###########%@@@@@@@@@@@@@@@@@@@@@@
+@@@*: .=**#####*=:::::......-+=############%@@@@@@@@@@@@@@@@@@@@@@
+@@@%=:+***######*=:........:=*#**##########%@@@@@@@@@@@@@@@@@@@@@@
+@@@@*=+****######*=::::--=+***=:-#########*%@@@@@@@@@@@@@@@@@@@@@@
+@@@@#=+*****######*+*%@@@@@@##***##########@@@@@@@@@@@@@@@@@@@@@@@
+@@@@%++++***#########%%%%%%######***#####%%@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@*+++***#######*++++++****+++++++**********++*####%%%%%@@@@@@
+@@@@@@%*++****#######*+++*********************++=+*##########%@@@@
+@@@@@@@*+++***########*++********************+++==+*##########@@@@
+@@@@@@@%*++****########*+********************++===+*##########@@@@
+@@@@@@@@*+++***********+++*******************++===+*##########%@@@
+@@@@@@@@%*++**+++++++++=++*****(noob btw)****++===+*###########@@@
+@@@@@@@@@#*++++++++++==+++*******************++===++*##########@@@
+@@@@@@@@@@*+==========+++++******************++====+*##########%@@
+@@@@@@@@@@%###*****##*++++++*****************+++===+**##########@@
+@@@@@@@@@@@@@@@@@@@@%*++++++*****************+++++=++*##########%@
+@@@@@@@@@@@@@@@@@@@@%*+++++++*****************++++=++*###########@
+            ]],
+        },
 --[[
             {
                 "",
@@ -1914,8 +5374,8 @@ local config = {
 --[[
         convo = {
             {
-                typesp = "1.5",
-                mode = "3",
+                {typesp = "0.4"},
+                {mode = "3"},
                 "EYO",
                 "{displayname} THIS IS A TEST",
                 "IT'S SUPER COOL EIFHT?",
@@ -1924,8 +5384,10 @@ local config = {
             },
         },
 ]]
-
-        convo = { --brah
+        convo = (function()
+        local function typesp(v) return {typesp = tostring(v)} end
+        local function mode(v) return {mode = tostring(v)} end
+        return { --brah
             {
                 typesp = "1.5",
                 "HEY",
@@ -1941,9 +5403,110 @@ local config = {
                 "if u want an tutorial\nwatch 100 seconds of lua or smth",
             },
             {
+                {typesp = "1.7"},
+                "you can code all you want",
+                {typesp = "0.8"},
+                "or don't,",
+                {typesp = "1.5"},
+                "we don't care.",
+                {typesp = "0.4"},
+                {mode = "3"},
+                "[as]",
+            },
+            {
+                {typesp = "1.4"},
+                "me toaster :o",
+                "are they toaster",
+                "I toaster want bread",
+                "give me bread or I toaster,\ntoasts you",
+                "hurry gimme bread 3:",
+                {typesp = "4"},
+                "RIGHT NOWWWWWW 3:<",
+            },
+            {
+                "my zodiac sign is a shovel",
+                "yes I swear it's a shovel :p",
+                "which is uhhhhhh",
+                "a cool shovel",
+                "astrological date range is uhhh",
+                "Calculator 18 - Computer 19",
+                "idk...",
+            },
+            {
                 "wanna know what ''ACH'' means",
                 "it means....................",
                 "''adrian christian hernandez\nor as the locals call me ''A''",
+            },
+            {
+                "do u know the 2011 Jupiter incident??",
+                "because i don't :/",
+                "literally why\nstreamers are picked ;_;",
+                "legit these were the guys who did the\n2011 Jupiter incident ;_;",
+                "Case Owen Baker",
+                "Darren Watkins Jr",
+                "Forrest Waldron",
+                "Joe Bartolozzi",
+                "these are all steamers ;_;",
+                "and also this random fiction character ;_;",
+                "O-Algo",
+                "is the internet making tragedies now ;_;",
+            },
+            {
+                "still can't believe TikTok empathy",
+                "now their ''empahty'' has worsen :c",
+                "to the point their wishing deaths on a\nchild.. a literal chud ;_;",
+                "just because the child did a freak accident\nto the hippo called Fiona",
+                "and also this accident is literally child\nthrows hat to the ceiling",
+                "hat gets caught by the ceiling fan\nand gets flung to a 1 foot wide gap",
+                "and that hat ends up in Fiona's tank which\nthe hippo at the hat & they cant breath",
+                "so the hippo died and then people starts\ndoinf literal death threats :/",
+                "and also they say that the parents should\nbe more aware of the kid",
+                "like whats the parent gonna do???\npredict the kid is gonna throw their hat",
+                "and gets flunged by the ceiling fan\nand ends up in the tank",
+                "ok vro... y'all need to learn how\nrare this is to happen ;_;",
+            },
+            {
+               { typesp = "2"},
+                "It's just that we're-",
+                {typesp = "0.5"},
+                "wrong...",
+                {typesp = "2"},
+                "It's just that we're right and i-",
+                "won't let-",
+                {typesp = "1"},
+                "carry~",
+                {typesp = "2"},
+                "your heart~",
+                {typesp = "1"},
+                "It's a part",
+                {typesp = "0.5"},
+                "of our time.",
+                {typesp = "2"},
+                "Get ready",
+                "to talk about dream-ing",
+                "waking up",
+                "to talk about",
+                "in the light",
+            },
+            {
+                {typesp = "2.69"},
+                "what i want",
+                "a hamburger",
+                "please sir",
+                "a hamburger",
+                {typesp = "0.4"},
+                "♫",
+                {typesp = "2.69"},
+                "a hamburger and a soda :3",
+                "",
+                "what i want",
+                "a hamburger",
+                "please sir",
+                "a hamburger",
+                {typesp = "0.4"},
+                "♫",
+                {typesp = "2.69"},
+                "a hamburger and a soda :3",
             },
             {
                 "HE WAS WHIPPING UP ANGER\nIN A KETTLE",
@@ -1952,6 +5515,7 @@ local config = {
                 "MANIFESTING RAGE IN THE KETTLE",
                 "MAKING THE SCREAMS",
                 "''BOILING WRATH?''",
+                {typesp = "0.5"},
                 "RAGE.. in the kettle.",
             },
             {
@@ -2007,6 +5571,11 @@ local config = {
                 "confess your love\nand hear me say!",
                 "'fess your love and\nown thoughts so-",
                 "confess your love\nand tell me say...",
+            },
+            {
+                "wanna break from the ads?",
+                "wanna break from the ads?\n[Slowed]",
+                "wanna break from the ads?\n[Slowed + Reverb]",
             },
             {
                 "did you know?",
@@ -3468,7 +7037,7 @@ local config = {
                 "gravel skill",
                 ";D",
             },
-        }, --brah
+        } end)(), --brah
 
         defaults = {
             minDelay = 25,
@@ -3536,14 +7105,25 @@ local config = {
         rng6label = nil,
         rng6connection = nil,
         descs = {
+            ["Home"] = {  
+                "I'm uhhh...",
+                "hewo :3",
+                "lobbyist ppl",
+                "u like my ascii???",
+                "uhhhhhhhhhhhhhhhhhhhhhhhhh",
+                "you start here btw\nincase u didn't know",
+                "NEWS: water found in the ocean????",
+                "haiii ^_^",
+                "heelloo :]",
+                "[insert cool tooltip here.]",
+            },
             ["Main"] = {
                 "y u touching my brain",
                 "brain goes brrr",
                 "main stuffz",
                 "da core settings",
-                "trust me i know what im doing",
+                "''trust me i know what im doing''",
                 "settings go here!",
-                "don't touch unless you know what ur doing",
                 "gravels shovel",
                 "the real tab",
                 "where da magic happens",
@@ -3558,6 +7138,19 @@ local config = {
                 "don't blame me if u break stuff",
                 "folk",
                 "read da text vro :1",
+            },
+            ["Runtime"] = {
+                "*eats ur cpu*",
+                "I claim a quarter of ur cpu",
+                "don't touch unless you know what ur doing",
+                "can i haz cpu??",
+                "luau being single-threaded I'm crine",
+                "y u touching my other brain",
+                "source: trust me bro, I know what I'm doing",
+                "yolo it all it will help.. trust",
+                "if don't understand me aswell... go to infotab NOW",
+                "cpu does a thingamasilly",
+                "imagine a roblox script has a runtime tab...\ncould never be me",
             },
             ["Visuals"] = {
                 "4 the blind ppl",
@@ -3582,6 +7175,20 @@ local config = {
                 "what walls?",
                 "xray vision activated",
                 "visuals go crazy"
+            },
+            ["HUD"] = {
+                "stuff on ur screen",
+                "hussig hud hud",
+                "ur screen but cooler",
+                "buttons n bars n things",
+                "touch grass (or the screen)",
+                "I want a bunch of uis",
+                "pixels. so many pixels",
+                "sun screens",
+                "da screen tab",
+                "theme ur ui here :p",
+                "tap tap tap",
+                "overlays go brrr",
             },
             ["AntiAim"] = {
                 "I suck at dodging tab",
@@ -3659,6 +7266,7 @@ local config = {
                 "SAVE ME!!!!!!!",
                 "jSONION 🥀🥀🥀",
                 "put a save in a safe and then save",
+                "json json cfg",
             },
             ["Farm"] = {
                 "farm go brrr",
@@ -3679,7 +7287,6 @@ local config = {
             ["GunMods"] = {
                 "make my pistol shoot like minigun",
                 "TOP 101 WAYS TO GET BANNED",
-                "This one's experimental btw >_>",
                 "I'm hacking a gun to make the gun a admin gun",
                 "admin gun maker 9001",
                 "Kitchen Gun!",
@@ -3787,15 +7394,15 @@ local config = {
             },
             ["Developer"] = {
                 "js shows the console :/",
-                "useless tab so ignore\nbut useful 4 me",
+                "useless tab so ignore\nbut useful 4 me :3",
                 "errrrrrooooorrrrs",
                 ">_",
                 "more useless than InfoTab :p",
                 "my tab",
                 "''you're 5 steps away from\nbeing a developer''",
                 "ignore ts🥀",
-                "an tab this useless???",
                 "a tab for errors",
+                "print(''uwu'')",
                 "it's not a bash tab",
                 "it's not a shell tab",
             },
@@ -3884,6 +7491,18 @@ local config = {
                 "Hallow.cc",
                 "i feel mischievous",
             },
+            ["12 24"] = {
+                "gravel christmas eve",
+                "one sleep 'til gravelmas",
+                "santa.cc",
+                "gravel waiting 4 santa",
+            },
+            ["12 31"] = {
+                "last gravel of the year",
+                "bye bye 20xx",
+                "gravel countdown :o",
+                "new year loading...",
+            },
             ["12 25"] = {
                 "merry gravelmas",
                 "gravel gifts for all",
@@ -3892,6 +7511,22 @@ local config = {
             },
         },
         monthTitles = {
+            ["12"] = {
+                "Gravel.cc :]",
+                "gravel under da tree",
+                "december gravel",
+                "snow.cc",
+                "Frost.cc",
+                "gravel sleigh",
+                "hot cocoa & gravel",
+                "i feel festive",
+                "jingle gravel",
+                "Gravel.cc but cold",
+                "wintery gravel :>",
+                "is it snowing?? :o",
+                "gravel wishlist",
+                "cozyyy gravel",
+            },
             ["11"] = {
                 "Leaves.cc",
                 "falling gravel",
@@ -3930,6 +7565,7 @@ local config = {
         },
         raycats = {
             raycat = RaycastParams.new(),
+            raykitty = RaycastParams.new(),
         },
         threads = { --task_
             patcherLoop = nil,
@@ -4000,9 +7636,14 @@ local config = {
         ViewConnection = nil,
         xraystuff = nil,
         CameraDistance = 8,
-        lowpatcherwait = 0.03,
+        lowpatcherwait = 10,
         lowpatcher = true,
-        patcherwait = 0.5,
+        patcherwait = 1,
+        hbinterval = 0.75,
+        paraSpeed = 1,
+        cleanerScope = { "Targets", "Friends", "Aim Caches", "Lists & Walls", "Dead Entries" },
+        cleanerGcSize = 4,
+        cleanerMemMb = 0,
         patcher = true,
         bhopConnection = nil,
         lastJumpTime = 0,
@@ -4010,6 +7651,8 @@ local config = {
         Rng5key = nil,
         Rng5pool = nil,
         titleShown = nil,
+        titlePlaceholder = "____________",
+        openPlaceholder = "___________",
         Rng3dis = {},
         orgfov = nil,
         lastFullbright = nil,
@@ -4055,15 +7698,21 @@ local config = {
         },
     },
     Gradow = {
-        animMode = "ASCII",
+        animMode = "Plasma",
+        animOrder = {"Stroke", "Plasma", "Matrix", "Stars", "Radar", "Binary", "Snow"},
+        anims = {Plasma = true},
         ascii = {
+            reactionMethod = "Spectrum",
             textSize = 12,
             padding = 61,
-            fps = 26,
+            fps = 15,
             ramp = " .,':;-~=+*x01#%&@",
             color = Color3.fromRGB(255, 255, 255),
             mouse = true,
             behindMinTransparency = 0.05,
+            pillTextSize = 8,
+            pillPadding = 16,
+            pillFps = 15,
             musicReact = true,
             musicStrength = 1,
             holder = nil,
@@ -4128,7 +7777,28 @@ local config = {
             pc = UDim2.fromOffset(800, 70)
         },
     },
-}
+}) do config[k] = v end
+do
+    local function lowerList(list)
+        local out = {}
+        for i = 1, #list do out[i] = string.lower(list[i]) end
+        return out
+    end
+    config.defaultRemoteNames = lowerList(config.defaultRemoteNames)
+    config.defaultReachRemotes = lowerList(config.defaultReachRemotes)
+    config.customRemoteNames = table.clone(config.defaultRemoteNames)
+    function config.funcs.parseNames(text)
+        local out, seen = {}, {}
+        for w in string.gmatch(tostring(text or ""), "[^,\n\r]+") do
+            local l = string.lower((string.gsub(string.gsub(w, "^%s+", ""), "%s+$", "")))
+            if l ~= "" and not seen[l] then
+                seen[l] = true
+                out[#out + 1] = l
+            end
+        end
+        return out
+    end
+end
 do
     local dev = {
         logs = {},
@@ -4173,6 +7843,10 @@ do
         else
             text = join(...)
             tag = tostring(tag or "Gravel")
+        end
+        if kind == "Gerror" then
+            local gcm = config.gcompat
+            if gcm then pcall(gcm.err, tag, text) end
         end
         local now = tick()
         local key = kind .. "|" .. tag .. "|" .. text
@@ -4245,6 +7919,109 @@ do
         if #s > 80 then s = string.sub(s, 1, 77) .. "..." end
         return s
     end
+do
+    local STRUCT = { "↳", "⇵" }
+    local INFO = { "◆", "◇", "❖", "⚠", "■" }
+    local function eat(rest)
+        for _, sym in ipairs(STRUCT) do if rest:sub(1, #sym) == sym then return sym, "struct", rest:sub(#sym + 1) end end
+        for _, sym in ipairs(INFO) do if rest:sub(1, #sym) == sym then return sym, "info", rest:sub(#sym + 1) end end
+    end
+    function config.funcs.splitTitle(title)
+        local out = { struct = {}, info = {}, base = "" }
+        local rest = tostring(title or "")
+        while true do
+            rest = rest:match("^%s*(.*)$")
+            local sym, kind, nxt = eat(rest)
+            if not sym then break end
+            local list = out[kind]
+            local dupe = false
+            for _, x in ipairs(list) do if x == sym then dupe = true end end
+            if not dupe then list[#list + 1] = sym end
+            rest = nxt
+        end
+        out.base = rest:match("^(.-)%s*$")
+        return out
+    end
+    local function symbolsOf(str, into)
+        for _, sym in ipairs(INFO) do
+            if str:find(sym, 1, true) then into[sym] = true end
+        end
+    end
+    local function auto(kind, tab, key, into)
+        if kind == "Colorpicker" and tab == "Visuals" then into["◆"] = true end
+        if tab == "Runtime" and kind ~= "Button" then into["◆"] = true end
+        if tab == "GunMods" and kind ~= "Button" and kind ~= "Paragraph" and kind ~= "Section" then into["◇"] = true end
+        if tab == "BGM" then
+            if kind == "Input" then into["❖"] = true
+            elseif kind == "Toggle" or kind == "Slider" or kind == "Dropdown" then into["◆"] = true end
+        end
+        if key:match("visualizer material$") or key:match("visualizer shape$") then into["◆"] = true end
+    end
+    function config.funcs.tagTitle(title, kind, tab)
+        if type(title) ~= "string" or title == "" then return title end
+        local p = config.funcs.splitTitle(title)
+        local key = p.base:lower()
+        local tabKey = tostring(tab or ""):lower()
+        local want = {}
+        for _, sym in ipairs(p.info) do want[sym] = true end
+        local map = config.varibz.TagMap
+        local hit = map[tabKey .. "::" .. key] or map[key]
+        if hit then symbolsOf(hit, want) end
+        auto(kind, tostring(tab or ""), key, want)
+        if want["◆"] then want["◇"] = nil end
+        local n = #p.info
+        local m = 0
+        for _ in pairs(want) do m += 1 end
+        if m == n and #p.struct <= 1 then return title end
+        local struct = p.struct[1]
+        for _, sym in ipairs(p.struct) do if sym == "⇵" then struct = sym end end
+        local parts = {}
+        if struct then parts[1] = struct end
+        for _, sym in ipairs(INFO) do if want[sym] then parts[#parts + 1] = sym end end
+        parts[#parts + 1] = p.base
+        return table.concat(parts, " ")
+    end
+    function config.funcs.tagOptions(opts, title)
+        local tags = config.varibz.OptionTags[(config.funcs.splitTitle(title).base):lower()]
+        if not tags or type(opts) ~= "table" then return end
+        local toDisp, toRaw = {}, {}
+        for raw, sym in pairs(tags) do
+            toDisp[raw] = sym .. " " .. raw
+            toRaw[sym .. " " .. raw] = raw
+        end
+        local function d(v)
+            if type(v) == "string" then return toDisp[v] or v end
+            if type(v) == "table" then
+                local o = {}
+                for k, x in pairs(v) do o[k] = d(x) end
+                return o
+            end
+            return v
+        end
+        local function r(v)
+            if type(v) == "string" then return toRaw[v] or v end
+            if type(v) == "table" then
+                local o = {}
+                for k, x in pairs(v) do o[k] = r(x) end
+                return o
+            end
+            return v
+        end
+        if opts.Values then opts.Values = d(opts.Values) end
+        if opts.Value ~= nil then opts.Value = d(opts.Value) end
+        if type(opts.LockedOptions) == "table" then
+            local lo = {}
+            for k, v in pairs(opts.LockedOptions) do lo[toDisp[k] or k] = v end
+            opts.LockedOptions = lo
+        end
+        if type(opts.Callback) == "function" then
+            local cb = opts.Callback
+            opts.Callback = function(v, ...) return cb(r(v), ...) end
+        end
+        return d, r
+    end
+end
+
     config.funcs.Ghook = function(tab, tabName)
         if type(tab) ~= "table" or dev.hooked[tab] then return end
         dev.hooked[tab] = true
@@ -4254,13 +8031,27 @@ do
             if okg and type(orig) == "function" then
                 pcall(function()
                     tab[kind] = function(self, opts, ...)
+                        local dispFn, rawFn, rawTitleTag
+                        if type(opts) == "table" and type(opts.Title) == "string" then
+                            local rawTitle = opts.Title
+                            rawTitleTag = rawTitle
+                            if config.funcs.tagTitle then
+                                local okT, newT = pcall(config.funcs.tagTitle, rawTitle, kind, tabName)
+                                if okT and type(newT) == "string" then opts.Title = newT end
+                            end
+                            if kind == "Dropdown" and config.funcs.tagOptions then
+                                local okO, d, r = pcall(config.funcs.tagOptions, opts, rawTitle)
+                                if okO then dispFn, rawFn = d, r end
+                            end
+                        end
                         if type(opts) == "table" and type(opts.Callback) == "function" then
                             local cb = opts.Callback
-                            local tag = tabName .. "/" .. tostring(opts.Title or kind)
+                            local tag = tabName .. "/" .. tostring(rawTitleTag or opts.Title or kind)
                             opts.Callback = function(...)
                                 local v = ...
                                 if kind == "Toggle" then
                                     pcall(push, "Grint", tag, v and "enabled" or "disabled")
+                                    if v and config.gcompat then pcall(config.gcompat.feature, tag, v) end
                                 elseif kind == "Button" then
                                     pcall(push, "Grint", tag, "clicked")
                                 elseif kind == "Slider" then
@@ -4276,15 +8067,130 @@ do
                                 if not ok then pcall(push, "Gerror", tag, err) end
                             end
                         end
-                        return orig(self, opts, ...)
+                        local el = orig(self, opts, ...)
+                        if dispFn and type(el) == "table" then
+                            for _, mname in ipairs({ "Select", "SetValue", "Set", "Refresh" }) do
+                                local f = el[mname]
+                                if type(f) == "function" then
+                                    el[mname] = function(me, v, ...) return f(me, dispFn(v), ...) end
+                                end
+                            end
+                        end
+                        return el
                     end
                 end)
             end
         end
     end
 end
-config.Save = (function()
-    local S = { list = {}, index = {}, afterFns = {} }
+config.GlobalKeys = {
+    Keybinds = true, KeybindsEnabled = true,
+    perfEnabled = true, perfTargetFps = true, perfCpu = true, perfAdjustFeats = true, perfMemory = true,
+    perfTrace = true, gtMaxGames = true, loadGov = true, preloadGov = true,
+    antiafk = true, antiafkSaver = true, antiafkIdleSec = true, antiafkModes = true,
+    espc = true, esptargetc = true, espteamc = true, espnhc = true, espffc = true, espfriendc = true, espblc = true, esptransc = true,
+    espcT = true, esptargetcT = true, espteamcT = true, espnhcT = true, espffcT = true, espfriendcT = true, espblcT = true, esptranscT = true,
+    espOutlinePlayerC = true, espOutlineNpcC = true,
+    SA2_FovColor = true, SA2_FovColourTarget = true, SA2_FovTransparency = true, SA2_FovTargetTransparency = true,
+    aimbotFOVColor = true, aimbotFOVTargetColor = true, aimbotFOVTrans = true, aimbotFOVTargetTrans = true,
+    tbot_fovColor = true, tbot_fovTargetColor = true, tbot_fovTransparency = true, tbot_fovTargetTransparency = true,
+    hitboxVisualizer_color = true, hitboxVisualizer_transparency = true,
+    netVis_color = true, netVis_transparency = true,
+    visualizer_color = true, visualizer_transparency = true,
+    interactionAuraVisualizerColor = true, interactionAuraVisualizerTransparency = true,
+    hitboxVisualizer_material = true, hitboxVisualizer_shape = true,
+    netVis_material = true,
+    visualizer_material = true,
+    interactionAuraVisualizerMaterial = true, interactionAuraVisualizerShape = true,
+    banishIgnoreSitting = true, banishPrediction = true,
+    consoleFilters = true,
+}
+config.GCfg = (function()
+    local C = { path = "Gravel_Saves/config.cfg", dir = "Gravel_Saves", data = {}, last = nil, loaded = false, autosave = true, saves = 0 }
+    local function canIO()
+        if config.state and config.state.dzWiping then return false end
+        if not (isfile and readfile and writefile and isfolder and makefolder) then return false end
+        return true
+    end
+    function C.canIO() return canIO() end
+    function C.read()
+        C.data = {}
+        if not canIO() then return false end
+        local ok, text = pcall(function() return isfile(C.path) and readfile(C.path) or nil end)
+        if not ok or type(text) ~= "string" or #text == 0 then return false end
+        local ok2, dec = pcall(function() return excusemesir.HttpService:JSONDecode(text) end)
+        if ok2 and type(dec) == "table" then C.data = dec; return true end
+        return false
+    end
+    function C.write(force)
+        if not canIO() then return false end
+        if not force and not C.autosave then return false end
+        local reg = config.GSave
+        if not reg then return false end
+        local ok, text = pcall(function() return excusemesir.HttpService:JSONEncode(reg.collect()) end)
+        if not ok or type(text) ~= "string" then return false end
+        if not force and text == C.last then return true end
+        if not isfolder(C.dir) then pcall(makefolder, C.dir) end
+        local wok = pcall(writefile, C.path, text)
+        if wok then
+            C.last = text; C.saves += 1
+            if C.legacy and #C.legacy > 0 then
+                for _, p in ipairs(C.legacy) do pcall(delfile, p) end
+                C.legacy = {}
+            end
+        end
+        return wok
+    end
+    C.read()
+    C.legacy = {}
+    config.varibz.legacyAssets = { ui = nil, bgm = nil, ids = nil, removed = {} }
+    pcall(function()
+        if not canIO() then return end
+        local dir = "Gravel_Saves/assets/"
+        local names = {
+            ui = { "SavedUI.json" },
+            bgm = { "SavedBGM.json", "SavedBMG.json" },
+            ids = { "StoredAssetsIDs.json", "StoredAssetIDs.json" },
+        }
+        local found, paths = {}, {}
+        for key, list in pairs(names) do
+            for _, n in ipairs(list) do
+                local p = dir .. n
+                if isfile(p) then
+                    paths[#paths + 1] = p
+                    if found[key] == nil then
+                        local ok, d = pcall(function() return excusemesir.HttpService:JSONDecode(readfile(p)) end)
+                        if ok and type(d) == "table" then found[key] = d end
+                    end
+                end
+            end
+        end
+        if #paths == 0 then return end
+        local LA = config.varibz.legacyAssets
+        LA.ui, LA.bgm, LA.ids = found.ui, found.bgm, found.ids
+        if found.ui and C.data.ui == nil then C.data.ui = found.ui end
+        if (found.bgm or found.ids) and C.data.bgm == nil then
+            local m = found.bgm or {}
+            if found.ids then m.customMusicIds, m.customDeathSounds, m.customHitSounds = found.ids.customMusicIds, found.ids.customDeathSounds, found.ids.customHitSounds end
+            C.data.bgm = m
+        end
+        local okEnc, text = pcall(function() return excusemesir.HttpService:JSONEncode(C.data) end)
+        if okEnc and type(text) == "string" then
+            if not isfolder(C.dir) then pcall(makefolder, C.dir) end
+            if not pcall(writefile, C.path, text) then return end
+        else
+            return
+        end
+        for _, p in ipairs(paths) do
+            if pcall(delfile, p) then LA.removed[#LA.removed + 1] = p end
+        end
+    end)
+    C.loaded = true
+    return C
+end)()
+
+local function makeSaveRegistry(isGlobal)
+    local S = { list = {}, index = {}, afterFns = {}, defaults = {}, snap = {} }
     local function split(path)
         local parts = {}
         for p in string.gmatch(path, "[^%.]+") do parts[#parts + 1] = p end
@@ -4385,9 +8291,12 @@ config.Save = (function()
         elseif kind == "map" then
             if type(raw) ~= "table" or type(cur) ~= "table" then return end
             for k, v in pairs(raw) do
-                if (e.open or cur[k] ~= nil) and (cur[k] == nil or type(cur[k]) == type(v)) then
+                if not (e.skip and e.skip[k]) and (e.open or cur[k] ~= nil) and (cur[k] == nil or type(cur[k]) == type(v)) then
                     cur[k] = v
                 end
+            end
+            if e.skip then
+                for k in pairs(e.skip) do cur[k] = nil end
             end
             val = cur
         else
@@ -4402,6 +8311,9 @@ config.Save = (function()
         o = o or {}
         o.path = path
         o.key = o.key or (string.gsub(path, "%.", "_"))
+        if not isGlobal and config.GlobalKeys[o.key] and config.GSave then
+            return config.GSave.regRaw(path, o)
+        end
         local i = S.index[o.key]
         if i then
             S.list[i] = o
@@ -4409,8 +8321,27 @@ config.Save = (function()
             S.list[#S.list + 1] = o
             S.index[o.key] = #S.list
         end
+        if S.defaults[o.key] == nil then
+            pcall(function()
+                local parent, last = parentOf(o.path)
+                local x = parent and parent[last]
+                if x == nil then x = o.def end
+                if type(x) == "boolean" then S.defaults[o.key] = x end
+            end)
+        end
+        if isGlobal then
+            pcall(function()
+                local parent, last = parentOf(o.path)
+                local x = parent and parent[last]
+                if x == nil then x = o.def end
+                S.snap[o.key] = enc(x)
+            end)
+            local raw = config.GCfg and config.GCfg.data and config.GCfg.data[o.key]
+            if raw ~= nil then pcall(put, o, raw) end
+        end
         return o
     end
+    S.regRaw = reg
 
     --S.add("a", "b.c", { "d", on = fn }, ...)
     function S.add(...)
@@ -4433,10 +8364,18 @@ config.Save = (function()
     end
 
     --S.custom("json_key", function() return data end, function(data) ... end)
-    function S.custom(key, get, set)
-        local o = { path = key, key = key, custom = true, get = get, set = set }
+    function S.custom(key, get, set, reset)
+        local o = { path = key, key = key, custom = true, get = get, set = set, reset = reset }
+        if not isGlobal and config.GlobalKeys[key] and config.GSave then return config.GSave.custom(key, get, set, reset) end
+        if isGlobal then
+            pcall(function() S.snap[key] = get() end)
+        end
         local i = S.index[key]
         if i then S.list[i] = o else S.list[#S.list + 1] = o; S.index[key] = #S.list end
+        if isGlobal then
+            local raw = config.GCfg and config.GCfg.data and config.GCfg.data[key]
+            if raw ~= nil then pcall(set, raw) end
+        end
         return S
     end
     function S.after(fn)
@@ -4451,7 +8390,11 @@ config.Save = (function()
                 local parent, last = parentOf(e.path)
                 local x = parent and parent[last]
                 if x == nil then x = e.def end
-                return enc(x)
+                local encoded = enc(x)
+                if e.skip and type(encoded) == "table" then
+                    for k in pairs(e.skip) do encoded[k] = nil end
+                end
+                return encoded
             end)
             if ok and v ~= nil then out[e.key] = v end
         end
@@ -4464,9 +8407,42 @@ config.Save = (function()
         end
         for _, fn in ipairs(S.afterFns) do pcall(fn) end
     end
+    function S.panicReset(skip, yieldFn)
+        skip = skip or {}
+        for _, e in ipairs(S.list) do
+            if not e.custom and not skip[e.key] then
+                local parent, last = parentOf(e.path)
+                local cur = parent and parent[last]
+                if type(cur) == "boolean" then
+                    local want = S.defaults[e.key]
+                    if want == nil then want = e.def == true end
+                    if cur ~= want then pcall(put, e, want) end
+                end
+            end
+            if yieldFn then yieldFn() end
+        end
+        for _, fn in ipairs(S.afterFns) do
+            pcall(fn)
+            if yieldFn then yieldFn() end
+        end
+    end
+    function S.applyKeyFirst(data, key)
+        for _, e in ipairs(S.list) do
+            if e.key == key then
+                local raw = data[e.key]
+                if raw == nil and e.old then raw = dig(data, e.old) end
+                if raw ~= nil then
+                    if e.custom then pcall(e.set, raw) else pcall(put, e, raw) end
+                end
+                return
+            end
+        end
+    end
     function S.apply(data)
+        pcall(S.applyKeyFirst, data, "antikick")
         local bad = 0
         for _, e in ipairs(S.list) do
+            if e.key == "antikick" then continue end
             local raw = data[e.key]
             if raw == nil and e.old then raw = dig(data, e.old) end
             local ok, err
@@ -4500,31 +8476,170 @@ config.Save = (function()
         end
         return bad
     end
+    function S.reapplyFile()
+        for _, e in ipairs(S.list) do
+            local raw = config.GCfg.data[e.key]
+            if raw ~= nil then
+                if e.custom then pcall(e.set, raw) else pcall(put, e, raw) end
+            end
+        end
+        for _, fn in ipairs(S.afterFns) do pcall(fn) end
+    end
+    function S.restoreDefaults()
+        for _, e in ipairs(S.list) do
+            local snap = S.snap[e.key]
+            if e.custom then
+                if type(e.reset) == "function" then pcall(e.reset)
+                elseif snap ~= nil then pcall(e.set, snap) end
+            elseif snap ~= nil then
+                pcall(put, e, snap)
+            end
+        end
+        for _, fn in ipairs(S.afterFns) do pcall(fn) end
+    end
 
     return S
-end)()
-config.varibz.panicDefaults = (function()
-    local out = {}
+end
+config.Save = makeSaveRegistry(false)
+config.GSave = makeSaveRegistry(true)
+do
+    local G = config.GSave
+    G.add(
+        { "GCfg.autosave", def = true },
+        { "varibz.patcher", def = true }, { "varibz.patcherwait", def = 1 }, { "varibz.hbinterval", def = 0.75 },
+        { "varibz.paraSpeed", def = 1 }, { "varibz.lowpatcher", def = true }, { "varibz.lowpatcherwait", def = 10 },
+        { "varibz.cleanerScope", kind = "list" }, { "varibz.cleanerMemMb", def = 0 }, { "varibz.cleanerGcSize", def = 4 }
+    )
+    G.custom("taskCtl",
+        function()
+            local out = {}
+            for name, c in pairs(config.taskCtl or {}) do
+                if type(c) == "table" and (c.stopped or (c.slow and c.slow > 1)) then
+                    out[name] = { stopped = c.stopped == true, slow = tonumber(c.slow) or 1 }
+                end
+            end
+            return out
+        end,
+        function(raw)
+            if type(raw) ~= "table" then return end
+            config.taskCtl = config.taskCtl or {}
+            for name, c in pairs(raw) do
+                if type(name) == "string" and type(c) == "table" then
+                    config.taskCtl[name] = { stopped = c.stopped == true, slow = tonumber(c.slow) or 1 }
+                end
+            end
+        end,
+        function()
+            for name in pairs(config.taskCtl or {}) do config.taskCtl[name] = nil end
+        end
+    )
+end
+config.runtime = { defaults = {
+    lazyPreloadDelaySec = 8, lazyPreloadGapSec = 2, lazyPreloadBudgetMs = 2, lazyPreloadPerFrame = 3,
+    lazyBuildBudgetMs = 10, lazyBuildPerFrame = 24, prewarmBudgetMs = 12, prewarmPerFrame = 28,
+    loaderNormalBudgetMs = 10, loaderNormalPerFrame = 40, loaderBuildBudgetMs = 66, loaderBuildPerFrame = 320,
+} }
+do
+    local RT, G = config.runtime, config.GSave
+    config.runtimeMode = config.runtimeMode or "Automatic"
+    config.perfForceLevel = -1
+    config.loaderAutoSkip = false
+    config.dynTaskExtended = true
+    if config.lazyPreload == nil then config.lazyPreload = true end
+    if config.prewarm == nil then config.prewarm = true end
+    local items = { { "lazyPreload", def = true }, { "prewarm", def = true }, { "runtimeMode", def = "Automatic" }, { "perfForceLevel", def = -1 }, { "loaderAutoSkip", def = false }, { "dynTaskExtended", def = true } }
+    for k, v in pairs(RT.defaults) do
+        if config[k] == nil then config[k] = v end
+        items[#items + 1] = { k, def = v }
+    end
+    G.add(table.unpack(items))
+    RT.touched = {}
+    function RT.applyDefaults(keepTouched)
+        for k, v in pairs(RT.defaults) do
+            if not (keepTouched and RT.touched[k]) then config[k] = v end
+        end
+        if not keepTouched and config.perf and config.perf.tune and RT.tuneDefaults then
+            for name, arr in pairs(RT.tuneDefaults) do
+                for i = 2, 4 do config.perf.tune[name][i] = arr[i] end
+            end
+        end
+        if not (keepTouched and RT.touched.perfForceLevel) then config.perfForceLevel = -1 end
+    end
+    function RT.setMode(m)
+        if m ~= "Manual" and m ~= "Both" then m = "Automatic" end
+        config.runtimeMode = m
+        if m ~= "Manual" then RT.applyDefaults(m == "Both") end
+        config.dynTaskMgr = config.runtimeMode ~= "Manual"
+        if config.funcs.taskMgrApply then pcall(config.funcs.taskMgrApply, config.dynTaskMgr) end
+    end
+    config.dynTaskMgr = config.runtimeMode ~= "Manual"
+    G.custom("runtimeTouched",
+        function()
+            local out = {}
+            for k in pairs(RT.touched) do out[#out + 1] = k end
+            table.sort(out)
+            return out
+        end,
+        function(raw)
+            if type(raw) ~= "table" then return end
+            RT.touched = {}
+            for _, k in ipairs(raw) do if type(k) == "string" then RT.touched[k] = true end end
+        end,
+        function() RT.touched = {} end
+    )
+    if config.runtimeMode == "Automatic" then
+        RT.applyDefaults(false)
+    elseif config.runtimeMode == "Both" then
+        RT.applyDefaults(true)
+    end
+    RT.pendingTune = nil
+    G.custom("perfTune",
+        function()
+            local t = config.perf and config.perf.tune
+            if not t or config.runtimeMode == "Automatic" then return {} end
+            return { scale = { table.unpack(t.scale, 1, 4) }, maxDist = { t.maxDist[2], t.maxDist[3], t.maxDist[4] }, featRadius = { table.unpack(t.featRadius, 1, 4) } }
+        end,
+        function(raw)
+            if type(raw) ~= "table" then return end
+            RT.pendingTune = raw
+            if config.perf and config.perf.tune then RT.applyTune() end
+        end,
+        function() RT.pendingTune = nil end
+    )
+    function RT.applyTune()
+        local raw, t = RT.pendingTune, config.perf and config.perf.tune
+        if type(raw) ~= "table" or not t or config.runtimeMode == "Automatic" then return end
+        for i = 1, 4 do
+            if type(raw.scale) == "table" and tonumber(raw.scale[i]) and i > 1 then t.scale[i] = raw.scale[i] end
+            if type(raw.featRadius) == "table" and tonumber(raw.featRadius[i]) and i > 1 then t.featRadius[i] = raw.featRadius[i] end
+        end
+        if type(raw.maxDist) == "table" then
+            for i = 2, 4 do if tonumber(raw.maxDist[i - 1]) then t.maxDist[i] = raw.maxDist[i - 1] end end
+        end
+    end
+    if config.loaderAutoSkip then
+        task.defer(function()
+            local t0 = os.clock()
+            while not (config.state and config.state.tabsLanded) and os.clock() - t0 < 60 do task.wait(0.1) end
+            pcall(function() Gloader.skip() end)
+        end)
+    end
+end
+config.varibz.panicSkip = (function()
     local skip = {
         QuickToggles = true, QTDrag = true, MobileControls = true, MobileDynamic = true,
-        MobileDrag = true, KeybindsEnabled = true, antikick = true,
+        MobileDrag = true, KeybindsEnabled = true, antikick = false,
         indicator_enabled = true, indicator_draggable = true, indicator_alwaysVisible = true,
         staffDetect = true,
     }
-    local ok, all = pcall(config.Save.collect)
-    if ok and type(all) == "table" then
-        for k, v in pairs(all) do
-            if type(v) == "boolean" and not skip[k] then out[k] = v end
-        end
-    end
-    return out
+    return skip
 end)()
 do
     local S = config.Save
     S.add(
         --general
         { "antikick", on = function(v)
-            if v then config.funcs.localscripts_are_wayy_too_gullible__(true) end
+            config.funcs.localscripts_are_wayy_too_gullible__(v == true)
         end },
 
          --targeting
@@ -4546,7 +8661,16 @@ do
         "targetSeenSwitchRate", "targetSeenMode",
         { "ignoreForcefield", on = function()
             if config.funcs.onTargetingChanged then config.funcs.onTargetingChanged() end
-        end }
+        end },
+        { "ignoreTranslucent", on = function()
+            if config.funcs.onTargetingChanged then config.funcs.onTargetingChanged() end
+        end },
+        { "transparencyCap", on = function()
+            if config.funcs.onTargetingChanged then config.funcs.onTargetingChanged() end
+        end },
+        { "banishIgnoreSitting", def = true },
+        { "banishPrediction", def = 0.5 },
+        { "notif", def = true }
     )
     S.add(
         "autoFarmEnabled", "autoFarmDistance", "autoFarmMaxRange",
@@ -4597,7 +8721,10 @@ do
     end)
 
     --world/lighting
-    S.add("fullbrightValue", "clockTimeValue", { "skyboxValue", def = "0" })
+    S.add("fullbrightValue", "clockTimeValue", { "skyboxValue", def = "0", on = function(v)
+        local inp = config.varibz.skyboxInput
+        if inp then pcall(function() inp:Set(tostring(v)) end) end
+    end })
 
     --esp
     S.add(
@@ -4613,19 +8740,20 @@ do
         "prefSkeletonESP", "prefChamsESP",
         { "espMethodText", def = "CoreGui" }, { "espMethodBox", def = "CoreGui" },
         { "espMethodHealth", def = "CoreGui" }, { "espMethodDot", def = "CoreGui" },
+        { "espMethodSkeleton", def = "CoreGui" }, { "espMethodTracer", def = "CoreGui" },
         { "espTargets", on = function()
             if config.espMgr then config.espMgr.rebuildSel() end
         end },
         "lineESPEnabled", "lineESPOnlyTarget", "prefOffscreenArrows", "offArrowSize", "offArrowRadius",
-        "prefDistanceESP", "lineStartPosition", "prefColorByHealth", "esphertz", "espMaxDist", "perfEnabled", "perfTargetFps"
+        "prefDistanceESP", "lineStartPosition", "prefColorByHealth", { "espOutlineTrack", def = false }, { "espOutlineTeamColor", def = true }, { "espNearbyTargets", def = true }, "esphertz", "espMaxDist", "perfEnabled", "perfTargetFps", { "perfCpu", def = true }, { "perfAdjustFeats", def = true }, { "perfMemory", def = true }, { "dynTaskMgr", def = true }, { "perfTrace", def = true }, { "gtMaxGames", def = 24 }, { "loadGov", def = true }, { "preloadGov", def = true }
     )
     S.color(
-        "espc", "esptargetc", "espteamc", "espnhc", "espffc", "espfriendc", "espblc", "lineColor",
+        "espc", "esptargetc", "espteamc", "espnhc", "espffc", "espfriendc", "espblc", "esptransc", "lineColor", "espOutlinePlayerC", "espOutlineNpcC",
         "SA2_FovColor", "SA2_FovColourTarget", "aimbotFOVColor", "aimbotFOVTargetColor",
         "tbot.fovTargetColor", "tbot.fovColor", "hitboxColor", "visualizer.color"
     )
     S.add("SA2_FovTransparency", "SA2_FovTargetTransparency", "aimbotFOVTrans", "aimbotFOVTargetTrans", "tbot.fovTargetTransparency",
-        "espcT", "esptargetcT", "espteamcT", "espnhcT", "espffcT", "espfriendcT", "espblcT")
+        "espcT", "esptargetcT", "espteamcT", "espnhcT", "espffcT", "espfriendcT", "espblcT", "esptranscT")
 
     --antiaim/spinbot
     S.add(
@@ -4637,10 +8765,17 @@ do
 
     --aimbot
     S.add(
-        "aimbotEnabled", "aimbotWallCheck", "aimbot360Enabled", "aimbotTargetPart", { "aimbotJitter", def = 0 }, "aimbotAimMethod",
+        "aimbotEnabled", "aimbotWallCheck", "aimbot360Enabled", "aimbotTargetPart", { "aimbotJitter", def = 0 },
+        { "aimbotAimMethod", set = function(v)
+            if v == "Camera" or v == "Teleport" then v = "CFrame" end
+            config.aimbotAimMethod = v
+            config.aimbotAutoRotate = (v == "AutoRotate")
+        end },
         { "aimbotTargetRange", def = 500 },
-        "aimbotPrediction", "aimbotAutoRotate", "aimbotStrength", "aimbotFOVSize", "aimbotGetTarget",
-        "aimbotTeamTarget", "aimhertz", "desync", "cframeView"
+        "aimbotPrediction", { "aimbotAutoRotate", on = function(v)
+            if v == true then config.aimbotAimMethod = "AutoRotate" end
+        end }, "aimbotStrength", "aimbotFOVSize", "aimbotGetTarget",
+        "aimbotTeamTarget", "aimhertz", "faknet", "desync", "cframeView"
     )
 
     --silent aim
@@ -4648,17 +8783,37 @@ do
         "scaleToScreen", "stsdistance", "hbtrans", "silentGetTarget",
         { "gndRadius", def = 1000 },
         { "gndInterval", def = 2 },
+        { "gndKeepWarm", def = 20 },
         { "varibz.sa2stuff", key = "sa2stuff" }
     )
     S.add(
-        "SA2_Enabled", "SA2_Wallcheck", "SA2_Wallbang", { "SA2_MaxPhases", def = 0 }, { "SA2_RenderStepPriority", def = 0 }, "SA2_BulletTeleport", "SA2_ThreeSixtyMode",
+        "SA2_Wallcheck", "SA2_Wallbang", { "SA2_MaxPhases", def = 0 }, { "SA2_RenderStepPriority", def = 0 }, "SA2_BulletTeleport", "SA2_ThreeSixtyMode",
         "SA2_TargetPart", "SA2_HitChance", "SA2_FovRadius", "SA2_HeadshotChance", "SA2_Prediction",
         "SA2_TargetRange", "SA2_TeamTarget", "SA2_GetTarget",
         { "SA2_AimMethods", kind = "list", def = { "Raycast" }, on = function()
             pcall(config.funcs.sa2CFrameCam)
             if config.funcs.sa2RefreshLocks then pcall(config.funcs.sa2RefreshLocks) end
         end },
-        "customRemoteNames"
+        { "SA2_Enabled", on = function() if config.funcs.sa2CFrameCam then pcall(config.funcs.sa2CFrameCam) end end },
+        { "customRemoteNames", set = function(v)
+            local names = {}
+            if type(v) == "table" then
+                for _, n in ipairs(v) do
+                    if type(n) == "string" and n ~= "" then names[#names + 1] = string.lower(n) end
+                end
+            end
+            local old = { "hit", "bullet", "projectile", "hitscan" }
+            local isOld = #names == #old
+            if isOld then
+                for i = 1, #old do
+                    if names[i] ~= old[i] then isOld = false break end
+                end
+            end
+            if isOld or #names == 0 then names = table.clone(config.defaultRemoteNames) end
+            config.customRemoteNames = names
+            local inp = config.varibz.remotesInput
+            if inp then pcall(function() inp:Set(table.concat(names, ", ")) end) end
+        end }
     )
 
     --hitbox
@@ -4683,7 +8838,7 @@ do
                 end)
             end
         end },
-        "hitboxTeamTarget", "hitboxSize", "hitboxTargetPart",
+        "hitboxTeamTarget", "hitboxSize", { "hitboxTargetPart", on = function() config.varibz.hbSelVer = (config.varibz.hbSelVer or 0) + 1 end },
         { "hitboxHitChance", def = 100 }, { "hitboxHeadshotChance", def = 100 },
         { "hitboxVisualizer.enabled", def = false },
         { "hitboxVisualizer.enabled", def = false },
@@ -4694,6 +8849,54 @@ do
         "visualizer.enabled", "visualizer.material", "visualizer.transparency"
     )
     S.color("hitboxVisualizer.color")
+    do
+        local function wfApply()
+            if config.funcs.wallFilterApply then task.defer(config.funcs.wallFilterApply) end
+        end
+        S.add(
+            { "wallFilter.noCollision", def = true, on = wfApply },
+            { "wallFilter.unanchored", def = false, on = wfApply },
+            { "wallFilter.thin", def = false, on = wfApply },
+            { "wallFilter.thinCap", def = 1, on = wfApply }
+        )
+    end
+    S.add(
+        { "networkDelay", def = 0, on = function()
+            if config.funcs.netVisRefresh then task.defer(config.funcs.netVisRefresh) end
+        end },
+        { "netVis.transparency", def = 0.5, on = function()
+            if config.funcs.netVisStyle then pcall(config.funcs.netVisStyle) end
+        end },
+        { "netVis.material", def = "Neon", on = function()
+            if config.funcs.netVisStyle then pcall(config.funcs.netVisStyle) end
+        end },
+        { "networkDelayEnabled", def = false, on = function()
+            if config.funcs.netVisRefresh then task.defer(config.funcs.netVisRefresh) end
+        end },
+        { "netVis.enabled", def = false, on = function()
+            if config.funcs.netVisRefresh then task.defer(config.funcs.netVisRefresh) end
+        end },
+        { "desyncMethod", def = "Seat&Weld", on = function()
+            if config.funcs.desyncMethodApply then task.defer(config.funcs.desyncMethodApply) end
+        end },
+        { "hideMethod", def = "UnderSync" },
+        { "hideMe", def = false, on = function()
+            if config.funcs.netVisRefresh then task.defer(config.funcs.netVisRefresh) end
+        end },
+        { "fakePingMs", def = 420 },
+        { "fakePingMethod", def = "PostSimulation", on = function()
+            if config.fakePing and config.funcs.fakePingSet then task.defer(config.funcs.fakePingSet, true) end
+        end },
+        { "fakePing", def = false, on = function(v)
+            if config.funcs.fakePingSet then task.defer(config.funcs.fakePingSet, v) end
+        end },
+        { "autoReplication", def = true, on = function(v)
+            if config.funcs.autoReplicationSet then task.defer(config.funcs.autoReplicationSet, v) end
+        end }
+    )
+    S.color({ "netVis.color", on = function()
+        if config.funcs.netVisStyle then pcall(config.funcs.netVisStyle) end
+    end })
     S.after(function()
         if config.funcs.syncPartUI then pcall(config.funcs.syncPartUI) end
     end)
@@ -4727,7 +8930,15 @@ do
             on = function(v)
                 if v ~= "Size" and config.funcs.restoreReachSize then pcall(config.funcs.restoreReachSize) end
             end },
-        "reach.distance", "reach.remoteName", "reach.remoteArgs",
+        "reach.distance",
+        { "reach.remoteName", on = function(v)
+            local inp = config.varibz.reachRemotesInput
+            if inp then
+                local txt = (tostring(v or "") ~= "") and tostring(v) or table.concat(config.defaultReachRemotes, ", ")
+                pcall(function() inp:Set(txt) end)
+            end
+        end },
+        "reach.remoteArgs",
         { "reach.autoSwing.enabled", key = "reach_autoSwing", on = function(v)
             if config.funcs.setReachAutoSwing then config.funcs.setReachAutoSwing(v) end
         end },
@@ -4748,7 +8959,7 @@ do
         "walkspeedEnabled", "walkspeedValue", "infjumpEnabled", "gravityEnabled", "gravityValue",
         "walkspeedMethod", "noclipEnabled", "noclipMethod", "noclipWallSize", "flightEnabled", "flightSpeed", "flightMethod",
         "jumppowerEnabled", "jumppowerValue", "jumppowerMethod", "hipHeightEnabled", "hipHeightValue",
-        "bhop.enabled", "antiafk", "camYOffsetEnabled", "camYOffsetValue",
+        "bhop.enabled", "antiafk", { "antiafkSaver", def = true }, { "antiafkIdleSec", def = 120 }, "antiafkModes", "camYOffsetEnabled", "camYOffsetValue",
         "customFOVEnabled", "customFOVValue", "varibz.CameraDistance"
     )
 
@@ -4763,8 +8974,10 @@ do
 
     --keybinds/patchers/fov mode
     S.add(
-        { "Keybinds", open = true }, "KeybindsEnabled",
+        { "Keybinds", open = true, skip = { desync = true } }, "KeybindsEnabled",
         "varibz.patcherwait", "varibz.lowpatcherwait", "varibz.patcher", "varibz.lowpatcher",
+        "varibz.hbinterval", "varibz.paraSpeed", "varibz.cleanerScope", "varibz.cleanerGcSize", "varibz.cleanerMemMb",
+        { "fovCalcRate", def = 0.5, ok = function(v) return type(v) == "number" end },
         { "fovMode", ok = function(v) return v == "Fixed" or v == "Cursor" or v == "Touch" end },
         "fovX", "fovY"
     )
@@ -4795,6 +9008,25 @@ do
                     end
                 end
             end
+            if type(gd.guns) == "table" then
+                for k in next, g.guns do
+                    if k ~= "__gm" then g.guns[k] = nil end
+                end
+                local gn = 0
+                for gun, names in pairs(gd.guns) do
+                    if type(gun) == "string" and gun ~= "__gm" and type(names) == "table" and gn < 80 then
+                        local m, c = {}, 0
+                        for k, v in pairs(names) do
+                            if type(k) == "string" and k ~= "__gm" and v == true and c < 300 then
+                                m[k] = true
+                                c = c + 1
+                            end
+                        end
+                        g.guns[gun] = m
+                        gn = gn + 1
+                    end
+                end
+            end
             if type(gd.dictionary) == "string" then
                 g.dictionary = gd.dictionary
                 g.legacyNames = nil
@@ -4812,7 +9044,7 @@ do
 end
 
 config.Compat = (function()
-    local C = { fn = {}, executor = "unknown executor" }
+    local C = { fn = {}, executor = "idk executor" }
     local fn = C.fn
     local genv = (getgenv and getgenv()) or _G
 
@@ -4886,33 +9118,13 @@ config.Compat = (function()
         end
         return pcall(fn.setclipboard, tostring(text))
     end
-    local hookTested, hookResult = false, false
     local function hookMetaWorks()
-        if hookTested then return hookResult end
-        hookTested = true
-        if not fn.hookmetamethod then return false end
-        local ok, worked = pcall(function()
-            local obj = setmetatable({}, {
-                __index = function() return "orig" end,
-                __metatable = "Locked!"
-            })
-            local old
-            old = fn.hookmetamethod(obj, "__index", C.ncc(function() return "hooked" end))
-            local res = (obj.x == "hooked")
-            if type(old) == "function" then
-                pcall(fn.hookmetamethod, obj, "__index", old)
-            end
-            return res
-        end)
-        hookResult = (ok and worked == true)
-        return hookResult
+        return fn.hookmetamethod ~= nil and fn.getnamecallmethod ~= nil
     end
     local rules = {
         { "antikick", "Client AntiKick", { "hookmetamethod", "getnamecallmethod" }, hookMetaWorks },
         { "SilentAim (Hook)",  "SilentAim Hook methods (Raycast/FireServer/InvokeServer/Mouse.Hit)", { "hookmetamethod", "getnamecallmethod", "checkcaller" }, hookMetaWorks },
         { "reach", "Reach", { "firetouchinterest" } },
-        { "tracer", "Tracer ESP", { "Drawing" } },
-        { "skeleton", "Skeleton ESP", { "Drawing" } },
         { "drawing", "Drawing.New ESP method", { "Drawing" } },
         { "deepscan", "GunMods Deep Scan", { "getgc" } },
         { "clipboard", "Copy buttons", { "setclipboard" } },
@@ -4961,7 +9173,7 @@ config.Compat = (function()
         return false
     end
     function C.detail()
-        local lines = { "executor: " .. C.executor, "", "functions:" }
+        local lines = { "executor: " .. C.executor, "gravel support: " .. C.percent() .. "%", "", "functions:" }
         local names = { "hookmetamethod", "hookfunction", "getnamecallmethod", "checkcaller", "newcclosure",
             "firetouchinterest", "fireclickdetector", "fireproximityprompt", "getgc", "mousemoverel",
             "Drawing", "setclipboard", "writefile", "readfile", "isfile", "isfolder", "makefolder",
@@ -4973,22 +9185,30 @@ config.Compat = (function()
         lines[#lines + 1] = "features:"
         for _, r in ipairs(rules) do
             local e = eval(r[1])
-            lines[#lines + 1] = (e.ok and "[+] " or "[x] ") .. r[2] .. ((not e.ok and r[5]) and " (hidden)" or "")
+            lines[#lines + 1] = (e.ok and "[+] " or "[x] ") .. r[2] .. ((not e.ok and r[5]) and " (option locked)" or "")
                 .. (e.ok and "" or ("  (needs " .. table.concat(e.missing, ", ") .. ")"))
         end
         lines[#lines + 1] = ""
-        lines[#lines + 1] = "''[x]'' on a feature = locked or hidden, not broken :p"
+        lines[#lines + 1] = "''[x]'' on a feature = locked, not broken :p"
         return table.concat(lines, "\n")
     end
-
+    function C.percent()
+        local got, total = 0, 0
+        for _, r in ipairs(rules) do
+            total = total + 1
+            if eval(r[1]).ok then got = got + 1 elseif r[5] then got = got + 0.5 end
+        end
+        if total == 0 then return 100 end
+        return math.clamp(math.floor(got / total * 100 + 0.5), 0, 100)
+    end
     function C.summary()
-        local lines = { "executor: " .. C.executor }
+        local lines = { "executor: " .. C.executor, "gravel support: " .. C.percent() .. "%" }
         local bad = 0
         for _, r in ipairs(rules) do
             local e = eval(r[1])
             if not e.ok then
                 bad = bad + 1
-                lines[#lines + 1] = "- " .. r[2] .. (r[5] and " (hidden)" or "") .. "  (needs " .. table.concat(e.missing, ", ") .. ")"
+                lines[#lines + 1] = "- " .. r[2] .. (r[5] and " (option locked)" or "") .. "  (needs " .. table.concat(e.missing, ", ") .. ")"
             end
         end
         if bad == 0 then
@@ -4999,15 +9219,32 @@ config.Compat = (function()
         return table.concat(lines, "\n")
     end
     function C.aimMethods(list)
-        local out = {}
-        for _, m in ipairs(list) do
-            if (m ~= "MouseMoveRel" and m ~= "MouseMove") or eval("aim_mousemove").ok then
-                out[#out + 1] = m
-            end
-        end
         if not eval("aim_mousemove").ok and (config.aimbotAimMethod == "MouseMoveRel" or config.aimbotAimMethod == "MouseMove") then
             config.aimbotAimMethod = "CFrame"
         end
+        local out = {}
+        for _, m in ipairs(list) do out[#out + 1] = m end
+        return out
+    end
+    function C.aimMethodLocks()
+        local out = {}
+        if not eval("aim_mousemove").ok then
+            local why = C.why("aim_mousemove")
+            out.MouseMoveRel, out.MouseMove = why, why
+        end
+        return out
+    end
+    function C.hookMethodLocks()
+        local out = {}
+        if not eval("SilentAim (Hook)").ok then
+            local why = C.why("SilentAim (Hook)")
+            for _, m in ipairs({ "Raycast", "FireServer", "InvokeServer", "Mouse.Hit" }) do out[m] = why end
+        end
+        return out
+    end
+    function C.drawingLocks()
+        local out = {}
+        if not eval("drawing").ok then out["Drawing.New"] = C.why("drawing") end
         return out
     end
     local fireOrder = {
@@ -5018,13 +9255,21 @@ config.Compat = (function()
     }
     function C.fireTypes()
         local out = {}
+        for _, t in ipairs(fireOrder) do out[#out + 1] = t[1] end
+        return out
+    end
+    function C.fireLocks()
+        local out = {}
         for _, t in ipairs(fireOrder) do
-            if not t[2] or eval(t[2]).ok then out[#out + 1] = t[1] end
+            if t[2] and not eval(t[2]).ok then out[t[1]] = C.why(t[2]) end
         end
         return out
     end
     function C.fireDefault(sel)
-        local allowed = C.fireTypes()
+        local allowed = {}
+        for _, t in ipairs(fireOrder) do
+            if not t[2] or eval(t[2]).ok then allowed[#allowed + 1] = t[1] end
+        end
         local isAllowed = {}
         for _, t in ipairs(allowed) do isAllowed[t] = true end
         local out = {}
@@ -5051,8 +9296,6 @@ config.Compat = (function()
             config.SA2_AimMethods = keep
         end
         if not C.ok("reach") and config.reach then config.reach.enabled = false end
-        if not C.ok("tracer") then config.lineESPEnabled = false end
-        if not C.ok("skeleton") then config.prefSkeletonESP = false end
         if not eval("aim_mousemove").ok and (config.aimbotAimMethod == "MouseMoveRel" or config.aimbotAimMethod == "MouseMove") then
             config.aimbotAimMethod = "CFrame"
         end
@@ -5071,12 +9314,14 @@ end)()
 
 config.rngmem = {
     key = "__rng_seen",
+    reserved = { __rng_seen = true, gametracing = true },
     folders = { "Gravel_Saves", "Gravel_Saves/assets" },
     seen = nil,
     dirty = false,
     pending = false,
 }
 function config.rngmem.canFile()
+    if config.state and config.state.dzWiping then return false end
     return config.Compat.ok("save_autoload")
 end
 function config.rngmem.readAll()
@@ -5113,7 +9358,13 @@ function config.rngmem.flush()
     end)
 end
 function config.rngmem.convoId(convo, i)
-    local first = type(convo) == "table" and convo[1] or convo
+    local first = convo
+    if type(convo) == "table" then
+        first = nil
+        for _, v in ipairs(convo) do
+            if type(v) == "string" then first = v break end
+        end
+    end
     return tostring(i) .. "|" .. tostring(first)
 end
 function config.rngmem.pick(poolId, pool, idOf)
@@ -5158,7 +9409,7 @@ end
 Gloader.pickMeme = function()
     return config.rngmem.pick("loader_meme", Gloader.memes) or Gloader.memes[math.random(1, #Gloader.memes)]
 end
-local rng_s = {
+config.rng_s = {
     lezzzgoo = config.varibz.btntitle[math.random(1, #config.varibz.btntitle)],
 }
 do
@@ -5224,6 +9475,19 @@ do
             conn = nil
         end
     end
+    config.prof = config.prof or { on = false, data = {}, t0 = os.clock() }
+    local taskCtl = config.taskCtl or {}
+    config.taskCtl = taskCtl
+    config.taskReg = config.taskReg or {}
+    local DT = config.dynTask or { ctl = {}, why = {} }
+    config.dynTask = DT
+    if config.dynTaskMgr == nil then config.dynTaskMgr = true end
+    function config.funcs.taskCtlOf(name)
+        if config.dynTaskMgr then
+            return (config.runtimeMode == "Both" and taskCtl[name]) or DT.ctl[name]
+        end
+        return taskCtl[name]
+    end
     local function step(dt)
         stepping = true
         local now = os.clock()
@@ -5239,7 +9503,11 @@ do
                         say("Grint", "Heartbeat", tostring(e.name) .. ": resumed (retry " .. e.restarts .. ")")
                     end
                 end
-                if not e.pausedUntil then
+                local ctl
+                if config.dynTaskMgr then ctl = (config.runtimeMode == "Both" and taskCtl[e.name]) or DT.ctl[e.name] else ctl = taskCtl[e.name] end
+                local halted = ctl and ctl.stopped
+                if halted then e.acc = 0 end
+                if not e.pausedUntil and not halted then
                     local iv = e.iv
                     local ps = config.perf and config.perf.scale or 1
                     if ps > 1 then
@@ -5248,6 +9516,10 @@ do
                         elseif e.low then
                             iv = (ps - 1) * 0.0167
                         end
+                    end
+                    local slow = ctl and ctl.slow
+                    if slow and slow > 1 then
+                        iv = (iv > 0 and iv or 0.0167) * slow
                     end
                     local a = dt
                     local run = true
@@ -5261,7 +9533,20 @@ do
                         end
                     end
                     if run then
-                        local ok, err = pcall(e.fn, a)
+                        local ok, err
+                        local prof = config.prof
+                        if prof.on then
+                            local c0 = os.clock()
+                            ok, err = pcall(e.fn, a)
+                            local d = os.clock() - c0
+                            local r = prof.data[e.name]
+                            if not r then r = { t = 0, n = 0, mx = 0 }; prof.data[e.name] = r end
+                            r.t = r.t + d
+                            r.n = r.n + 1
+                            if d > r.mx then r.mx = d end
+                        else
+                            ok, err = pcall(e.fn, a)
+                        end
                         if ok then
                             if e.streak > 0 then e.streak = 0 end
                             if e.restarts > 0 and now - e.lastErr >= stabilizationansthenstablize then e.restarts = 0 end
@@ -5287,6 +9572,7 @@ do
         }
         n = n + 1
         list[n] = e
+        config.taskReg[name] = "hb"
         if not conn then conn = RS.Heartbeat:Connect(step) end
         return e
     end
@@ -5299,19 +9585,41 @@ end
 do
     local RS = excusemesir.RunService
     local P = { level = 0, scale = 1, fps = 60, spikeUntil = 0, calmSince = 0 }
+    function P.idle()
+        local afk = config.state.afkSaver
+        return (afk and (afk.saving or os.clock() - (afk.wokeAt or -10) < 2)) or false
+    end
     config.perf = P
     local gmod_mcore_test = { 1, 1.6, 2.6, 4 }
     local maxwell = { nil, 4000, 1800, 900 }
+    P.tune = { scale = gmod_mcore_test, maxDist = maxwell, featRadius = { 1, 0.8, 0.6, 0.45 } }
+    config.runtime.tuneDefaults = { scale = { 1, 1.6, 2.6, 4 }, maxDist = { 0, 4000, 1800, 900 }, featRadius = { 1, 0.8, 0.6, 0.45 } }
+    if config.runtime.applyTune then config.runtime.applyTune() end
     local ema, last = 1 / 60, os.clock()
     local acc = 0
     local function setLevel(l)
         if l == P.level then return end
         P.level = l
+        P.changedAt = os.clock()
         P.scale = gmod_mcore_test[l + 1]
         local e = config.espMgr
         if e then e.needSync = true end
         if config.varibz and config.varibz._allTargetsMemo then config.varibz._allTargetsMemo = nil end
         if config.funcs.Grint then config.funcs.Grint("Perf", "load level " .. l .. " (" .. math.floor(P.fps) .. " fps)") end
+    end
+    function P.rate(base, cap)
+        return base * math.min(P.scale, cap or 3)
+    end
+    P.base = 1
+    function P.feat(v, cap)
+        v = tonumber(v) or 0
+        if not config.perfAdjustFeats then return v end
+        return v * math.min(P.scale * P.base, cap or 3)
+    end
+    local featRadius = P.tune.featRadius
+    function P.featRadius(v)
+        if not config.perfAdjustFeats then return v end
+        return v * featRadius[P.level + 1] / math.sqrt(P.base)
     end
     function P.maxDist(base)
         base = tonumber(base) or 0
@@ -5320,39 +9628,451 @@ do
         if base <= 0 then return m end
         return math.min(base, m)
     end
+    local Stat = excusemesir.Stats
+    local cpuC = { rc = 0, hb = 0, ph = 0, load = 0, ok = false, t = 0, fails = 0, acc = 0 }
+    P.cpu = cpuC
+    local function readStat(name)
+        local ok, v = pcall(function() return Stat[name] end)
+        if ok and type(v) == "number" and v == v and v >= 0 then return v end
+        return nil
+    end
+    local function toSec(v, dt)
+        if v > math.max(dt, 1 / 30) * 3 then return v / 1000 end
+        return v
+    end
+    local function cpuSample(dt, target)
+        if config.perfCpu == false or cpuC.fails >= 6 then cpuC.ok = false return end
+        cpuC.acc = cpuC.acc + dt
+        if cpuC.acc < 0.12 then return end
+        cpuC.acc = 0
+        local rc, hb, ph = readStat("RenderCPUFrameTime"), readStat("HeartbeatTime"), readStat("PhysicsStepTime")
+        if not (rc or hb) then
+            cpuC.fails = cpuC.fails + 1
+            cpuC.ok = false
+            return
+        end
+        cpuC.fails = 0
+        rc = toSec(rc or 0, dt)
+        hb = toSec(hb or 0, dt)
+        ph = toSec(ph or 0, dt)
+        local first = cpuC.t == 0
+        cpuC.rc = first and rc or cpuC.rc + (rc - cpuC.rc) * 0.3
+        cpuC.hb = first and hb or cpuC.hb + (hb - cpuC.hb) * 0.3
+        cpuC.ph = first and ph or cpuC.ph + (ph - cpuC.ph) * 0.3
+        cpuC.t = os.clock()
+        cpuC.load = (cpuC.rc + cpuC.hb) / (1 / math.max(target, 10))
+        cpuC.ok = (cpuC.rc + cpuC.hb) > 1e-5
+    end
+    function P.cpuOk()
+        return cpuC.ok and config.perfCpu ~= false and os.clock() - cpuC.t < 2
+    end
+    function P.cpuLoad()
+        return P.cpuOk() and cpuC.load or nil
+    end
+    local ring, ri, peak, peakAcc = { 1 / 60, 1 / 60, 1 / 60, 1 / 60, 1 / 60, 1 / 60 }, 0, 60, 0
+    P.changedAt, P.building = 0, 0
+    function P.target()
+        local t = math.max(tonumber(config.perfTargetFps) or 50, 10)
+        return math.min(t, math.max(peak * 0.9, 15))
+    end
+    function P.calm()
+        local thr = 1 / P.target() * 1.3
+        for i = 1, #ring do
+            if ring[i] > thr then return false end
+        end
+        return true
+    end
+    function P.busy()
+        if (P.building or 0) > 0 then return true end
+        local ok, c = pcall(function() return Gloader.covering() end)
+        return ok and c == true
+    end
+    function P.loadScale()
+        if config.loadGov == false then return 1 end
+        local T = P.target()
+        local h = math.clamp((P.fps - T * 0.5) / (T * 0.5), 0, 1)
+        if not P.calm() then h = h * 0.6 end
+        if P.level > 0 then h = h * 0.7 end
+        local load = P.cpuLoad()
+        if load then
+            local ch = math.clamp((1.25 - load) / 0.65, 0, 1)
+            if ch < h then h = ch else h = math.max(h, math.min(ch, 0.85)) end
+        end
+        return math.max(h, 0.12)
+    end
+    function P.preloadOk()
+        if config.preloadGov == false then return true end
+        local load = P.cpuLoad()
+        if load and load > 0.8 then return false end
+        if load and load < 0.55 and P.level == 0 then
+            return P.fps >= P.target() * 0.8
+        end
+        return P.level == 0 and P.fps >= P.target() * 0.97 and P.calm()
+    end
+    local GT = { key = "gametracing", entry = nil, loaded = false, dirty = false, lastFlush = 0, lastHeavy = 0, heavy = 0, label = "idk",
+        parts = 0, rec = 0, recBase = 1, favour = 0, tracked = 0, secAt = 0 }
+    config.gtrace = GT
+    function GT.cap() return math.max(math.floor(tonumber(config.gtMaxGames) or 24), 0) end
+    GT.keepTop = 5
+    GT.staleDays = 45
+    GT.halfLifeDays = 21
+    GT.visitGapSec = 1800
+    local function gtKey() return tostring(game.PlaceId) end
+    local function gtRecommend(prim)
+        local lvl = prim < 8000 and 0 or prim < 25000 and 1 or 2
+        local base = 1 + math.clamp((prim - 25000) / 100000, 0, 0.5)
+        return lvl, base
+    end
+    local function gtHeavy()
+        local St = excusemesir.Stats
+        local function num(f) local ok, v = pcall(f); return (ok and tonumber(v)) or 0 end
+        local inst = num(function() return St.InstanceCount end)
+        local prim = num(function() return St.PrimitivesCount end)
+        local plrs = #excusemesir.Players:GetPlayers()
+        local score = math.clamp(inst / 60000 * 0.35 + prim / 30000 * 0.45 + plrs / 40 * 0.2, 0, 2)
+        local label = score < 0.25 and "light" or score < 0.6 and "medium" or score < 1 and "heavy" or "brutal"
+        return score, label, inst, prim, plrs
+    end
+    function GT.favourOf(e)
+        local b = type(e) == "table" and e.best
+        if type(b) ~= "table" then return 0 end
+        local byLevel = ({ [0] = 1, 0.7, 0.4, 0.15 })[tonumber(b.level) or 3] or 0.15
+        local seen = math.min((tonumber(e.visits) or 1) / 6, 1)
+        local weight = 1 - math.clamp(tonumber(e.heavy) or 0, 0, 1) * 0.35
+        return math.clamp(byLevel * (0.4 + 0.6 * seen) * weight, 0, 1)
+    end
+    local function gtUsage(e)
+        return (tonumber(e.visits) or tonumber(e.runs) or 1) + ((tonumber(e.secs) or 0) / 3600) * 2
+    end
+    function GT.prune(g, keepKey)
+        local now = os.time()
+        local list = {}
+        for k, v in pairs(g) do
+            if type(v) ~= "table" then
+                g[k] = nil
+            else
+                list[#list + 1] = { k = k, use = gtUsage(v), age = math.max(now - (tonumber(v.updated) or now), 0) / 86400 }
+            end
+        end
+        table.sort(list, function(x, y) return x.use > y.use end)
+        local keep = { [keepKey] = true }
+        for i = 1, math.min(GT.keepTop, #list) do keep[list[i].k] = true end
+        local alive = {}
+        for _, it in ipairs(list) do
+            if GT.cap() > 0 and not keep[it.k] and it.age > GT.staleDays then
+                g[it.k] = nil
+            else
+                it.val = it.use * 0.5 ^ (it.age / GT.halfLifeDays)
+                alive[#alive + 1] = it
+            end
+        end
+        local total = #alive
+        local cap = GT.cap()
+        if cap > 0 and total > cap then
+            table.sort(alive, function(x, y) return x.val < y.val end)
+            for _, it in ipairs(alive) do
+                if total <= cap then break end
+                if not keep[it.k] then
+                    g[it.k] = nil
+                    total = total - 1
+                end
+            end
+        end
+        GT.tracked = total
+    end
+    local function gtCompact(e)
+        if type(e.name) == "string" then e.name = e.name:sub(1, 40) end
+        e.prim = nil
+        for k, lv in pairs(e.lv) do
+            if type(lv) ~= "table" or (tonumber(lv.n) or 0) <= 0 then
+                e.lv[k] = nil
+            else
+                lv.fps = math.floor((tonumber(lv.fps) or 0) * 10 + 0.5) / 10
+                lv.n = math.min(math.floor(lv.n), 999)
+            end
+        end
+    end
+    function GT.measure()
+        local sc, lb, inst, prim, plrs = gtHeavy()
+        GT.heavy, GT.label, GT.parts = sc, lb, prim
+        GT.rec, GT.recBase = gtRecommend(prim)
+        local e = GT.entry
+        if e then
+            local newHeavy = math.floor(sc * 100) / 100
+            local changed = e.label ~= lb or math.abs(tonumber(e.heavy or 0) - newHeavy) >= 0.05 or not e.name
+                or math.abs((tonumber(e.parts) or 0) - prim) >= math.max((tonumber(e.parts) or 0) * 0.1, 500)
+            e.heavy, e.label, e.parts, e.inst, e.players = newHeavy, lb, prim, inst, plrs
+            if not e.name and not GT.nameBusy then
+                GT.nameBusy = true
+                task.spawn(function()
+                    pcall(function() e.name = excusemesir.MarketplaceService:GetProductInfo(game.PlaceId).Name end)
+                    GT.nameBusy = false
+                    GT.dirty = true
+                end)
+            end
+            if changed then GT.dirty = true end
+        end
+        return sc
+    end
+    function GT.load()
+        if GT.loaded then return end
+        GT.loaded = true
+        pcall(function()
+            local all = config.rngmem.readAll()
+            local g = all and all[GT.key]
+            local e = type(g) == "table" and g[gtKey()]
+            if type(e) == "table" then GT.entry = e end
+        end)
+        local e = GT.entry or {}
+        GT.entry = e
+        e.lv = type(e.lv) == "table" and e.lv or {}
+        e.visits = tonumber(e.visits) or tonumber(e.runs) or 0
+        e.runs = (tonumber(e.runs) or 0) + 1
+        local job, now = tostring(game.JobId), os.time()
+        if e.lastJob ~= job or now - (tonumber(e.updated) or 0) > GT.visitGapSec or e.visits < 1 then
+            e.visits = e.visits + 1
+        end
+        e.lastJob = job
+        e.secs = tonumber(e.secs) or 0
+        GT.secAt = os.clock()
+        GT.dirty = true
+        GT.favour = GT.favourOf(e)
+        task.delay(4, function() GT.flush(true) end)
+        local best = e.best
+        if type(best) == "table" and tonumber(best.base) then P.base = math.clamp(best.base, 1, 1.5) end
+    end
+    function GT.flush(force)
+        if not GT.dirty or not GT.entry or not config.rngmem.canFile() then return end
+        local now = os.clock()
+        if not force and now - GT.lastFlush < 60 then return end
+        GT.lastFlush = now
+        GT.dirty = false
+        pcall(function()
+            for _, folder in ipairs(config.rngmem.folders) do
+                if not isfolder(folder) then makefolder(folder) end
+            end
+            local all = config.rngmem.readAll()
+            if not all then return end
+            local g = type(all[GT.key]) == "table" and all[GT.key] or {}
+            local e = GT.entry
+            e.secs = (tonumber(e.secs) or 0) + math.clamp(now - GT.secAt, 0, 3600)
+            GT.secAt = now
+            e.updated = os.time()
+            gtCompact(e)
+            g[gtKey()] = e
+            GT.prune(g, gtKey())
+            all[GT.key] = g
+            writefile(config.varibz.autoloadMemoryFile, excusemesir.HttpService:JSONEncode(all))
+        end)
+    end
+    pcall(function()
+        local lp = excusemesir.Players.LocalPlayer
+        lp.OnTeleport:Connect(function() GT.flush(true) end)
+        excusemesir.Players.PlayerRemoving:Connect(function(p) if p == lp then GT.flush(true) end end)
+    end)
+    function GT.reset()
+        local old = GT.entry or {}
+        GT.entry = { runs = old.runs or 1, visits = old.visits or 1, secs = old.secs or 0, lastJob = old.lastJob, name = old.name, lv = {} }
+        GT.dirty = true
+        GT.favour = 0
+        P.base = 1
+        GT.measure()
+        GT.flush(true)
+    end
+    function GT.sample(L, fps, target)
+        if config.perfTrace == false then return end
+        GT.load()
+        local e = GT.entry
+        local k = tostring(L)
+        local lv = e.lv[k]
+        if type(lv) ~= "table" then lv = { fps = fps, n = 0 }; e.lv[k] = lv end
+        lv.fps = lv.fps * 0.85 + fps * 0.15
+        lv.n = math.min((lv.n or 0) + 1, 9999)
+        local now = os.clock()
+        if now - GT.lastHeavy > 15 then
+            GT.lastHeavy = now
+            GT.measure()
+        end
+        if now - GT.secAt > 120 then GT.dirty = true end
+        local pick
+        for l = 0, 3 do
+            local d = e.lv[tostring(l)]
+            if d and d.n >= 6 and d.fps >= target * 0.97 then pick = l break end
+        end
+        if pick then
+            local b = e.best
+            if type(b) ~= "table" or b.level ~= pick then
+                local heavyBase = (GT.heavy > 0.6) and (1 + math.min(GT.heavy - 0.6, 0.9) * 0.55) or 1
+                e.best = { level = pick, fps = math.floor(e.lv[tostring(pick)].fps), base = math.clamp(math.max(heavyBase, GT.recBase), 1, 1.5) }
+                P.base = e.best.base
+                GT.dirty = true
+            end
+            GT.favour = GT.favourOf(e)
+        end
+        GT.flush(false)
+    end
+    function GT.apply(setLvl)
+        if GT.applied or config.perfTrace == false then return end
+        GT.applied = true
+        GT.load()
+        GT.measure()
+        local b = GT.entry and GT.entry.best
+        local lvl, why = 0, nil
+        if type(b) == "table" and tonumber(b.level) then
+            lvl, why = math.floor(b.level), "best profile for this game"
+        elseif GT.rec > 0 then
+            lvl, why = GT.rec, "recommended for " .. GT.parts .. " parts"
+            P.base = math.max(P.base, GT.recBase)
+        end
+        if lvl > 0 and lvl <= 3 and P.level == 0 then
+            setLvl(lvl)
+            P.calmSince = os.clock()
+            if config.funcs.Grint then config.funcs.Grint("Perf", "game trace: starting at level " .. lvl .. " (" .. why .. ")") end
+        end
+    end
+    local mem
+    local function getMem()
+        if config.perfMemory == false then
+            mem = { hold = {}, fpsAt = {}, fpsAtT = {} }
+            return mem
+        end
+        if mem then return mem end
+        local okG, g = pcall(function() return getgenv() end)
+        local root = (okG and type(g) == "table") and g or config
+        root.__GravelPerfMem = root.__GravelPerfMem or {}
+        local key = tostring(game.PlaceId)
+        root.__GravelPerfMem[key] = root.__GravelPerfMem[key] or { hold = {}, fpsAt = {}, fpsAtT = {} }
+        mem = root.__GravelPerfMem[key]
+        return mem
+    end
+    function config.funcs.learnGame()
+        if config.perfTrace == false or GT.learnStarted then return end
+        GT.learnStarted = true
+        task.spawn(function()
+            task.wait(0.25)
+            pcall(GT.load)
+            task.wait()
+            pcall(GT.measure)
+            GT.lastHeavy = os.clock()
+            task.wait()
+            pcall(getMem)
+            pcall(function()
+                local stack, n, t0 = { excusemesir.Workspace }, 0, os.clock()
+                local cen = { parts = 0, unanchored = 0, models = 0, humanoids = 0 }
+                local cap = 6000
+                while #stack > 0 and n < cap do
+                    local cur = table.remove(stack)
+                    for _, ch in ipairs(cur:GetChildren()) do
+                        n += 1
+                        if ch:IsA("BasePart") then
+                            cen.parts += 1
+                            if not ch.Anchored then cen.unanchored += 1 end
+                        elseif ch:IsA("Model") then
+                            cen.models += 1
+                            if ch:FindFirstChildOfClass("Humanoid") then cen.humanoids += 1 end
+                            stack[#stack + 1] = ch
+                        elseif ch:IsA("Folder") then
+                            stack[#stack + 1] = ch
+                        end
+                        if n % 200 == 0 and os.clock() - t0 > 0.002 * math.max(P.loadScale(), 0.2) then
+                            task.wait()
+                            t0 = os.clock()
+                        end
+                    end
+                end
+                cen.sampled = n
+                GT.census = cen
+                if GT.entry then GT.entry.cen = cen; GT.dirty = true end
+            end)
+            GT.learned = true
+            if config.funcs.Grint then config.funcs.Grint("Perf", "game learned during loading (" .. tostring(GT.label) .. ", " .. tostring(GT.parts) .. " parts)") end
+        end)
+    end
     local npcT = 0
     RS.Heartbeat:Connect(function(dt)
         npcT = npcT + dt
-        if npcT >= 1 then
+        if npcT >= P.rate(1, 3) then
             npcT = 0
             local f = config.funcs.npcScanSync
-            if f and config.masterTarget == "Players" then f() end
+            if f and (config.masterTarget == "Players" or config.masterTarget == "None") then f() end
+        end
+        if P.idle() then return end
+        ri = ri % #ring + 1
+        ring[ri] = dt
+        local now = os.clock()
+        ema = ema + (dt - ema) * 0.08
+        P.fps = 1 / math.max(ema, 1e-4)
+        cpuSample(dt, P.target())
+        peakAcc = peakAcc + dt
+        if peakAcc >= 0.5 then
+            peakAcc = 0
+            if P.fps > peak then
+                peak = P.fps
+            elseif P.level == 0 and not P.busy() then
+                peak = peak + (P.fps - peak) * 0.03
+            end
+            P.peak = peak
         end
         if not config.perfEnabled then
             if P.level ~= 0 then setLevel(0) end
             return
         end
-        local now = os.clock()
-        ema = ema + (dt - ema) * 0.08
-        P.fps = 1 / math.max(ema, 1e-4)
-        if dt > 0.12 then P.spikeUntil = now + 4 end
+        local busy = P.busy()
+        if not busy and not GT.applied and now > 3 then GT.apply(setLevel) end
+        if dt > 0.12 and not busy then P.spikeUntil = now + 4 end
         acc = acc + dt
         if acc < 0.5 then return end
         acc = 0
-        local target = math.max(tonumber(config.perfTargetFps) or 50, 10)
+        local m = getMem()
+        local target = P.target()
         local want = 0
         if P.fps < target * 0.45 then want = 3
         elseif P.fps < target * 0.7 then want = 2
         elseif P.fps < target then want = 1 end
+        local load = P.cpuLoad()
+        local headroom = false
+        if load then
+            if want > 0 then
+                if load < 0.45 then want = 0
+                elseif load < 0.7 then want = math.min(want, 1) end
+            end
+            local cw = 0
+            if load >= 1.1 then cw = 2 elseif load >= 0.85 then cw = 1 end
+            if cw > want then want = math.min(cw, 2) end
+            headroom = load < 0.55 and P.fps >= target * 0.97
+        end
+        P.want = want
         if now < P.spikeUntil then want = math.max(want, math.min(P.level + 1, 3), 1) end
-        if want > P.level then
+        if busy and want > P.level and want < 3 then want = P.level end
+        local L = P.level
+        if now - P.changedAt > 2.5 and not busy then
+            local old = m.fpsAt[L]
+            m.fpsAt[L] = old and (old * 0.7 + P.fps * 0.3) or P.fps
+            m.fpsAtT[L] = now
+            if P.calm() then GT.sample(L, P.fps, target) end
+        end
+        if P.probe and now >= P.probeUntil then
+            P.probe = false
+            m.hold[P.probeFrom] = math.max((m.hold[P.probeFrom] or 3) * 0.5, 3)
+        end
+        local forced = tonumber(config.perfForceLevel)
+        if forced and forced >= 0 then want = math.clamp(math.floor(forced), 0, 3) end
+        if want > L then
+            if P.probe and now < P.probeUntil then
+                m.hold[P.probeFrom] = math.min((m.hold[P.probeFrom] or 3) * 2, 180)
+                P.probe = false
+            end
             P.calmSince = now
             setLevel(want)
-        elseif want < P.level then
+        elseif want < L then
             if P.calmSince == 0 then P.calmSince = now end
-            if now - P.calmSince >= 3 then
+            local hold = (m.hold[L] or 3) * (1 - (GT.favour or 0) * 0.5)
+            local lower = m.fpsAt[L - 1]
+            local knownBad = lower and lower < target * 0.97 and (now - (m.fpsAtT[L - 1] or 0)) < 90
+            if now - P.calmSince >= hold and now - P.changedAt >= 1.5 and (P.fps >= target * 1.12 or headroom) and not knownBad then
                 P.calmSince = now
-                setLevel(P.level - 1)
+                P.probe, P.probeFrom, P.probeUntil = true, L, now + 8
+                setLevel(L - 1)
             end
         else
             P.calmSince = now
@@ -5455,7 +10175,7 @@ do
             parts = {}, n = 0, slot = {},
             buckets = {}, bucketOf = {}, bucketPos = {},
             nbuckets = {}, nbucketOf = {}, nbucketPos = {},
-            orphans = {},
+            orphans = {}, static = {}, hum = {},
             pq = {}, ph = 1, pt = 0,
             ready = false,
             active = false,
@@ -5486,7 +10206,7 @@ do
         coroutine.yield()
     end
     local function getInterval()
-        return math.max(tonumber(config.gndInterval) or CFG.refreshEvery, 0.25)
+        return math.max(config.perf.feat(tonumber(config.gndInterval) or CFG.refreshEvery), 0.25)
     end
 
     local function keyXYZ(cx, cy, cz)
@@ -5558,7 +10278,12 @@ do
         S.slot[inst] = n
         if inst:IsA("BasePart") then
             bucketAdd(S.buckets, S.bucketOf, S.bucketPos, keyOf(inst.Position), inst)
+            if inst.Anchored then S.static[inst] = true end
         else
+            if inst.ClassName == "Humanoid" then
+                local hm = inst.Parent
+                if hm then S.hum[hm] = true end
+            end
             local p = getAnchorPos(inst)
             if p then
                 bucketAdd(S.nbuckets, S.nbucketOf, S.nbucketPos, keyOf(p), inst)
@@ -5581,6 +10306,11 @@ do
         parts[n] = nil
         S.n = n - 1
         S.slot[inst] = nil
+        S.static[inst] = nil
+        if inst.ClassName == "Humanoid" then
+            local hm = inst.Parent
+            if hm then S.hum[hm] = nil end
+        end
         if S.bucketOf[inst] then
             bucketDel(S.buckets, S.bucketOf, S.bucketPos, inst)
         elseif S.nbucketOf[inst] then
@@ -5750,7 +10480,7 @@ do
         return dn
     end
     local function getRadius(opts)
-        return math.max(tonumber(opts and opts.radius or config.gndRadius) or CFG.radius, CFG.minRadius)
+        return math.max(config.perf.featRadius(tonumber(opts and opts.radius or config.gndRadius) or CFG.radius), CFG.minRadius)
     end
     local function buildBody()
         local stack = WS:GetChildren()
@@ -5774,17 +10504,25 @@ do
     end
     local function rebucketBody()
         local job = J.rebucket
+        local pass = 0
         while true do
+            pass = pass + 1
             local i, c = 1, 0
             while i <= Store.n do
                 local inst = Store.parts[i]
                 if inst.Parent then
-                    rebucketOne(inst)
+                    local skip = false
+                    if Store.static[inst] then
+                        if pass % 8 ~= 0 then skip = true
+                        elseif not inst.Anchored then Store.static[inst] = nil end
+                    end
+                    if not skip then rebucketOne(inst) end
                     i = i + 1
+                    c = c + (skip and 0.2 or 1)
                 else
                     untrack(inst)
+                    c = c + 1
                 end
-                c = c + 1
                 if c >= 64 then c = 0; slice() end
             end
             rest(job, getInterval())
@@ -5840,11 +10578,12 @@ do
     end
     local function pump(dt)
         local t0 = clock()
-        if t0 - lastUse > CFG.idleClearAfter or (t0 - lastUse > 3 and not config.funcs.descWired()) then
+        if t0 - lastUse > math.max(CFG.idleClearAfter, tonumber(config.gndKeepWarm) or 20) then
             stop()
             return
         end
-        local budget = CFG.sliceBudget / (config.perf and config.perf.scale or 1)
+        local gs = (config.perf and config.perf.loadScale) and config.perf.loadScale() or 1
+        local budget = CFG.sliceBudget * (Store.ready and 1 or 3) * gs / (config.perf and config.perf.scale or 1)
         if dt and dt > 0.05 then budget = budget * 0.5 end
         drainPending(t0 + budget * 0.4)
         local active = 0
@@ -5922,27 +10661,9 @@ do
         lastUse = now
         if not Store.active then start() end
         if not Store.ready then
-            local jb = J.build
-            local co = jb.co
-            local finished = false
-            if co and coroutine.status(co) == "suspended" then
-                local prev = deadline
-                deadline = huge
-                local ok, err = coroutine.resume(co)
-                deadline = prev
-                if ok and coroutine.status(co) == "dead" then
-                    jb.co = nil
-                    local d = jb.done
-                    jb.done = nil
-                    if d then d() end
-                    drainPending(huge)
-                    finished = Store.ready
-                elseif not ok then
-                    jb.co = nil
-                    config.funcs.Gerror("Descendants", "sync build failed: " .. tostring(err))
-                end
-            end
-            if not finished then return WS:GetDescendants() end
+            local R0 = Result
+            table.clear(R0.scratch)
+            return R0.scratch
         end
         local R = Result
         if opts and (opts.center ~= nil or opts.radius ~= nil or opts.includeNonParts == false) then
@@ -5956,11 +10677,9 @@ do
             return R.scratch
         end
         if R.stamp == 0 then
-            J.refresh.co = nil
-            local prev = deadline
-            deadline = huge
-            refreshBody()
-            deadline = prev
+            if not J.refresh.co then startJob(J.refresh, refreshBody) end
+            table.clear(R.scratch)
+            return R.scratch
         elseif not J.refresh.co and isStale(getRadius(nil), now) then
             startJob(J.refresh, refreshBody)
         end
@@ -5987,12 +10706,54 @@ do
     config._workspaceGetDescendantsNearby = WorkspaceGetDescendantsNearby
     config._stopNearbyDescendants = stop
     config._clearNearbyDescendants = stop
+    config.funcs.nearbyReady = function() return Store.ready == true end
+    function config.funcs.nearbyHumanoidModels(out)
+        if not Store.active then start() end
+        lastUse = clock()
+        local n = 0
+        local hum = Store.hum
+        for m in pairs(hum) do
+            if m.Parent then
+                n = n + 1
+                out[n] = m
+            else
+                hum[m] = nil
+            end
+        end
+        return n
+    end
+    config.funcs.eachNearbySliced = function(fn, onDone)
+        task.spawn(function()
+            local waited = 0
+            while true do
+                GetNearbyDescendants()
+                if (Store.ready and Result.stamp ~= 0) or waited > 60 then break end
+                waited = waited + 0.2
+                task.wait(0.2)
+            end
+            local list = GetNearbyDescendants()
+            local n = #list
+            local snap = table.move(list, 1, n, 1, {})
+            local t0 = clock()
+            for i = 1, n do
+                pcall(fn, snap[i])
+                if i % 64 == 0 then
+                    local gs = (config.perf and config.perf.loadScale) and config.perf.loadScale() or 1
+                    if clock() - t0 >= 0.002 * gs then
+                        task.wait()
+                        t0 = clock()
+                    end
+                end
+            end
+            if onDone then pcall(onDone) end
+        end)
+    end
 end
 do
     local threadGen = {}
     local plug_it_in_and_unplug_it = {
         patcherLoop = 5, lowPatcherLoop = 5, respawnLoop = 5, hitboxUpdaterLoop = 5,
-        espColorLoop = 5, devStatsLoop = 5, gunModsLoop = 5, eyeconlLop = 3, loopFireLoop = 3,
+        espColorLoop = 5, devStatsLoop = 5, gunModsLoop = 5, gunDeepScanLoop = 5, eyeconlLop = 3, loopFireLoop = 3,
     }
     function config.funcs.task_(key, fn, opts)
         local threads = config.varibz.threads
@@ -6161,45 +10922,201 @@ config.funcs.subside_I_I_I_I_I_ = function()
     return false
 end
 
-config.uiAutoRefresh = function(key, baseInterval, maxInterval, step)
+config.funcs.waitFor = function(get)
+    local waited = 0
+    repeat
+        local want = tonumber(get()) or 0
+        local dt = task.wait(math.min(0.25, math.max(want - waited, 0.03)))
+        waited = waited + (tonumber(dt) or 0.03)
+    until waited >= (tonumber(get()) or 0)
+end
+config.funcs.paraSpeed = function()
+    return math.clamp(tonumber(config.varibz.paraSpeed) or 1, 0.25, 4)
+end
+config.funcs.inTab = function(tab)
+    local win = config.state.Window
+    if type(tab) == "string" then tab = config.varibz.tabsByName[string.lower(tab)] end
+    if not (win and tab and type(win.IsInTab) == "function") then return true end
+    local ok, inside = pcall(win.IsInTab, win, tab)
+    if not ok then return true end
+    return inside
+end
+config.varibz.loopTabs = {
+    antikickStatusLoop = "main", teamListLoop = "main", blacklistListLoop = "main", cleanerStatusLoop = "runtime",
+    saveListLoop = "config", autoloadListLoop = "config", remoteScannerLoop = "silentaim",
+    gunParamListLoop = "gunmods", banishPlayersLoop = "misc", banishNpcsLoop = "misc",
+    serverStatusLoop = "server", profilerLoop = "dev", taskMgrLoop = "runtime", gameTraceLoop = "runtime", gameCompatLoop = "dev", gameCompatInfoLoop = "info",
+}
+config.uiAutoRefresh = function(key, baseInterval, maxInterval, step, tab)
     return config.funcs.task_(key, function()
         local interval = baseInterval
+        local tabKey = tab or config.varibz.loopTabs[key]
+        config.taskReg[key] = "loop"
         while true do
-            if config.funcs.subside_I_I_I_I_I_() then
-                interval = baseInterval
+            local sp = config.funcs.paraSpeed()
+            local ctl = config.funcs.taskCtlOf(key)
+            local slow = (ctl and ctl.slow and ctl.slow > 1) and ctl.slow or 1
+            sp = sp / slow
+            local base, cap = math.max(baseInterval / sp, 0.1), math.max(maxInterval / sp, 0.1)
+            if (ctl and ctl.stopped) or config.funcs.subside_I_I_I_I_I_() or (tabKey and not config.funcs.inTab(tabKey)) then
+                interval = base
                 task.wait(0.5)
             else
-                local ok, changed = pcall(step)
-                if ok and changed then
-                    interval = baseInterval
+                local prof = config.prof
+                local ok, changed
+                if prof and prof.on then
+                    local c0 = os.clock()
+                    ok, changed = pcall(step)
+                    local d = os.clock() - c0
+                    local r = prof.data[key]
+                    if not r then r = { t = 0, n = 0, mx = 0 }; prof.data[key] = r end
+                    r.t = r.t + d
+                    r.n = r.n + 1
+                    if d > r.mx then r.mx = d end
                 else
-                    interval = math.min(interval * 1.5, maxInterval)
+                    ok, changed = pcall(step)
                 end
-                task.wait(interval * (config.perf and config.perf.scale or 1))
+                if ok and changed then
+                    interval = base
+                else
+                    interval = math.min(math.max(interval, base) * 1.5, cap)
+                end
+                config.funcs.waitFor(function()
+                    local s2 = config.funcs.paraSpeed() / slow
+                    return math.min(interval, math.max(maxInterval / s2, 0.1)) * (config.perf and config.perf.scale or 1)
+                end)
             end
         end
     end)
 end
+do
+    local DT = config.dynTask
+    local ctl, why = DT.ctl, DT.why
+    local GRACE = 3
+    local protected = { pingSampler = true, descendantsPump = true }
+    local needs = {
+        sa2Patcher = function() return config.SA2_Enabled end,
+        sa2FovCircle = function() return config.SA2_Enabled end,
+        espColors = function() return config.espMasterEnabled end,
+        indicator = function() local i = config.indicator; return i and (i.enabled or i.visible) end,
+        bgUpdater = function() return config.aimbotEnabled or config.antiAimEnabled or config.worldXrayEnabled end,
+    }
+    local extraNeeds = {
+        sa2Dump = function() return config.SA2_Enabled end,
+        triggerBot = function() return config.tbot and config.tbot.enabled end,
+        bhop = function() return config.bhop and config.bhop.enabled end,
+        autoFarm = function() return config.autoFarmEnabled end,
+    }
+    DT.extraNeeds = extraNeeds
+    local cosmetic = { uiAnim = true, espColors = true, indicator = true, interactionAuraViz = true }
+    config.funcs.task_("dynTaskLoop", function()
+        local idleSince = {}
+        while true do
+            task.wait(0.25)
+            if not config.dynTaskMgr then
+                if next(ctl) ~= nil then table.clear(ctl); table.clear(why); table.clear(idleSince) end
+            else
+                local now = os.clock()
+                local P = config.perf
+                local pressure = (P and P.level or 0) + (((config.gtrace and config.gtrace.heavy) or 0) > 0.6 and 1 or 0)
+                for name, kind in pairs(config.taskReg) do
+                    if not protected[name] then
+                        local stopped, slow, reason = false, 1, nil
+                        local f = needs[name] or (config.dynTaskExtended ~= false and extraNeeds[name]) or nil
+                        if f then
+                            local ok, need = pcall(f)
+                            if ok and not need then
+                                local s = idleSince[name]
+                                if not s then s = now; idleSince[name] = s end
+                                if now - s >= GRACE then stopped, reason = true, "feature is off" end
+                            else
+                                idleSince[name] = nil
+                            end
+                        end
+                        if not stopped and pressure > 0 and (cosmetic[name] or kind == "loop") then
+                            slow = 1 + math.min(pressure, 3)
+                            reason = "perf load level " .. pressure
+                        end
+                        if stopped or slow > 1 then
+                            local c = ctl[name]
+                            if not c then c = {}; ctl[name] = c end
+                            c.stopped, c.slow = stopped, slow
+                            why[name] = reason
+                        elseif ctl[name] then
+                            ctl[name] = nil
+                            why[name] = nil
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+do
+    local M = { installed = false, orig = nil, kick = false, sa = nil, saWant = false, kicksBlocked = 0, installedSince = nil }
+    config.funcs.hookMgr = M
+    local gncm = config.Compat.fn.getnamecallmethod
+    local function dispatch(...)
+        local method = gncm and gncm() or ""
+        if M.kick and (method == "Kick" or method == "kick") and (...) == localPlayer then
+            M.kicksBlocked = M.kicksBlocked + 1
+            return nil
+        end
+        if M.saWant then
+            local sa = M.sa
+            if sa then return sa(M.orig, method, ...) end
+        end
+        return M.orig(...)
+    end
+    function M.sync()
+        local need = M.kick or (M.saWant and M.sa ~= nil)
+        if not need then M.failed = false end
+        if need and not M.installed then
+            if M.failed then return false end
+            if not (config.Compat.fn.hookmetamethod and gncm) then M.failed = true return false end
+            local ok, old = pcall(hookmetamethod, game, "__namecall", config.Compat.ncc(dispatch))
+            if ok and old then
+                M.orig = old
+                M.installed = true
+                M.installedSince = os.clock()
+            else
+                M.failed = true
+                config.funcs.Gerror("Hooks", "couldn't install the namecall hook: " .. tostring(old))
+                return false
+            end
+        elseif not need and M.installed then
+            local o = M.orig
+            pcall(hookmetamethod, game, "__namecall", o)
+            M.orig = nil
+            M.installed = false
+            M.installedSince = nil
+        end
+        return M.installed
+    end
+    function M.teardown()
+        M.kick = false
+        M.saWant = false
+        M.sync()
+    end
+end
 
 function config.funcs.localscripts_are_wayy_too_gullible__(state)
-    config.antikick = state
+    local M = config.funcs.hookMgr
+    config.antikick = state and true or false
+    if not config._antikick_original then
+        config._antikick_original = {}
+    end
     if state then
-        if not config.Compat.ok("antikick") then 
+        if not config.Compat.ok("antikick") then
             config.funcs.Gerror("AntiKick", "your exploit doesn't support hooking functions for antikick")
             config.antikick = false
             return
         end
-        if not config._antikick_original then
-            config._antikick_original = {}
-        end
-        if not config._antikick_original.namecall then
-            config._antikick_original.namecall = hookmetamethod(game, "__namecall", config.Compat.ncc(function(...)
-                local method = getnamecallmethod and getnamecallmethod() or ""
-                if select(1, ...) == localPlayer and (method == "Kick" or method == "kick") then
-                    return nil
-                end
-                return config._antikick_original.namecall(...)
-            end))
+        M.kick = true
+        if not M.sync() then
+            M.kick = false
+            config.antikick = false
+            return
         end
         if not config._antikick_original.kick and config.Compat.fn.hookfunction then
             local okKick, oldKick = pcall(function()
@@ -6207,22 +11124,129 @@ function config.funcs.localscripts_are_wayy_too_gullible__(state)
                     if self ~= localPlayer then
                         error("Expected ':' not '.' calling member function Kick", 2)
                     end
+                    config.funcs.hookMgr.kicksBlocked = (config.funcs.hookMgr.kicksBlocked or 0) + 1
                     return nil
                 end))
             end)
             if okKick then config._antikick_original.kick = oldKick end
         end
     else
-        if config._antikick_original then
-            if config._antikick_original.namecall then
-                hookmetamethod(game, "__namecall", config._antikick_original.namecall)
-                config._antikick_original.namecall = nil
-            end
-            if config._antikick_original.kick and config.Compat.fn.hookfunction then
-                pcall(config.Compat.fn.hookfunction, excusemesir.Players.LocalPlayer.Kick, config._antikick_original.kick)
-                config._antikick_original.kick = nil
+        M.kick = false
+        if config._antikick_original.kick and config.Compat.fn.hookfunction then
+            pcall(config.Compat.fn.hookfunction, localPlayer.Kick, config._antikick_original.kick)
+            config._antikick_original.kick = nil
+        end
+        M.sync()
+    end
+end
+if config.antikick then
+    task.defer(function()
+        pcall(config.funcs.localscripts_are_wayy_too_gullible__, true)
+    end)
+end
+do
+    local ncache = setmetatable({}, { __mode = "k" })
+    local clock = os.clock
+    local function teamFromColor(bc)
+        for _, tm in ipairs(excusemesir.Teams:GetTeams()) do
+            if tm.TeamColor == bc then return tm end
+        end
+        return nil
+    end
+    local function resolve(model)
+        local v = model:FindFirstChild("Team")
+        if v then
+            if v:IsA("ObjectValue") then
+                local o = v.Value
+                if o then return o.Name, (o:IsA("Team") and o or nil) end
+            elseif v:IsA("StringValue") then
+                if v.Value ~= "" then return v.Value, excusemesir.Teams:FindFirstChild(v.Value) end
+            elseif v:IsA("BrickColorValue") then
+                local tm = teamFromColor(v.Value)
+                return (tm and tm.Name or v.Value.Name), tm
             end
         end
+        local tcv = model:FindFirstChild("TeamColor")
+        if tcv and tcv:IsA("BrickColorValue") then
+            local tm = teamFromColor(tcv.Value)
+            return (tm and tm.Name or tcv.Value.Name), tm
+        end
+        for _, an in ipairs({ "Team", "TeamName" }) do
+            local a = model:GetAttribute(an)
+            if type(a) == "string" and a ~= "" then
+                return a, excusemesir.Teams:FindFirstChild(a)
+            end
+        end
+        local ac = model:GetAttribute("TeamColor")
+        if typeof(ac) == "BrickColor" then
+            local tm = teamFromColor(ac)
+            return (tm and tm.Name or ac.Name), tm
+        end
+        return nil, nil
+    end
+    local function info(model)
+        local now = clock()
+        local e = ncache[model]
+        if e and now - e.t < 0.5 then return e end
+        local ok, name, tm = pcall(resolve, model)
+        if not e then e = {}; ncache[model] = e end
+        e.t = now
+        if ok then e.name, e.team = name, tm else e.name, e.team = nil, nil end
+        return e
+    end
+    function config.funcs.npcTeamName(model)
+        if typeof(model) ~= "Instance" then return nil end
+        return info(model).name
+    end
+    function config.funcs.npcTeamObj(model)
+        if typeof(model) ~= "Instance" then return nil end
+        return info(model).team
+    end
+    function config.funcs.npcSameTeam(model)
+        local lt = excusemesir.Players.LocalPlayer.Team
+        if not lt or typeof(model) ~= "Instance" then return false end
+        local e = info(model)
+        if not e.name then return false end
+        return e.team == lt or e.name == lt.Name
+    end
+    function config.funcs.npcTeamMatches(model, mode)
+        if config.specificTeamTarget and #config.targetedTeams > 0 then
+            local name = config.funcs.npcTeamName(model)
+            return name ~= nil and table.find(config.targetedTeams, name) ~= nil
+        end
+        mode = mode or config.masterTeamTarget or "Enemies"
+        if mode == "All" or mode == "Specific" or mode == "Specific Team" then return true end
+        local same = config.funcs.npcSameTeam(model)
+        if mode == "Teams" then return same end
+        return not same
+    end
+end
+do
+    local tcache = setmetatable({}, { __mode = "k" })
+    function config.funcs.charTransparency(char)
+        local now = os.clock()
+        local e = tcache[char]
+        if e and now - e.t < 0.15 then return e.v end
+        local sum, n, hrp = 0, 0, nil
+        for _, c in ipairs(char:GetChildren()) do
+            if c:IsA("BasePart") then
+                if c.Name == "HumanoidRootPart" then
+                    hrp = c
+                else
+                    sum = sum + c.Transparency
+                    n = n + 1
+                end
+            end
+        end
+        local v = 0
+        if n > 0 then v = sum / n elseif hrp then v = hrp.Transparency end
+        if not e then e = {}; tcache[char] = e end
+        e.t, e.v = now, v
+        return v
+    end
+    function config.funcs.isTranslucent(char)
+        if not config.ignoreTranslucent or typeof(char) ~= "Instance" or not char:IsA("Model") then return false end
+        return config.funcs.charTransparency(char) > (config.transparencyCap or 0.5)
     end
 end
 function config.funcs.isInSpecificTeam(player)
@@ -6241,71 +11265,51 @@ function config.funcs.isInSpecificTeam(player)
         return false
     end
     if typeof(player) == "Instance" and player:IsA("Model") then
-        local npcTeam = player:FindFirstChild("Team")
-        if npcTeam and npcTeam:IsA("ObjectValue") and npcTeam.Value then
-            for _, teamName in ipairs(config.targetedTeams) do
-                if npcTeam.Value.Name == teamName then
-                    return true
-                end
-            end
-        end
-        return false
+        local name = config.funcs.npcTeamName(player)
+        return name ~= nil and table.find(config.targetedTeams, name) ~= nil
     end
     
     return true
 end
 
 function config.funcs.rng5()
-    if config.varibz.Rng5stuff then return config.varibz.Rng5stuff end
-    local currentDate = os.date("%m %d")
-    local function getEasterDate(year)
-        local A = math.floor(year/100)
-        local B = math.floor((13+8*A)/25)
-        local C = (15-B+A-math.floor(A/4))%30
-        local D = (4+A-math.floor(A/4))%7
-        local E = (19*(year%19)+C)%30
-        local F = (2*(year%4)+4*(year%7)+6*E+D)%7
-        local G = (22+E+F)
-        if E == 29 and F == 6 then
-            config.varibz.Rng5stuff = "04 19"
-            return config.varibz.Rng5stuff
-        elseif E == 28 and F == 6 then
-            config.varibz.Rng5stuff = "04 18"
-            return config.varibz.Rng5stuff
-        elseif 31 < G then
-            config.varibz.Rng5stuff = ("04 %02d"):format(G-31)
-            return config.varibz.Rng5stuff
-        end
-        config.varibz.Rng5stuff = ("03 %02d"):format(G)
-        return config.varibz.Rng5stuff
+    local v = config.varibz
+    if v.Rng5stuff then return v.Rng5stuff end
+    local currentDate = v.forceTitleDate or os.date("%m %d")
+    local month = currentDate:sub(1, 2)
+    local function easterOf(year)
+        local k = math.floor(year / 100)
+        local p = math.floor((13 + 8 * k) / 25)
+        local M = (15 - p + k - math.floor(k / 4)) % 30
+        local N = (4 + k - math.floor(k / 4)) % 7
+        local d = (19 * (year % 19) + M) % 30
+        local e = (2 * (year % 4) + 4 * (year % 7) + 6 * d + N) % 7
+        if d == 29 and e == 6 then return "04 19" end
+        if d == 28 and e == 6 and (11 * M + 11) % 30 < 19 then return "04 18" end
+        local day = 22 + d + e
+        if day > 31 then return ("04 %02d"):format(day - 31) end
+        return ("03 %02d"):format(day)
     end
-    local easterDate = getEasterDate(tonumber(os.date("%Y")))
-    if currentDate == easterDate then
-        config.varibz.Rng5key, config.varibz.Rng5pool = "title_easter", config.varibz.easterTitles
-        config.varibz.Rng5stuff = config.rngmem.pick("title_easter", config.varibz.easterTitles)
-        return config.varibz.Rng5stuff
+    local function choose(key, pool)
+        v.Rng5key, v.Rng5pool = key, pool
+        v.Rng5stuff = config.rngmem.pick(key, pool) or pool[math.random(1, #pool)]
+        return v.Rng5stuff
     end
-    for datePattern, titles in pairs(config.varibz.festiveTitles) do
-        if currentDate == datePattern then
-            config.varibz.Rng5key, config.varibz.Rng5pool = "title_" .. datePattern, titles
-            config.varibz.Rng5stuff = config.rngmem.pick("title_" .. datePattern, titles)
-            return config.varibz.Rng5stuff
-        end
+    if currentDate == easterOf(tonumber(os.date("%Y"))) and v.easterTitles then
+        return choose("title_easter", v.easterTitles)
+    end
+    local festive = v.festiveTitles[currentDate]
+    if festive and #festive > 0 then
+        return choose("title_" .. currentDate, festive)
     end
     if currentDate == "04 01" then
-        config.varibz.Rng5key, config.varibz.Rng5pool = "title_april", config.varibz.aprilFools
-        config.varibz.Rng5stuff = config.rngmem.pick("title_april", config.varibz.aprilFools)
-        return config.varibz.Rng5stuff
+        return choose("title_april", v.aprilFools)
     end
-    local monthTitles = config.varibz.monthTitles[os.date("%m")]
+    local monthTitles = v.monthTitles[month]
     if monthTitles and #monthTitles > 0 then
-        config.varibz.Rng5key, config.varibz.Rng5pool = "title_month_" .. os.date("%m"), monthTitles
-        config.varibz.Rng5stuff = config.rngmem.pick("title_month_" .. os.date("%m"), monthTitles)
-        return config.varibz.Rng5stuff
+        return choose("title_month_" .. month, monthTitles)
     end
-    config.varibz.Rng5key, config.varibz.Rng5pool = "title_default", config.varibz.defaultTitles
-    config.varibz.Rng5stuff = config.rngmem.pick("title_default", config.varibz.defaultTitles) or "Gravel.cc"
-    return config.varibz.Rng5stuff
+    return choose("title_default", v.defaultTitles) or "Gravel.cc"
 end
 
 function config.funcs.rng5next()
@@ -6328,25 +11332,132 @@ function config.funcs.rng3(tabName)
 end
 do
     local A = config.Gradow.ascii
-    local M = {level = 0, fast = 0, slow = 0, peak = 0, beatCool = 0, pulse = 0, ringR = 0, spin = 0, stamp = os.clock()}
+    local M = {level = 0, fast = 0, slow = 0, peak = 0, bass = 0, mid = 0, high = 0, beatCool = 0, pulse = 0, ringR = 0, spin = 0, stamp = os.clock()}
     config.Gradow.music = M
+    local peaks = {}
+    local function track(key, raw, dt, floorV)
+        local p = math.max(raw, (peaks[key] or 0) * (1 - math.min(dt * 0.15, 1)))
+        peaks[key] = p
+        if p <= floorV then return 0 end
+        return math.min(raw / p, 1)
+    end
+    local spec = {zeroT = 0}
+    local function specStop()
+        if spec.player then pcall(function() spec.player:Destroy() end) end
+        spec.player, spec.analyzer, spec.wire = nil, nil, nil
+        spec.zeroT = 0
+    end
+    local function specStart(snd)
+        specStop()
+        local ap, an, wire
+        local ok = pcall(function()
+            ap = Instance.new("AudioPlayer")
+            ap.Name = config.rngifynames.instname("spec_player")
+            ap.Looped = false
+            ap.Parent = excusemesir.SoundService
+            an = Instance.new("AudioAnalyzer")
+            an.Name = config.rngifynames.instname("spec_analyzer")
+            pcall(function()
+                an.SpectrumEnabled = true
+                an.WindowSize = Enum.AudioWindowSize.Medium
+            end)
+            an.Parent = ap
+            wire = Instance.new("Wire")
+            wire.Name = config.rngifynames.instname("spec_wire")
+            wire.SourceInstance = ap
+            wire.TargetInstance = an
+            wire.Parent = ap
+        end)
+        if not ok or not ap or not an then
+            if ap then pcall(function() ap:Destroy() end) end
+            spec.failed = true
+            return false
+        end
+        spec.player, spec.analyzer, spec.wire = ap, an, wire
+        return true
+    end
+    local function specRead(snd)
+        if not spec.player or not spec.player.Parent then
+            if not specStart(snd) then return nil end
+        end
+        local ap = spec.player
+        if ap.AssetId ~= snd.SoundId then ap.AssetId = snd.SoundId end
+        pcall(function() ap.PlaybackSpeed = snd.PlaybackSpeed end)
+        if not ap.IsPlaying then ap:Play() end
+        if math.abs(ap.TimePosition - snd.TimePosition) > 0.3 then ap.TimePosition = snd.TimePosition end
+        local bins = spec.analyzer:GetSpectrum()
+        local n = bins and #bins or 0
+        if n < 8 then return nil end
+        local binHz = 24000 / n
+        local function band(lo, hi)
+            local a = math.max(1, math.floor(lo / binHz) + 1)
+            local b = math.min(n, math.max(a, math.floor(hi / binHz) + 1))
+            local sum = 0
+            for i = a, b do sum += bins[i] end
+            return sum / (b - a + 1)
+        end
+        return math.clamp(band(30, 250) * 12, 0, 1), math.clamp(band(250, 2000) * 12 * 2.2, 0, 1), math.clamp(band(2000, 8000) * 12 * 4, 0, 1)
+    end
+    function config.Gradow.setReactionMethod(method)
+        if method ~= "Spectrum" and method ~= "Loudness" then method = "Spectrum" end
+        A.reactionMethod = method
+        spec.failed = false
+        if method ~= "Spectrum" then specStop() end
+        pcall(function() config.SaveUI:setReaction(method) end)
+        local dd = config.Gradow.reactionDropdown
+        if dd and dd.Select and not config.Gradow.reactionSyncing then
+            config.Gradow.reactionSyncing = true
+            pcall(dd.Select, dd, method)
+            config.Gradow.reactionSyncing = false
+        end
+    end
+
     function config.Gradow.musicTick()
         local now = os.clock()
-        local dt = math.min(now - M.stamp, 0.1)
+        local dt = now - M.stamp
+        if dt < 0.012 then return M end
+        dt = math.min(dt, 0.1)
         M.stamp = now
-        if dt <= 0 then return M end
-        local raw = 0
-        local snd = A.musicReact and BMG and BMG._sound
-        if snd and snd.Parent and snd.IsPlaying then
-            raw = snd.PlaybackLoudness
+        local snd = A.musicReact and config.BMGLib and config.BMGLib._sound
+        local playing = snd and snd.Parent and snd.IsPlaying
+        local nAll, nBass, nMid, nHigh = 0, 0, 0, 0
+        if playing then
+            local gotSpec = false
+            if (A.reactionMethod or "Spectrum") == "Spectrum" and not spec.failed then
+                local ok, b, m, h = pcall(specRead, snd)
+                if ok and b then
+                    gotSpec = true
+                    nBass, nMid, nHigh = b, m, h
+                    nAll = nBass * 0.5 + nMid * 0.35 + nHigh * 0.15
+                    if b + m + h < 1e-4 then
+                        spec.zeroT += dt
+                        if spec.zeroT > 4 then spec.failed = true specStop() end
+                    else
+                        spec.zeroT = 0
+                    end
+                elseif not ok then
+                    spec.failed = true
+                    specStop()
+                end
+            end
+            if not gotSpec then
+                local raw = snd.PlaybackLoudness
+                M.peak = math.max(raw, M.peak * (1 - math.min(dt * 0.15, 1)))
+                nAll = M.peak > 1 and math.min(raw / M.peak, 1) or 0
+                nBass, nMid, nHigh = nAll, nAll, nAll
+            end
+        elseif spec.player then
+            pcall(function() if spec.player.IsPlaying then spec.player:Pause() end end)
         end
-        M.peak = math.max(raw, M.peak * (1 - math.min(dt * 0.15, 1)))
-        local norm = M.peak > 1 and math.min(raw / M.peak, 1) or 0
+        local norm = nAll
         M.level += (norm - M.level) * math.min(dt * 12, 1)
-        M.fast += (norm - M.fast) * math.min(dt * 25, 1)
-        M.slow += (norm - M.slow) * math.min(dt * 1.5, 1)
+        M.bass += (nBass - M.bass) * math.min(dt * 20, 1)
+        M.mid += (nMid - M.mid) * math.min(dt * 14, 1)
+        M.high += (nHigh - M.high) * math.min(dt * 14, 1)
+        M.fast += (nBass - M.fast) * math.min(dt * 25, 1)
+        M.slow += (nBass - M.slow) * math.min(dt * 1.5, 1)
         M.beatCool -= dt
-        if M.beatCool <= 0 and norm > 0.2 and M.fast > M.slow * 1.25 + 0.05 then
+        if M.beatCool <= 0 and nBass > 0.2 and M.fast > M.slow * 1.25 + 0.05 then
             M.beatCool = 0.2
             M.ringR = 0
             M.pulse = 1
@@ -6356,21 +11467,265 @@ do
         M.spin = (M.spin + dt * (M.level * 120 + M.pulse * 240) * (A.musicStrength or 1)) % 360
         return M
     end
-
-    function A.stop()
-        if A.conn then
-            pcall(function() A.conn:Disconnect() end)
-            A.conn = nil
-        end
-        if A.holder then
-            pcall(function() A.holder:Destroy() end)
-            A.holder = nil
-        end
-        A.alpha = 0
+    A.fields = {}
+    A.order = {"Plasma", "Matrix", "Stars", "Radar", "Binary", "Snow"}
+    A.styles = {}
+    local noise, sin, cos, sqrt, exp, floor, atan2, pi = math.noise, math.sin, math.cos, math.sqrt, math.exp, math.floor, math.atan2, math.pi
+    local TAU = pi * 2
+    local function rnd(a, b, c)
+        local s = sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453
+        return s - floor(s)
+    end
+    A.styles.Plasma = function(env)
+        local ny, wy = 0, 0
+        return {
+            bias = 0.6,
+            row = function(y, t)
+                ny = y * 0.11 - t * 0.35
+                wy = cos(y * 0.21 - t * 0.7)
+            end,
+            cell = function(x, y, i, t)
+                local v = 0.45 + noise(x * 0.055, ny, t * 0.12) * 1.3 + sin(x * 0.12 + t * 1.1) * wy * 0.18
+                local mcx = env.mcx
+                if mcx then
+                    local dx, dy = x - mcx, (y - env.mcy) * env.aspect
+                    local d2 = dx * dx + dy * dy
+                    if d2 < 2500 then
+                        local d = sqrt(d2)
+                        v += sin(d * 0.45 - t * 7) * exp(-d * 0.09) * 0.45
+                    end
+                end
+                if env.ringOn then
+                    local dd = env.cdist[i] - env.rR
+                    if dd * dd < 70 then
+                        v += env.rA * env.S * exp(-dd * dd / 18) * 0.6
+                    end
+                end
+                return v
+            end,
+        }
+    end
+    A.styles.Matrix = function(env)
+        local chars = {}
+        local set = "01ABCDEFGHJKLMNPQRSTUVWXYZ<>+-*=:;#$%&"
+        for i = 1, #set do chars[i] = set:sub(i, i) end
+        local nChars = #chars
+        local cSpeed, cTrail, cSpan, cOff = {}, {}, {}, {}
+        return {
+            bias = 0.5,
+            rebuild = function()
+                for x = 0, env.cols - 1 do
+                    cSpeed[x] = 5 + rnd(x, 1, 3.3) * 9
+                    cTrail[x] = 6 + floor(rnd(x, 2, 1.7) * 10)
+                    cSpan[x] = env.rows + cTrail[x] + 4 + floor(rnd(x, 3, 2.1) * 10)
+                    cOff[x] = rnd(x, 4, 9.1)
+                end
+            end,
+            cell = function(x, y, i, t)
+                local mcx = env.mcx
+                local sx, near = x, 0
+                if mcx then
+                    local dx, dy = x - mcx, (y - env.mcy) * env.aspect
+                    local d2 = dx * dx + dy * dy
+                    if d2 < 196 then
+                        near = 1 - sqrt(d2) / 14
+                        if dx ~= 0 then
+                            sx = x - (dx > 0 and 1 or -1) * floor(near * near * 6 + 0.5)
+                        end
+                    end
+                end
+                local span = cSpan[sx]
+                if not span then return 0 end
+                local head = (t * cSpeed[sx] + cOff[sx] * span) % span
+                local d = head - y
+                local trail = cTrail[sx]
+                local v, glyph
+                if d >= 0 and d <= trail then
+                    local k = floor(t * 6 + rnd(sx, y, 5) * 6)
+                    glyph = chars[floor(rnd(sx, y, k) * nChars) + 1]
+                    local boost = 1 + env.M.mid * 0.5 * env.S + near * 0.8
+                    if d < 1 then
+                        v = 1.5 * boost
+                    else
+                        local f = 1 - d / trail
+                        v = f * f * 1.1 * boost
+                    end
+                end
+                if near > 0.55 then
+                    local k2 = floor(t * 14 + rnd(x, y, 8) * 6)
+                    local g2 = chars[floor(rnd(x, y, k2) * nChars) + 1]
+                    local glow = (near - 0.55) * 1.6
+                    if not v or glow > v then return glow, g2 end
+                end
+                if not v then return 0 end
+                return v, glyph
+            end,
+        }
+    end
+    A.styles.Stars = function(env)
+        return {
+            bias = 0.45,
+            cell = function(x, y, i, t)
+                local mcx = env.mcx
+                local sx, sy, near = x, y, 0
+                if mcx then
+                    local dx, dy = x - mcx, (y - env.mcy) * env.aspect
+                    local d2 = dx * dx + dy * dy
+                    if d2 < 400 and d2 > 0 then
+                        local d = sqrt(d2)
+                        near = 1 - d / 20
+                        local push = near * near * 9
+                        sx = x - floor(dx / d * push + 0.5)
+                        sy = y - floor(dy / d * push / env.aspect + 0.5)
+                    end
+                end
+                local drift = floor(t * (0.4 + (sy % 3) * 0.35))
+                local r = rnd(sx + drift, sy, 1.3)
+                if r < 0.935 then return 0 end
+                local size = (r - 0.935) / 0.065
+                local tw = 0.5 + 0.5 * sin(t * (1.2 + size * 2.5) + rnd(sx + drift, sy, 7.7) * 40)
+                local v = (0.3 + 0.9 * tw) * (0.6 + 0.8 * size) * (1 + (env.M.pulse * 0.5 + env.M.high * 0.6) * env.S + near * 1.1)
+                local glyph = v > 0.8 and "*" or (v > 0.45 and "+" or ".")
+                return v, glyph
+            end,
+        }
+    end
+    A.styles.Radar = function(env)
+        local theta = 0
+        return {
+            bias = 0,
+            frame = function(t)
+                theta = (t * 1.1) % TAU
+            end,
+            cell = function(x, y, i, t)
+                local ang = env.ang[i]
+                local diff = (theta - ang) % TAU
+                local v = 0
+                if diff < 1.7 then
+                    local f = 1 - diff / 1.7
+                    v = f * f * 1.15
+                end
+                if env.cdist[i] % 10 < 0.7 then v += 0.2 end
+                if env.str > 0.02 then
+                    local ad = (ang - env.eAng + pi) % TAU - pi
+                    v += env.str * exp(-ad * ad / 0.04) * (0.45 + 0.55 * sin(t * 5))
+                end
+                local mcx = env.mcx
+                if mcx then
+                    local dx, dy = x - mcx, (y - env.mcy) * env.aspect
+                    local d2 = dx * dx + dy * dy
+                    if d2 < 1000 then
+                        local d = sqrt(d2)
+                        local ring = (t * 9) % 28
+                        local dd = d - ring
+                        if dd * dd < 6 then v += (1 - ring / 28) * 0.9 * exp(-dd * dd / 3) end
+                        if d < 1.6 then v += 1.2 end
+                    end
+                end
+                return v
+            end,
+        }
+    end
+    A.styles.Binary = function(env)
+        return {
+            bias = 0.4,
+            cell = function(x, y, i, t)
+                local mcx = env.mcx
+                local v, glyph = 0, nil
+                if rnd(x, y, 0.5) < 0.4 then
+                    local k = floor(t * 0.8 + rnd(x, y, 2.7) * 8)
+                    local bit = rnd(x, y, k) > 0.5
+                    v = bit and 0.6 or 0.25
+                    glyph = bit and "1" or "0"
+                end
+                if mcx then
+                    local dx, dy = x - mcx, (y - env.mcy) * env.aspect
+                    local d2 = dx * dx + dy * dy
+                    if d2 < 256 then
+                        local d = sqrt(d2)
+                        if d < 4.5 then return 1.35 - d * 0.1, "1" end
+                        local dd = d - (t * 12) % 18
+                        if dd * dd < 3 then
+                            return 0.95, ((floor(t * 30) + x + y) % 2 == 0) and "1" or "0"
+                        end
+                        v += (1 - d / 16) * 0.35
+                        if not glyph then glyph = "1" end
+                    end
+                end
+                if v <= 0 then return 0 end
+                return v, glyph
+            end,
+        }
+    end
+    A.styles.Snow = function(env)
+        return {
+            bias = 0.3,
+            cell = function(x, y, i, t)
+                local mcx = env.mcx
+                local sx, sy = x, y
+                if mcx then
+                    local dx, dy = x - mcx, (y - env.mcy) * env.aspect
+                    local d2 = dx * dx + dy * dy
+                    if d2 < 324 and d2 > 0 then
+                        local d = sqrt(d2)
+                        if d < 3.2 then
+                            if d > 2.2 then return 0.55, "o" end
+                            return 0
+                        end
+                        local push = (1 - d / 18) ^ 2 * 8
+                        sx = x - floor(dx / d * push + 0.5)
+                        sy = y - floor(dy / d * push / env.aspect + 0.5)
+                    end
+                end
+                for layer = 2, 1, -1 do
+                    local fy = floor(sy - t * (1.2 + layer * 1.8))
+                    local sway = floor(sin(t * 0.6 + fy * 0.2 + layer * 2.1) * (1 + layer) + 0.5)
+                    if rnd(sx + sway, fy, layer) > 0.965 then
+                        if layer == 2 then return 1.0, "*" end
+                        return 0.45, "."
+                    end
+                end
+                return 0
+            end,
+        }
     end
 
-    function A.start()
-        A.stop()
+    A.queue, A.used, A.frameStamp = {}, 0, 0
+    function A.dequeue(F)
+        local at = table.find(A.queue, F)
+        if at then table.remove(A.queue, at) end
+    end
+    function A.takeSlot(F)
+        local now = os.clock()
+        if now - A.frameStamp > 0.006 then A.frameStamp, A.used = now, 0 end
+        local at = table.find(A.queue, F)
+        if not at then
+            table.insert(A.queue, F)
+            at = #A.queue
+        end
+        local active = 0
+        for _ in pairs(A.fields) do active += 1 end
+        local slots = math.max(1, math.ceil(active * A.fps / 50))
+        if at > slots - A.used then return false end
+        table.remove(A.queue, at)
+        A.used += 1
+        return true
+    end
+
+    function A.stopField(name)
+        local F = A.fields[name]
+        if not F then return end
+        A.fields[name] = nil
+        A.dequeue(F)
+        if F.conn then pcall(function() F.conn:Disconnect() end) end
+        if F.tc then for _, c in ipairs(F.tc) do pcall(function() c:Disconnect() end) end end
+        if F.holder then pcall(function() F.holder:Destroy() end) end
+    end
+
+    function A.startField(name)
+        A.stopField(name)
+        local styleFn = A.styles[name]
+        if not styleFn then return false end
         local main = config.state.Window and config.state.Window.UIElements and config.state.Window.UIElements.Main
         if not main then return false end
         local sg = main:FindFirstAncestorWhichIsA("ScreenGui")
@@ -6378,7 +11733,6 @@ do
         local holderParent = main.Parent or sg
         local TextService = excusemesir.TextService
         local UIS = excusemesir.UserInputService
-        local GuiService = excusemesir.GuiService
         local font = Enum.Font.Code
         local huge = Vector2.new(1e5, 1e5)
         local size = A.textSize
@@ -6390,8 +11744,10 @@ do
         if cw <= 0 then cw = size * 0.6 end
         if ch <= 0 then ch = size end
 
+        local F = {alpha = 0}
+        A.fields[name] = F
         local holder = Instance.new("Frame")
-        holder.Name = rngifynames.instname("ascii_backdrop")
+        holder.Name = config.rngifynames.instname("ascii_backdrop")
         holder.AnchorPoint = Vector2.new(0.5, 0.5)
         holder.BackgroundTransparency = 1
         holder.ClipsDescendants = true
@@ -6399,7 +11755,7 @@ do
         holder.Active = false
         holder.ZIndex = main.ZIndex - 1
         holder.Parent = holderParent
-        A.holder = holder
+        F.holder = holder
         local layers = {
             {min = 0.1, transparency = 0.84},
             {min = 0.4, transparency = 0.62},
@@ -6408,7 +11764,7 @@ do
         local labels = {}
         for i = 1, #layers do
             local l = Instance.new("TextLabel")
-            l.Name = rngifynames.instname("ascii_layer")
+            l.Name = config.rngifynames.instname("ascii_layer")
             l.BackgroundTransparency = 1
             l.Font = font
             l.TextSize = size
@@ -6431,19 +11787,26 @@ do
         end
         local rampLen = #ramp
 
+        local env = {
+            A = A, M = M, S = 1, cols = 0, rows = 0, aspect = ch / cw,
+            glow = {}, cdist = {}, ang = {}, dirx = {}, diry = {},
+            ex = 0, ey = 0, str = 0, eAng = 0, rR = 0, rA = 0, ringOn = false,
+        }
+        local style = styleFn(env)
+        local bias = style.bias or 0
+        local glow, cdist, angs, dirx, diry = env.glow, env.cdist, env.ang, env.dirx, env.diry
+
         local cols, rows, offX, offY = 0, 0, 0, 0
         local behind = false
         local animT = 0
-        local cdist = {}
-        local glow = {}
-        local bufs = {{}, {}, {}}
-        local lines = {{}, {}, {}}
+        local bufs, sent, textLen = {}, {"", "", ""}, 0
 
         local function rebuild(area, inner)
             cols = math.max(1, math.floor(area.X / cw))
             rows = math.max(1, math.floor(area.Y / ch))
             offX = (area.X - cols * cw) / 2
             offY = (area.Y - rows * ch) / 2
+            env.cols, env.rows = cols, rows
             for _, l in ipairs(labels) do
                 l.Position = UDim2.fromOffset(offX, offY)
                 l.Size = UDim2.fromOffset(cols * cw + 4, rows * ch + 4)
@@ -6453,69 +11816,425 @@ do
             local pad = A.padding
             table.clear(glow)
             for y = 0, rows - 1 do
-                local qy = math.max(math.abs(offY + (y + 0.5) * ch - cy) - hh, 0)
+                local py = offY + (y + 0.5) * ch
+                local qy = math.max(math.abs(py - cy) - hh, 0)
                 for x = 0, cols - 1 do
-                    local qx = math.max(math.abs(offX + (x + 0.5) * cw - cx) - hw, 0)
+                    local px = offX + (x + 0.5) * cw
+                    local qx = math.max(math.abs(px - cx) - hw, 0)
                     local i = y * cols + x + 1
-                    local cdx = (offX + (x + 0.5) * cw - cx) / cw
-                    local cdy = (offY + (y + 0.5) * ch - cy) / cw
-                    cdist[i] = math.sqrt(cdx * cdx + cdy * cdy)
+                    local dxp, dyp = px - cx, py - cy
+                    local dist = sqrt(dxp * dxp + dyp * dyp)
+                    cdist[i] = sqrt((dxp / cw) ^ 2 + (dyp / cw) ^ 2)
+                    angs[i] = atan2(dyp, dxp)
+                    if dist > 1 then
+                        dirx[i], diry[i] = dxp / dist, dyp / dist
+                    else
+                        dirx[i], diry[i] = 0, 0
+                    end
                     if qx == 0 and qy == 0 then
                         glow[i] = behind and 1 or -1
                     else
-                        local g = math.clamp(1 - math.sqrt(qx * qx + qy * qy) / pad, 0, 1)
+                        local g = math.clamp(1 - sqrt(qx * qx + qy * qy) / pad, 0, 1)
                         glow[i] = g * g * (3 - 2 * g)
                     end
                 end
             end
-            for _, b in ipairs(bufs) do table.clear(b) end
+            textLen = (cols + 1) * rows - 1
+            for k = 1, 3 do
+                local b = buffer.create(textLen + 1)
+                buffer.fill(b, 0, 32)
+                for y = 0, rows - 1 do
+                    buffer.writeu8(b, y * (cols + 1) + cols, 10)
+                end
+                bufs[k] = b
+            end
+            if style.rebuild then style.rebuild() end
         end
 
-        local noise, sin, cos, sqrt, exp, floor = math.noise, math.sin, math.cos, math.sqrt, math.exp, math.floor
         local min1, min2, min3 = layers[1].min, layers[2].min, layers[3].min
-        local aspect = ch / cw
-
-        local function render(t, alpha, mx, my)
-            local mcx, mcy
+        local cellFn, rowFn, frameFn = style.cell, style.row, style.frame
+        local rs = {busy = false, y = 0, t = 0, alpha = 0, gain = 1, B = 0, ex = 0, ey = 0}
+        local function renderBegin(t, alpha, mx, my)
+            env.mcx, env.mcy = nil, nil
             if mx then
-                mcx, mcy = (mx - offX) / cw, (my - offY) / ch
+                env.mcx, env.mcy = (mx - offX) / cw, (my - offY) / ch
             end
+            local S = A.musicStrength or 1
+            env.S = S
+            env.rR, env.rA = M.ringR, M.pulse
+            env.ringOn = M.pulse > 0.02
+            rs.gain = 1 + (M.level * 0.6 + M.pulse * 0.4) * S
+            local ua = config.Gradow.uianimate
+            local ev = ua.enemyVec
+            local ex, ey, str = ev and ev.X or 0, ev and ev.Y or 0, ua.enemyStr or 0
+            env.ex, env.ey, env.str, env.eAng = ex, ey, str, atan2(ey, ex)
+            rs.ex, rs.ey, rs.B = ex, ey, bias * str
+            rs.t, rs.alpha, rs.y, rs.busy = t, alpha, 0, true
+            if frameFn then frameFn(t) end
+        end
+        local function renderRows(y1)
+            local t, alpha, gain, B, ex, ey = rs.t, rs.alpha, rs.gain, rs.B, rs.ex, rs.ey
+            local b1, b2, b3 = bufs[1], bufs[2], bufs[3]
+            for y = rs.y, y1 - 1 do
+                local base = y * cols
+                local row = y * (cols + 1)
+                if rowFn then rowFn(y, t) end
+                for x = 0, cols - 1 do
+                    local i = base + x + 1
+                    local g = glow[i]
+                    local c1, c2, c3 = 32, 32, 32
+                    if g > 0 then
+                        local v, glyph = cellFn(x, y, i, t)
+                        if v > 0 then
+                            local f = 1
+                            if B > 0.001 then
+                                local W = (dirx[i] * ex + diry[i] * ey) * 0.5 + 0.5
+                                f = (1 - B) + B * (0.1 + 1.6 * W * W)
+                            end
+                            v = v * g * alpha * gain * f
+                            if v >= min1 then
+                                local gl = glyph
+                                if not gl then
+                                    gl = ramp[math.clamp(floor(v * rampLen) + 1, 2, rampLen)]
+                                end
+                                if v >= min3 then
+                                    c3 = string.byte(gl)
+                                elseif v >= min2 then
+                                    c2 = string.byte(gl)
+                                else
+                                    c1 = string.byte(gl)
+                                end
+                            end
+                        end
+                    end
+                    local o = row + x
+                    buffer.writeu8(b1, o, c1)
+                    buffer.writeu8(b2, o, c2)
+                    buffer.writeu8(b3, o, c3)
+                end
+            end
+            rs.y = y1
+        end
+        local function renderEnd()
+            if not A.takeSlot(F) then return end
+            for k, layer in ipairs(layers) do
+                local text = buffer.readstring(bufs[k], 0, textLen)
+                if text ~= sent[k] then
+                    labels[k].Text = text
+                    sent[k] = text
+                end
+                labels[k].TextTransparency = 1 - (1 - layer.transparency) * rs.alpha
+            end
+            rs.busy = false
+        end
+        local function renderStep()
+            local prof = config.prof
+            local c0 = os.clock()
+            if rs.y < rows then
+                local budget = 0.0012 / math.max(config.perf and config.perf.scale or 1, 1)
+                repeat
+                    renderRows(math.min(rs.y + 2, rows))
+                until rs.y >= rows or os.clock() - c0 > budget
+            end
+            if rs.y >= rows then renderEnd() end
+            if prof and prof.on then
+                local d = os.clock() - c0
+                local key = "ascii:" .. name
+                local r = prof.data[key]
+                if not r then r = {t = 0, n = 0, mx = 0}; prof.data[key] = r end
+                r.t, r.n = r.t + d, r.n + 1
+                if d > r.mx then r.mx = d end
+            end
+        end
+        local touchOnly = UIS.TouchEnabled and not UIS.MouseEnabled
+        local touching = 0
+        F.tc = {
+            UIS.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.Touch then touching += 1 end end),
+            UIS.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.Touch then touching = math.max(touching - 1, 0) end end),
+        }
+        local acc, lastArea = 0, nil
+        F.conn = excusemesir.RunService.Heartbeat:Connect(function(dt)
+            if A.fields[name] ~= F then return end
+            if not holder.Parent or not main.Parent then
+                A.stopField(name)
+                return
+            end
+            local open = main.Visible and main.AbsoluteSize.X > 40 and config.state.Window.Closed ~= true
+            if open then
+                F.alpha = math.min(F.alpha + dt * 1.5, 1)
+            else
+                F.alpha = math.max(F.alpha - dt * 3, 0)
+            end
+            if F.alpha <= 0.001 then
+                holder.Visible = false
+                rs.busy = false
+                A.dequeue(F)
+                return
+            end
+            holder.Visible = true
+            local as = main.AbsoluteSize
+            holder.Position = main.Position
+            local tv = WindUI.TransparencyValue or 0.15
+            local wantBehind = WindUI.Transparent ~= false and tv >= (A.behindMinTransparency - 1e-4)
+            if wantBehind ~= behind then
+                behind = wantBehind
+                lastArea = nil
+                rs.busy = false
+                A.dequeue(F)
+            end
+            config.Gradow.musicTick()
+            animT += dt * (1 + M.level * 1.2 * (A.musicStrength or 1))
+
+            if rs.busy then
+                renderStep()
+                return
+            end
+            acc += dt
+            if acc < 1 / A.fps then return end
+            acc = 0
+            local inner = Vector2.new(floor(as.X + 0.5), floor(as.Y + 0.5))
+            local area = inner + Vector2.new(A.padding * 2, A.padding * 2)
+            if area ~= lastArea then
+                lastArea = area
+                holder.Size = UDim2.fromOffset(area.X, area.Y)
+                rebuild(area, inner)
+            end
+
+            local mx, my
+            if A.mouse and (not touchOnly or touching > 0) then
+                local mp = UIS:GetMouseLocation()
+                if touchOnly or not sg.IgnoreGuiInset then mp = mp - excusemesir.GuiService:GetGuiInset() end
+                local sc = holder.AbsoluteSize.X > 0 and area.X > 0 and (holder.AbsoluteSize.X / area.X) or 1
+                local m = (mp - holder.AbsolutePosition) / sc
+                if m.X >= 0 and m.Y >= 0 and m.X <= area.X and m.Y <= area.Y then
+                    mx, my = m.X, m.Y
+                end
+            end
+            renderBegin(animT, F.alpha, mx, my)
+            renderStep()
+        end)
+        return true
+    end
+    function A.stop()
+        for _, name in ipairs(A.order) do A.stopField(name) end
+        if A.stopPill then A.stopPill() end
+    end
+    function A.sync()
+        local want = config.Gradow.anims or {}
+        local ok = true
+        for _, name in ipairs(A.order) do
+            if want[name] then
+                if not A.fields[name] and not A.startField(name) then ok = false end
+            else
+                A.stopField(name)
+            end
+        end
+        for _, name in ipairs(A.order) do
+            if want[name] then
+                if not A.pills[name] and A.startPill then pcall(A.startPill, name) end
+            elseif A.stopPill then
+                A.stopPill(name)
+            end
+        end
+        return ok
+    end
+    function A.start() return A.sync() end
+    A.pills, A.pillTokens = {}, {}
+    function A.stopPill(name)
+        if name == nil then
+            for _, n in ipairs(A.order) do A.stopPill(n) end
+            return
+        end
+        A.pillTokens[name] = (A.pillTokens[name] or 0) + 1
+        local P = A.pills[name]
+        if not P then return end
+        A.pills[name] = nil
+        if P.conn then pcall(function() P.conn:Disconnect() end) end
+        if P.holder then pcall(function() P.holder:Destroy() end) end
+        if P.gui then pcall(function() P.gui:Destroy() end) end
+    end
+    A.pillStyles = {}
+    A.pillStyles.Plasma = function(env)
+        return {
+            cell = function(x, y, i, t)
+                local ny = y * 0.25 - t * 0.45
+                local wy = cos(y * 0.45 - t * 0.7)
+                local v = 0.5 + noise(x * 0.13, ny, t * 0.14) * 1.3 + sin(x * 0.25 + t * 1.1) * wy * 0.2
+                if env.ringOn then
+                    local dd = env.cdist[i] - env.rR
+                    if dd * dd < 70 then v += env.rA * env.S * exp(-dd * dd / 18) * 0.6 end
+                end
+                return v
+            end,
+        }
+    end
+
+    function A.startPill(name)
+        name = name or "Plasma"
+        A.stopPill(name)
+        local token = A.pillTokens[name]
+        local win = config.state.Window
+        local button = win and win.OpenButtonMain and win.OpenButtonMain.Button
+        local sg = typeof(button) == "Instance" and button:FindFirstAncestorWhichIsA("ScreenGui")
+        local topFrame, box = button, nil
+        if sg then
+            while topFrame.Parent and topFrame.Parent:IsA("GuiObject") do topFrame = topFrame.Parent end
+            box = topFrame.Parent
+            if not (box and topFrame:IsA("GuiObject")) then box = nil end
+        end
+        if not box then
+            task.spawn(function()
+                for _ = 1, 12 do
+                    task.wait(0.5)
+                    if A.pillTokens[name] ~= token or not (config.Gradow.anims and config.Gradow.anims[name]) then return end
+                    local w = config.state.Window
+                    local b = w and w.OpenButtonMain and w.OpenButtonMain.Button
+                    if typeof(b) == "Instance" and b.Parent then
+                        A.startPill(name)
+                        return
+                    end
+                end
+            end)
+            return false
+        end
+        local TextService = excusemesir.TextService
+        local font = Enum.Font.Code
+        local huge = Vector2.new(1e5, 1e5)
+        local size = A.pillTextSize or 8
+        local pad = A.pillPadding or 16
+        local cw = TextService:GetTextSize(string.rep("M", 40), size, font, huge).X / 40
+        local h1 = TextService:GetTextSize("M", size, font, huge).Y
+        local h11 = TextService:GetTextSize(string.rep("M\n", 10) .. "M", size, font, huge).Y
+        local ch = (h11 - h1) / 10
+        if cw <= 0 then cw = size * 0.6 end
+        if ch <= 0 then ch = size end
+        local P = {alpha = 0}
+        A.pills[name] = P
+        local behind = true
+        local holder = Instance.new("Frame")
+        holder.Name = config.rngifynames.instname("ascii_pill")
+        holder.BackgroundTransparency = 1
+        holder.BorderSizePixel = 0
+        holder.ClipsDescendants = true
+        holder.Visible = false
+        holder.Active = false
+        holder.ZIndex = 1
+        pcall(function() holder.Interactable = false end)
+        local pg = Instance.new("ScreenGui")
+        pg.Name = config.rngifynames.instname("ascii_pill_gui")
+        pg.ResetOnSpawn = false
+        pg.IgnoreGuiInset = sg.IgnoreGuiInset
+        pg.DisplayOrder = sg.DisplayOrder - 1
+        pg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        pcall(function() pg.ScreenInsets = sg.ScreenInsets end)
+        pg.Parent = sg.Parent
+        holder.Parent = pg
+        P.holder = holder
+        P.gui = pg
+
+        local layers = {
+            {min = 0.1, transparency = 0.84},
+            {min = 0.4, transparency = 0.62},
+            {min = 0.7, transparency = 0.3},
+        }
+        local labels = {}
+        for i = 1, #layers do
+            local l = Instance.new("TextLabel")
+            l.Name = config.rngifynames.instname("ascii_pill_layer")
+            l.BackgroundTransparency = 1
+            l.Font = font
+            l.TextSize = size
+            l.TextColor3 = A.color
+            l.TextTransparency = 1
+            l.TextXAlignment = Enum.TextXAlignment.Left
+            l.TextYAlignment = Enum.TextYAlignment.Top
+            l.TextWrapped = false
+            l.RichText = false
+            l.Text = ""
+            l.ZIndex = 1
+            l.Active = false
+            pcall(function() l.Interactable = false end)
+            l.Parent = holder
+            labels[i] = l
+        end
+        local ramp = {}
+        for i = 1, #A.ramp do ramp[i] = A.ramp:sub(i, i) end
+        local rampLen = #ramp
+
+        local cols, rows, offX, offY = 0, 0, 0, 0
+        local animT = 0
+        local cdist, glow, angs = {}, {}, {}
+        local bufs = {{}, {}, {}}
+        local lines = {{}, {}, {}}
+        local env = {
+            A = A, M = M, S = 1, cols = 0, rows = 0, aspect = ch / cw, glow = glow, cdist = cdist, ang = angs,
+            dirx = {}, diry = {}, ex = 0, ey = 0, str = 0, eAng = 0, rR = 0, rA = 0, ringOn = false,
+        }
+        local styleFn = A.pillStyles[name] or A.styles[name]
+        if not styleFn then A.pills[name] = nil holder:Destroy() return false end
+        local style = styleFn(env)
+        local cellFn, rowFn, frameFn = style.cell, style.row, style.frame
+        local function rebuild(area, inner)
+            cols = math.max(1, math.floor(area.X / cw))
+            rows = math.max(1, math.floor(area.Y / ch))
+            env.cols, env.rows = cols, rows
+            offX = (area.X - cols * cw) / 2
+            offY = (area.Y - rows * ch) / 2
+            for _, l in ipairs(labels) do
+                l.Position = UDim2.fromOffset(offX, offY)
+                l.Size = UDim2.fromOffset(cols * cw + 4, rows * ch + 4)
+            end
+            local cx, cy = area.X / 2, area.Y / 2
+            local hw, hh = inner.X / 2, inner.Y / 2
+            local r = math.min(hw, hh)
+            table.clear(glow)
+            for y = 0, rows - 1 do
+                local py = offY + (y + 0.5) * ch
+                for x = 0, cols - 1 do
+                    local px = offX + (x + 0.5) * cw
+                    local i = y * cols + x + 1
+                    local qx = math.abs(px - cx) - (hw - r)
+                    local qy = math.abs(py - cy) - (hh - r)
+                    local d = math.sqrt(math.max(qx, 0) ^ 2 + math.max(qy, 0) ^ 2) + math.min(math.max(qx, qy), 0) - r
+                    if d <= 0 then
+                        glow[i] = behind and 1 or -1
+                    else
+                        local g = math.clamp(1 - d / pad, 0, 1)
+                        glow[i] = g * g * (3 - 2 * g)
+                    end
+                    local cdx, cdy = (px - cx) / cw, (py - cy) / cw
+                    cdist[i] = math.sqrt(cdx * cdx + cdy * cdy)
+                    angs[i] = math.atan2(cdy, cdx)
+                end
+            end
+            for _, b in ipairs(bufs) do table.clear(b) end
+            if style.rebuild then style.rebuild() end
+        end
+
+        local floor = math.floor
+        local min1, min2, min3 = layers[1].min, layers[2].min, layers[3].min
+        local function render(t, alpha)
             local b1, b2, b3 = bufs[1], bufs[2], bufs[3]
             local l1, l2, l3 = lines[1], lines[2], lines[3]
             local S = A.musicStrength or 1
-            local rR, rA = M.ringR, M.pulse
+            local rR, rA = M.ringR * 0.3, M.pulse
             local gain = 1 + (M.level * 0.6 + rA * 0.4) * S
             local ringOn = rA > 0.02
+            env.S, env.rR, env.rA, env.ringOn = S, rR, rA, ringOn
+            if frameFn then frameFn(t) end
             for y = 0, rows - 1 do
                 local base = y * cols
-                local ny = y * 0.11 - t * 0.35
-                local wy = cos(y * 0.21 - t * 0.7)
+                if rowFn then rowFn(y, t) end
                 for x = 0, cols - 1 do
                     local g = glow[base + x + 1]
                     local c1, c2, c3 = " ", " ", " "
                     if g > 0 then
-                        local v = 0.45 + noise(x * 0.055, ny, t * 0.12) * 1.3 + sin(x * 0.12 + t * 1.1) * wy * 0.18
-                        if mcx then
-                            local dx, dy = x - mcx, (y - mcy) * aspect
-                            local d = sqrt(dx * dx + dy * dy)
-                            v += sin(d * 0.45 - t * 7) * exp(-d * 0.09) * 0.45
-                        end
-                        if ringOn then
-                            local dd = cdist[base + x + 1] - rR
-                            if dd * dd < 70 then
-                                v += rA * S * exp(-dd * dd / 18) * 0.6
-                            end
-                        end
-                        v *= g * alpha * gain
-                        if v >= min1 then
-                            local idx = math.clamp(floor(v * rampLen) + 1, 2, rampLen)
-                            local glyph = ramp[idx]
-                            if v >= min3 then
-                                c3 = glyph
-                            elseif v >= min2 then
-                                c2 = glyph
-                            else
-                                c1 = glyph
+                        local v, glyph = cellFn(x, y, base + x + 1, t)
+                        if v > 0 then
+                            v *= g * alpha * gain
+                            if v >= min1 then
+                                local gl = glyph or ramp[math.clamp(floor(v * rampLen) + 1, 2, rampLen)]
+                                if v >= min3 then c3 = gl elseif v >= min2 then c2 = gl else c1 = gl end
                             end
                         end
                     end
@@ -6533,91 +12252,172 @@ do
             end
         end
 
-        local acc, lastArea = 0, nil
-        A.conn = excusemesir.RunService.RenderStepped:Connect(function(dt)
-            if not holder.Parent or not main.Parent then
-                A.stop()
+        local function shown()
+            local cur = button
+            while cur do
+                if cur:IsA("GuiObject") and not cur.Visible then return false end
+                if cur:IsA("LayerCollector") and not cur.Enabled then return false end
+                cur = cur.Parent
+            end
+            local s = button.AbsoluteSize
+            return s.X > 4 and s.Y > 4
+        end
+
+        local acc, lastInner = 0, nil
+        P.conn = excusemesir.RunService.Heartbeat:Connect(function(dt)
+            if A.pills[name] ~= P then return end
+            if not holder.Parent or not button.Parent then
+                A.stopPill(name)
                 return
             end
-            local open = main.Visible and main.AbsoluteSize.X > 40 and config.state.Window.Closed ~= true
-            if open then
-                A.alpha = math.min(A.alpha + dt * 1.5, 1)
-            else
-                A.alpha = math.max(A.alpha - dt * 3, 0)
-            end
-            if A.alpha <= 0.001 then
+            local on = shown()
+            if on then P.alpha = math.min(P.alpha + dt * 2, 1) else P.alpha = math.max(P.alpha - dt * 4, 0) end
+            if P.alpha <= 0.001 then
                 holder.Visible = false
                 return
             end
             holder.Visible = true
-            local as = main.AbsoluteSize
-            holder.Position = main.Position
-            local tv = WindUI.TransparencyValue or 0.15
-            local wantBehind = WindUI.Transparent ~= false and tv >= (A.behindMinTransparency - 1e-4)
-            if wantBehind ~= behind then
-                behind = wantBehind
-                lastArea = nil
+            local inner = button.AbsoluteSize
+            local cur = holder.Position
+            local origin = holder.AbsolutePosition - Vector2.new(cur.X.Offset, cur.Y.Offset)
+            local rel = button.AbsolutePosition - origin
+            local pos = UDim2.fromOffset(floor(rel.X + 0.5) - pad, floor(rel.Y + 0.5) - pad)
+            if holder.Position ~= pos then holder.Position = pos end
+            local innerR = Vector2.new(floor(inner.X + 0.5), floor(inner.Y + 0.5))
+            if innerR ~= lastInner then
+                lastInner = innerR
+                holder.Size = UDim2.fromOffset(innerR.X + pad * 2, innerR.Y + pad * 2)
+                rebuild(Vector2.new(innerR.X + pad * 2, innerR.Y + pad * 2), innerR)
             end
             config.Gradow.musicTick()
             animT += dt * (1 + M.level * 1.2 * (A.musicStrength or 1))
-
             acc += dt
-            if acc < 1 / A.fps then return end
+            local fps = math.min(A.fps, A.pillFps or 15)
+            if acc < (config.ui and config.ui.rate(1 / fps) or 1 / fps) then return end
             acc = 0
-            local inner = Vector2.new(floor(as.X + 0.5), floor(as.Y + 0.5))
-            local area = inner + Vector2.new(A.padding * 2, A.padding * 2)
-            if area ~= lastArea then
-                lastArea = area
-                holder.Size = UDim2.fromOffset(area.X, area.Y)
-                rebuild(area, inner)
-            end
-
-            local mx, my
-            if A.mouse then
-                local m = UIS:GetMouseLocation() - holder.AbsolutePosition
-                if m.X >= 0 and m.Y >= 0 and m.X <= area.X and m.Y <= area.Y then
-                    mx, my = m.X, m.Y
-                end
-            end
-            render(animT, A.alpha, mx, my)
+            render(animT, P.alpha)
         end)
         return true
     end
 end
 
-config.Gradow.setAnimMode = function(mode)
-    if mode ~= "ASCII" and mode ~= "Stroke" and mode ~= "Off" then
-        mode = "ASCII"
-    end
-    config.Gradow.animMode = mode
-    if mode == "ASCII" then
-        if not config.Gradow.ascii.start() then
-            task.spawn(function()
-                for _ = 1, 10 do
-                    task.wait(0.5)
-                    if config.Gradow.animMode ~= "ASCII" or config.Gradow.ascii.start() then
-                        break
-                    end
-                end
-            end)
+config.Gradow.blinkStroke = function(duration)
+    local ua = config.Gradow.uianimate
+    local ws = ua.windowStroke
+    if not ws or not ws.Parent or not config.Gradow.anims.Stroke then return end
+    duration = duration or 0.5
+    ua.blinkToken = (ua.blinkToken or 0) + 1
+    local token = ua.blinkToken
+    local TS = excusemesir.TweenService
+    ua.strokeFading = true
+    local base = (ua.openStroke and ua.openStroke.Parent and ua.openStroke.Transparency) or ua.strokeBaseT or 0.5
+    ua.strokeBaseT = base
+    if not ua.strokeBaseColor then ua.strokeBaseColor = ws.Color end
+    local FADE_OUT = 0.65
+    local FADE_IN = 1.1
+    local black = Color3.new(0, 0, 0)
+    ws.Enabled = true
+    TS:Create(ws, TweenInfo.new(FADE_OUT, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Transparency = 1, Color = black }):Play()
+    task.delay(math.max(duration, FADE_OUT) + 0.1, function()
+        if ua.blinkToken ~= token then return end
+        local st = ua.windowStroke
+        if not st or not st.Parent then ua.strokeFading = false return end
+        st.Color = black
+        local target = (ua.openStroke and ua.openStroke.Parent and ua.openStroke.Transparency) or base
+        local tw = TS:Create(st, TweenInfo.new(FADE_IN, Enum.EasingStyle.Sine, Enum.EasingDirection.In), { Transparency = target, Color = ua.strokeBaseColor })
+        tw.Completed:Connect(function()
+            if ua.blinkToken == token then
+                ua.strokeFading = false
+                if st.Parent then st.Color = ua.strokeBaseColor end
+            end
+        end)
+        tw:Play()
+    end)
+end
+
+config.Gradow.applyStrokes = function()
+    local ua = config.Gradow.uianimate
+    local on = config.Gradow.anims.Stroke == true
+    local ws, os_ = ua.windowStroke, ua.openStroke
+    if ws and ws.Parent then
+        ws.Enabled = on
+        if not on then
+            ws.Thickness = 1
+            ws.Transparency = 0.75
         end
-    else
-        config.Gradow.ascii.stop()
     end
-    local ws = config.Gradow.uianimate.windowStroke
-    if mode ~= "Stroke" and ws and ws.Parent then
-        ws.Thickness = 1
-        ws.Transparency = 0.75
+    if os_ and os_.Parent then os_.Enabled = on end
+end
+config.Gradow.setAnimMode = function(modes)
+    local valid = {}
+    for _, n in ipairs(config.Gradow.animOrder) do valid[n] = true end
+    local set = {}
+    if type(modes) == "string" then
+        if valid[modes] then set[modes] = true elseif modes ~= "Off" then set.Plasma = true end
+    elseif type(modes) == "table" then
+        for k, v in pairs(modes) do
+            local name = type(k) == "number" and v or (v and k)
+            if type(name) == "string" and valid[name] then set[name] = true end
+        end
     end
-    if SaveUI and SaveUI.setAnimMode then
-        pcall(SaveUI.setAnimMode, SaveUI, mode)
+    local ua = config.Gradow.uianimate
+    local list = {}
+    for _, n in ipairs(config.Gradow.animOrder) do
+        if set[n] then list[#list + 1] = n end
+    end
+    config.Gradow.anims = set
+    config.Gradow.animMode = list[1] or "Off"
+    ua.fieldsOn = (set.Plasma or set.Matrix or set.Stars or set.Radar or set.Binary or set.Snow) and true or false
+    config.Gradow.applyStrokes()
+    if not config.Gradow.ascii.sync() then
+        task.spawn(function()
+            for _ = 1, 10 do
+                task.wait(0.5)
+                if config.Gradow.anims ~= set or config.Gradow.ascii.sync() then
+                    break
+                end
+            end
+        end)
+    end
+    if config.SaveUI and config.SaveUI.setAnimMode then
+        pcall(config.SaveUI.setAnimMode, config.SaveUI, list)
     end
     local dd = config.Gradow.animDropdown
     if dd and dd.Select and not config.Gradow.animSyncing then
         config.Gradow.animSyncing = true
-        pcall(dd.Select, dd, mode)
+        pcall(dd.Select, dd, list)
         config.Gradow.animSyncing = false
     end
+end
+function config.funcs.findLabel(root, test, onFound, timeout)
+    local found, conn = false, nil
+    local function finish(inst)
+        if found then return end
+        found = true
+        if conn then conn:Disconnect() conn = nil end
+        onFound(inst)
+    end
+    conn = root.DescendantAdded:Connect(function(d)
+        if not found and test(d) then finish(d) end
+    end)
+    task.delay(timeout or 5, function() finish(nil) end)
+    task.spawn(function()
+        local stack, sp, c = { root }, 1, 0
+        while sp > 0 and not found do
+            local inst = stack[sp]
+            stack[sp] = nil
+            sp = sp - 1
+            local kids = inst:GetChildren()
+            for i = 1, #kids do
+                local k = kids[i]
+                if test(k) then finish(k) return end
+                sp = sp + 1
+                stack[sp] = k
+            end
+            c = c + 1
+            if c >= 40 then c = 0 task.wait() end
+        end
+    end)
 end
 
 function __ummm9GOsSbAk()
@@ -6683,6 +12483,14 @@ function __ummm9GOsSbAk()
     
     config.Gradow.uianimate.windowStroke.Thickness = config.Gradow.uianimate.openStroke.Thickness
     config.Gradow.uianimate.windowStroke.Transparency = config.Gradow.uianimate.openStroke.Transparency
+    config.Gradow.applyStrokes()
+    do
+        local W = config.state.Window
+        if W and W.OnOpen and W.OnClose then
+            W:OnOpen(function() config.Gradow.blinkStroke(0.55) end)
+            W:OnClose(function() config.Gradow.blinkStroke(0.45) end)
+        end
+    end
     local lp = excusemesir.Players.LocalPlayer
     local character = lp.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -6700,7 +12508,12 @@ function __ummm9GOsSbAk()
     config.Gradow.uianimate.windowCurrentRotation = 0
     config.Gradow.uianimate.windowInitialThickness = config.Gradow.uianimate.windowStroke.Thickness
     
+    local neCache, neAt = nil, 0
     local function getNearestEnemy()
+        local nowc = os.clock()
+        if nowc - neAt < 0.5 and (neCache == nil or neCache.Parent) then return neCache end
+        neAt = nowc
+        neCache = nil
         local nearest = nil
         local nearestDist = 677
         local lpos = character and character:FindFirstChild("HumanoidRootPart")
@@ -6718,6 +12531,7 @@ function __ummm9GOsSbAk()
                 end
             end
         end
+        neCache = nearest
         return nearest
     end
 
@@ -6725,18 +12539,26 @@ function __ummm9GOsSbAk()
         config.Gradow.uianimate.connection:Disconnect()
     end
     
-    config.Gradow.uianimate.connection = config.funcs.HB("uiAnim", 0, function(deltaTime)
+    config.Gradow.uianimate.connection = config.funcs.HB("uiAnim", 0.033, function(deltaTime)
+        local ent = config.Gradow.uianimate.connection
+        if ent and config.ui then ent.iv = config.ui.rate(0.033, 2) end
+        local an = config.Gradow.anims
+        if not (an.Stroke or config.Gradow.uianimate.fieldsOn) then return end
+        local k = math.min(deltaTime * 60, 4)
         if not config.Gradow.uianimate.openStroke or not config.Gradow.uianimate.openStroke.Parent then
             if config.Gradow.uianimate.connection then config.Gradow.uianimate.connection:Disconnect() end
             return
         end
-        if config.Gradow.animMode == "Stroke" and config.Gradow.uianimate.windowStroke and config.Gradow.uianimate.windowStroke.Parent then
+        if an.Stroke and config.Gradow.uianimate.windowStroke and config.Gradow.uianimate.windowStroke.Parent then
             config.Gradow.uianimate.windowStroke.Thickness = config.Gradow.uianimate.openStroke.Thickness
-            config.Gradow.uianimate.windowStroke.Transparency = config.Gradow.uianimate.openStroke.Transparency
+            if not config.Gradow.uianimate.strokeFading then
+                config.Gradow.uianimate.windowStroke.Transparency = config.Gradow.uianimate.openStroke.Transparency
+            end
         end
         
         character = lp.Character
         humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local gotEnemy = false
         if character and humanoid then
             local rootPart = character:FindFirstChild("HumanoidRootPart")
             if rootPart then
@@ -6744,7 +12566,7 @@ function __ummm9GOsSbAk()
                 local velocity = rootPart.Velocity
                 local moveSpeed = velocity.Magnitude
                 local targetOffset = math.min(moveSpeed / 50, 8)
-                config.Gradow.uianimate.smoothOffset = config.Gradow.uianimate.smoothOffset + (targetOffset - config.Gradow.uianimate.smoothOffset) * 0.1
+                config.Gradow.uianimate.smoothOffset = config.Gradow.uianimate.smoothOffset + (targetOffset - config.Gradow.uianimate.smoothOffset) * math.min(0.1 * k, 1)
                 local moveX = -velocity.X * 0.02
                 local moveY = -velocity.Y * 0.02
                 local moveZ = -velocity.Z * 0.02
@@ -6765,17 +12587,30 @@ function __ummm9GOsSbAk()
                 local maxSpeed = 0.8
                 config.Gradow.uianimate.pulseSpeed = maxSpeed - (healthFactor * (maxSpeed - minSpeed))
                 local thicknessRange = config.Gradow.uianimate.maxThickness - config.Gradow.uianimate.minThickness
-                local enemy = getNearestEnemy()
-                if enemy and config.Gradow.uianimate.openGradient then
+                local uaN = config.Gradow.uianimate
+                local enemy = ((an.Stroke and uaN.openGradient) or uaN.fieldsOn) and getNearestEnemy() or nil
+                if enemy then
                     local enemyPos = enemy.Position
                     local rootPos = rootPart.Position
                     local direction = (enemyPos - rootPos).Unit
                     local angle = math.deg(math.atan2(direction.Z, direction.X))
-                    config.Gradow.uianimate.targetRotation = angle
+                    uaN.targetRotation = angle
+                    local cam = excusemesir.Workspace.CurrentCamera
+                    if cam then
+                        local rel = enemyPos - rootPos
+                        local sv = Vector2.new(rel:Dot(cam.CFrame.RightVector), -rel:Dot(cam.CFrame.LookVector))
+                        if sv.Magnitude > 0.01 then
+                            sv = sv.Unit
+                            local cur = uaN.enemyVec or sv
+                            local nx = cur + (sv - cur) * math.min(0.12 * k, 1)
+                            uaN.enemyVec = nx.Magnitude > 0.01 and nx.Unit or sv
+                            gotEnemy = true
+                        end
+                    end
                 end
                 local rotDiff = (config.Gradow.uianimate.targetRotation - config.Gradow.uianimate.currentRotation) % 360
                 if rotDiff > 180 then rotDiff = rotDiff - 360 end
-                config.Gradow.uianimate.currentRotation = config.Gradow.uianimate.currentRotation + rotDiff * 0.05
+                config.Gradow.uianimate.currentRotation = config.Gradow.uianimate.currentRotation + rotDiff * math.min(0.05 * k, 1)
                 
                 if config.Gradow.uianimate.openGradient then
                     config.Gradow.uianimate.openGradient.Rotation = config.Gradow.uianimate.currentRotation
@@ -6784,24 +12619,29 @@ function __ummm9GOsSbAk()
                 if config.Gradow.uianimate.windowGradient then
                     local windowRotDiff = (config.Gradow.uianimate.targetRotation - config.Gradow.uianimate.windowCurrentRotation) % 360
                     if windowRotDiff > 180 then windowRotDiff = windowRotDiff - 360 end
-                    config.Gradow.uianimate.windowCurrentRotation = config.Gradow.uianimate.windowCurrentRotation + windowRotDiff * 0.025
+                    config.Gradow.uianimate.windowCurrentRotation = config.Gradow.uianimate.windowCurrentRotation + windowRotDiff * math.min(0.025 * k, 1)
                     config.Gradow.uianimate.windowGradient.Rotation = config.Gradow.uianimate.windowCurrentRotation
-                        + (config.Gradow.animMode == "Stroke" and config.Gradow.music.spin or 0)
+                        + (an.Stroke and config.Gradow.music.spin or 0)
                 end
             end
         end
         
+        do
+            local uaE = config.Gradow.uianimate
+            local cur = uaE.enemyStr or 0
+            uaE.enemyStr = cur + ((gotEnemy and 1 or 0) - cur) * math.min(0.08 * k, 1)
+        end
         local currentTime = tick()
         local pulseValue = (math.sin(currentTime * (1 / config.Gradow.uianimate.pulseSpeed) * math.pi * 2) + 1) / 2
         local thicknessRange = config.Gradow.uianimate.maxThickness - config.Gradow.uianimate.minThickness
         local currentThickness = config.Gradow.uianimate.minThickness + (pulseValue * thicknessRange)
-        if config.Gradow.uianimate.openStroke then
+        if an.Stroke and config.Gradow.uianimate.openStroke then
             config.Gradow.uianimate.openStroke.Thickness = currentThickness
             local pulseTransparency = 0.1 + (pulseValue * 0.3)
             config.Gradow.uianimate.openStroke.Transparency = pulseTransparency
         end
         
-        if config.Gradow.animMode == "Stroke" and config.Gradow.uianimate.windowStroke then
+        if an.Stroke and config.Gradow.uianimate.windowStroke then
             local windowPulseValue = (math.sin(currentTime * (1 / (config.Gradow.uianimate.pulseSpeed * 0.9)) * math.pi * 2) + 1) / 2
             local M = config.Gradow.musicTick()
             local S = config.Gradow.ascii.musicStrength or 1
@@ -6824,16 +12664,17 @@ function config.funcs.eye_con()
     end
     config.funcs.task_("eyeconlLop", function()
         local lbl
-        while config.Gradow.eyecon.active and not lbl do
-            if config.state.Window and config.state.Window.UIElements and config.state.Window.UIElements.Main then
-                for _, d in ipairs(config.state.Window.UIElements.Main:GetDescendants()) do
-                    if d:IsA("ImageLabel") and d.Image == config.Gradow.eyecon.normal then
-                        lbl = d
-                        break
-                    end
-                end
+        local rescanning = false
+        local function isEye(d)
+            return d:IsA("ImageLabel") and d.Image == config.Gradow.eyecon.normal
+        end
+        do
+            local main = config.state.Window and config.state.Window.UIElements and config.state.Window.UIElements.Main
+            if main then
+                local resolved = false
+                config.funcs.findLabel(main, isEye, function(d) lbl = d resolved = true end, 15)
+                while not resolved and config.Gradow.eyecon.active do task.wait(0.1) end
             end
-            if not lbl then task.wait(0.25) end
         end
         if not lbl then return end
         config.Gradow.eyecon.lbl = lbl
@@ -6843,14 +12684,16 @@ function config.funcs.eye_con()
                 and not config.Gradow.eyecon.glitching
                 and not table.find(config.Gradow.eyecon.pool, lbl.Image)
             then
+                if rescanning then return end
+                rescanning = true
                 task.defer(function()
-                    for _, d in ipairs(config.state.Window.UIElements.Main:GetDescendants()) do
-                        if d:IsA("ImageLabel") and d.Image == config.Gradow.eyecon.normal then
+                    config.funcs.findLabel(config.state.Window.UIElements.Main, isEye, function(d)
+                        rescanning = false
+                        if d then
                             lbl = d
                             config.Gradow.eyecon.lbl = d
-                            break
                         end
-                    end
+                    end, 3)
                 end)
             end
         end)
@@ -6891,6 +12734,31 @@ function config.funcs.isNPCModel(model)
         end
     end
     return false
+end
+function config.funcs.targetTypeList(mt)
+    if mt == "Both" then return { "Players", "NPCs" } end
+    if mt == "NPCs" then return { "NPCs" } end
+    if mt == "None" then return {} end
+    return { "Players" }
+end
+function config.funcs.targetTypeFromList(sel)
+    local p, n = false, false
+    if type(sel) == "table" then
+        for k, v in pairs(sel) do
+            local name = type(k) == "number" and v or (v == true and k or nil)
+            if name == "Players" then p = true elseif name == "NPCs" then n = true end
+        end
+    elseif sel == "Both" then
+        p, n = true, true
+    elseif sel == "Players" then
+        p = true
+    elseif sel == "NPCs" then
+        n = true
+    end
+    if p and n then return "Both" end
+    if n then return "NPCs" end
+    if p then return "Players" end
+    return "None"
 end
 
 do
@@ -7003,7 +12871,7 @@ function __PM9vzuvouRTm()
 
     if not config.interactionAuraVisualizerPart or not config.interactionAuraVisualizerPart.Parent then
         local part = Instance.new("Part")
-        part.Name = rngifynames.instname("misc_part_5967")
+        part.Name = config.rngifynames.instname("misc_part_5967")
         part.Shape = (config.interactionAuraVisualizerShape == "Block") and Enum.PartType.Block or Enum.PartType.Ball
         part.Material = config.materials[config.interactionAuraVisualizerMaterial or "ForceField"] or Enum.Material.ForceField
         part.Anchored = true
@@ -7118,8 +12986,35 @@ function config.funcs.getAllTargets(getTargetSeen)
             config.varibz.npcCache.lastRefresh = now
             local newCache = {}
             if config.masterTarget == "NPCs" or config.masterTarget == "Both" then
-                for _, obj in ipairs(config.getNPCModels()) do
-                    table.insert(newCache, obj)
+                if config.espNearbyTargets ~= false and config.funcs.nearbyHumanoidModels then
+                    local models = config.varibz._npcModelScratch
+                    if not models then models = {}; config.varibz._npcModelScratch = models end
+                    table.clear(models)
+                    local mn = config.funcs.nearbyHumanoidModels(models)
+                    local gR = config.funcs.gndRadius()
+                    local gR2 = gR * gR
+                    local c1, c2 = config.funcs.gndCenters()
+                    for i = 1, mn do
+                        local m = models[i]
+                        if m:IsA("Model") and config.funcs.isNPCModel(m) then
+                            local rp = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChild("Head")
+                            local keep = true
+                            if rp then
+                                local d1 = rp.Position - c1
+                                keep = d1:Dot(d1) <= gR2
+                                if not keep and c2 then
+                                    local d2 = rp.Position - c2
+                                    keep = d2:Dot(d2) <= gR2
+                                end
+                            end
+                            if keep then newCache[#newCache + 1] = m end
+                        end
+                    end
+                    table.clear(models)
+                else
+                    for _, obj in ipairs(config.getNPCModels()) do
+                        table.insert(newCache, obj)
+                    end
                 end
             end
             config.varibz.npcCache.list = newCache
@@ -7161,23 +13056,36 @@ function config.funcs.getAllTargets(getTargetSeen)
     local scanTools = table.find(scope, "Tools") ~= nil
     if scanClick or scanTouch or scanPrompt or scanTools then
         local cache = config.varibz.scopeCache
-        if now - cache.lastRefresh > 2 then
+        if now - cache.lastRefresh > 2 and not cache.busy then
             cache.lastRefresh = now
-            local newCache = cache.list
-            if type(newCache) ~= "table" then newCache = {}; cache.list = newCache end
-            table.clear(newCache)
-            local nc = 0
+            cache.busy = true
             local nearby = config._GetNearbyDescendants()
-            for i = 1, #nearby do
-                local obj = nearby[i]
-                if (scanTools and __JvsQdiJjyh2A(obj))
-                    or (scanClick and __ls27Wjw0obLM(obj))
-                    or (scanPrompt and __hAVGUZ1LWBTd(obj))
-                    or (scanTouch and __sHyp98kzO3H0(obj)) then
-                    nc = nc + 1
-                    newCache[nc] = obj
-                end
-            end
+            local snap = table.move(nearby, 1, #nearby, 1, {})
+            task.spawn(function()
+                local out, nc = {}, 0
+                local t0 = os.clock()
+                local ok = pcall(function()
+                    for i = 1, #snap do
+                        local obj = snap[i]
+                        if (scanTools and __JvsQdiJjyh2A(obj))
+                            or (scanClick and __ls27Wjw0obLM(obj))
+                            or (scanPrompt and __hAVGUZ1LWBTd(obj))
+                            or (scanTouch and __sHyp98kzO3H0(obj)) then
+                            nc = nc + 1
+                            out[nc] = obj
+                        end
+                        if i % 48 == 0 then
+                            local gs = (config.perf and config.perf.loadScale) and config.perf.loadScale() or 1
+                            if os.clock() - t0 >= 0.002 * gs then
+                                task.wait()
+                                t0 = os.clock()
+                            end
+                        end
+                    end
+                end)
+                if ok then cache.list = out end
+                cache.busy = false
+            end)
         end
         for _, obj in ipairs(cache.list) do
             if obj and obj.Parent then
@@ -7195,59 +13103,88 @@ config.fovEffectiveMode = function()
     end
     return m
 end
+config.snapPx = function(v) return math.floor(v + 0.5) end
 config.getFixedFovCenter = function(viewport)
-    local cam = excusemesir.Workspace.CurrentCamera
-    local base = Vector2.new(viewport.X / 2, viewport.Y / 2)
-    if cam then
-        local cf = cam.CFrame
-        local sp = cam:WorldToViewportPoint(cf.Position + cf.LookVector * 100)
-        if sp.Z > 0 then
-            base = Vector2.new(sp.X, sp.Y)
-        end
-    end
-    return Vector2.new(base.X + (config.fovX or 0), base.Y + (config.fovY or 0))
+    return Vector2.new(config.snapPx(viewport.X / 2) + config.snapPx(config.fovX or 0), config.snapPx(viewport.Y / 2) + config.snapPx(config.fovY or 0))
 end
 config.getFovCenter = function(viewport)
     local mode = config.fovEffectiveMode()
+    local c
     if mode == "Cursor" then
         local UIS = excusemesir.UserInputService
         if UIS.MouseEnabled then
-            return UIS:GetMouseLocation()
+            c = UIS:GetMouseLocation()
         end
     elseif mode == "Touch" then
         local p = config.touchFov.pos
         if p then
-            return Vector2.new(math.clamp(p.X, 0, viewport.X), math.clamp(p.Y, 0, viewport.Y))
+            c = Vector2.new(math.clamp(p.X, 0, viewport.X), math.clamp(p.Y, 0, viewport.Y))
         end
     end
-    return config.getFixedFovCenter(viewport)
+    c = c or config.getFixedFovCenter(viewport)
+    return Vector2.new(config.snapPx(c.X), config.snapPx(c.Y))
 end
-config.setFovRingPos = function(frame)
-    if not frame then return end
-    local mode = config.fovEffectiveMode()
-    if mode == "Cursor" then
-        local UIS = excusemesir.UserInputService
-        if UIS.MouseEnabled then
-            local m = UIS:GetMouseLocation()
-            frame.Position = UDim2.fromOffset(m.X, m.Y)
-            return
-        end
-    elseif mode == "Touch" then
-        local p = config.touchFov.pos
-        if p then
-            frame.Position = UDim2.fromOffset(p.X, p.Y)
-            return
+config.fovTree.visible = function()
+    local v = {}
+    local sa2 = config.SA2_Enabled and config.SA2_FovVisible and not config.SA2_ThreeSixtyMode
+    v.sa2 = sa2 and true or false
+    local ab = config.aimbotFOVRing
+    v.aim = (ab and ab.RingFrame and ab.RingFrame.Visible) and true or false
+    local tb = config.tbot and config.tbot.fovCircle
+    v.tbot = (tb and tb.RingFrame and tb.RingFrame.Visible) and true or false
+    return v
+end
+config.fovTree.step = function(dt)
+    local T = config.fovTree
+    local rate = math.clamp(tonumber(config.fovCalcRate) or 0.5, 0.5, 1)
+    T.acc = (T.acc or 0) + (dt or 1 / 60)
+    if rate < 1 and T.acc < (1 / rate - 1) / 60 then return false end
+    dt, T.acc = T.acc, 0
+    local vis = T.visible()
+    for _, name in ipairs({ "sa2", "aim", "tbot" }) do
+        if vis[name] and not T.inOrder[name] then
+            T.inOrder[name] = true
+            T.order[#T.order + 1] = name
+        elseif not vis[name] and T.inOrder[name] then
+            T.inOrder[name] = nil
+            T.pos[name] = nil
+            table.remove(T.order, table.find(T.order, name))
         end
     end
+    if #T.order == 0 then return false end
     local cam = excusemesir.Workspace.CurrentCamera
-    local c = config.getFixedFovCenter(cam and cam.ViewportSize or Vector2.new(0, 0))
-    frame.Position = UDim2.fromOffset(c.X, c.Y)
+    local root = config.getFovCenter(cam and cam.ViewportSize or Vector2.new(0, 0))
+    T.pos[T.order[1]] = root
+    local a = (T.speed or 0) <= 0 and 1 or (1 - math.exp(-(dt or 1 / 60) * T.speed))
+    a = 1 - (1 - a) * math.clamp((1 - rate) * 2, 0, 1)
+    for i = 2, #T.order do
+        local name, parent = T.order[i], T.pos[T.order[i - 1]]
+        local cur = T.pos[name]
+        if not cur then
+            cur = parent
+        else
+            cur = cur:Lerp(parent, a)
+            if (cur - parent).Magnitude < 0.6 then cur = parent end
+        end
+        T.pos[name] = Vector2.new(config.snapPx(cur.X), config.snapPx(cur.Y))
+    end
+    return true
+end
+config.setFovRingPos = function(frame, name)
+    if not frame then return end
+    local c = name and config.fovTree.pos[name]
+    if not c then
+        local cam = excusemesir.Workspace.CurrentCamera
+        c = config.getFovCenter(cam and cam.ViewportSize or Vector2.new(0, 0))
+    end
+    local want = UDim2.fromOffset(c.X, c.Y)
+    if frame.Position ~= want then frame.Position = want end
 end
 config.updateFovRings = function()
     local ab = config.aimbotFOVRing
-    if ab and ab.RingFrame then config.setFovRingPos(ab.RingFrame) end
+    if ab and ab.RingFrame then config.setFovRingPos(ab.RingFrame, "aim") end
     local tb = config.tbot and config.tbot.fovCircle
-    if tb and tb.RingFrame then config.setFovRingPos(tb.RingFrame) end
+    if tb and tb.RingFrame then config.setFovRingPos(tb.RingFrame, "tbot") end
 end
 config.touchFov.inset = function()
     local ok, gi = pcall(function() return excusemesir.GuiService:GetGuiInset() end)
@@ -7353,13 +13290,9 @@ config.varibz.fovTouchEnded = excusemesir.UserInputService.TouchEnded:Connect(fu
     local tf = config.touchFov
     if tf.touch and input == tf.touch then tf.touch = nil end
 end)
-config.varibz.fovModeConn = excusemesir.RunService.RenderStepped:Connect(function()
+config.varibz.fovModeConn = excusemesir.RunService.RenderStepped:Connect(function(dt)
     local mode = config.fovEffectiveMode()
-    if mode == "Fixed" then
-        config.updateFovRings()
-    elseif mode == "Cursor" then
-        config.updateFovRings()
-    elseif mode == "Touch" then
+    if mode == "Touch" then
         local tf = config.touchFov
         if tf.touch then
             local st = tf.touch.UserInputState
@@ -7367,11 +13300,9 @@ config.varibz.fovModeConn = excusemesir.RunService.RenderStepped:Connect(functio
                 tf.touch = nil
             end
         end
-        if tf.dirty then
-            tf.dirty = false
-            config.updateFovRings()
-        end
+        tf.dirty = false
     end
+    if config.fovTree.step(dt) then config.updateFovRings() end
 end)
 config.getTargetsFiltered = function(...)
     local all = config.funcs.getAllTargets(...)
@@ -7423,7 +13354,7 @@ function config.funcs.plralive(target)
     return false
 end
 function config.funcs.getTargetName(target)
-    if not target then return "Unknown" end
+    if not target then return "idk" end
     if typeof(target) == "Instance" then
         return target.Name
     end
@@ -7450,6 +13381,7 @@ function config.funcs.matchesTeamTarget(t)
     end
     local mode = config.masterTeamTarget or "Enemies"
     if mode == "All" or mode == "Specific Team" then return true end
+    if t:IsA("Model") then return config.funcs.npcTeamMatches(t, mode) end
     local lt = localPlayer and localPlayer.Team
     local same = false
     if lt then
@@ -7465,8 +13397,6 @@ function config.funcs.matchesTeamTarget(t)
 end
 
 do
-    local noclipRay = RaycastParams.new()
-    noclipRay.RespectCanCollide = true
     local noclipOverlap = OverlapParams.new()
 
     local function noclipFilter()
@@ -7476,8 +13406,8 @@ do
         for _, pl in ipairs(config.funcs.plist()) do
             if pl.Character then list[#list + 1] = pl.Character end
         end
-        noclipRay.FilterDescendantsInstances = list
         noclipOverlap.FilterDescendantsInstances = list
+        return list
     end
 
     local function closestAxis(ray)
@@ -7539,7 +13469,7 @@ do
     local function partMove(char, cf)
         if not partMover or not partMover.Parent then
             partMover = Instance.new("Part")
-            partMover.Name = rngifynames.instname("partmover")
+            partMover.Name = config.rngifynames.instname("partmover")
             partMover.Anchored = true
             partMover.Transparency = 1
             partMover.CanCollide = false
@@ -7573,8 +13503,7 @@ do
     local function wallTeleport(char, root, hum, method)
         local head = char:FindFirstChild("Head")
         if not head or hum.MoveDirection.Magnitude < 0.01 then return end
-        noclipFilter()
-        local ray = excusemesir.Workspace:Raycast(head.Position, hum.MoveDirection * 1.1, noclipRay)
+        local ray = config.funcs.raykitty(head.Position, hum.MoveDirection * 1.1, noclipFilter(), true)
         if not ray then return end
         local axis = closestAxis(ray)
         local size = ray.Instance.Size[axis]
@@ -7663,7 +13592,13 @@ function config.funcs.cmods()
                 if not char then return end
                 local hum = char:FindFirstChildOfClass("Humanoid")
                 local root = char:FindFirstChild("HumanoidRootPart")
-                if not hum or not root or hum.Health <= 0 then return end
+                if not hum or not root or hum.Health <= 0 then
+                    if config.walkspeedBodyVelocity then
+                        config.walkspeedBodyVelocity:Destroy()
+                        config.walkspeedBodyVelocity = nil
+                    end
+                    return
+                end
                 local bv = config.walkspeedBodyVelocity
                 if method ~= "BodyVelocity" and bv then
                     bv:Destroy()
@@ -7688,7 +13623,7 @@ function config.funcs.cmods()
                     if not bv or not bv.Parent or bv.Parent ~= root then
                         if bv then bv:Destroy() end
                         bv = Instance.new("BodyVelocity")
-                        bv.Name = rngifynames.instname("ws_bv")
+                        bv.Name = config.rngifynames.instname("ws_bv")
                         bv.MaxForce = Vector3.new(9e9, 0, 9e9)
                         bv.Velocity = Vector3.zero
                         bv.Parent = root
@@ -7734,7 +13669,7 @@ function config.funcs.cmods()
                         root.AssemblyLinearVelocity = Vector3.new(v.X, power, v.Z)
                     elseif method == "BodyVelocity" then
                         local bv = Instance.new("BodyVelocity")
-                        bv.Name = rngifynames.instname("jp_bv")
+                        bv.Name = config.rngifynames.instname("jp_bv")
                         bv.MaxForce = Vector3.new(0, 9e9, 0)
                         bv.Velocity = Vector3.new(0, power, 0)
                         bv.Parent = root
@@ -8047,25 +13982,25 @@ local function getSaveList()
     end
     return saves
 end
-local gbin = {
+config.gbin = {
     ttl = 60,
     dir = "Gravel_Saves/assets/G_bin",
     index = "Gravel_Saves/assets/G_bin/index.json",
     http = excusemesir.HttpService,
 }
-function gbin.ensure()
-    for _, folder in ipairs({ "Gravel_Saves", "Gravel_Saves/assets", gbin.dir }) do
+function config.gbin.ensure()
+    for _, folder in ipairs({ "Gravel_Saves", "Gravel_Saves/assets", config.gbin.dir }) do
         if not isfolder(folder) then
             pcall(makefolder, folder)
         end
     end
-    return isfolder(gbin.dir)
+    return isfolder(config.gbin.dir)
 end
-function gbin.readIndex()
+function config.gbin.readIndex()
     local idx = {}
-    if isfile(gbin.index) then
+    if isfile(config.gbin.index) then
         local ok, data = pcall(function()
-            return gbin.http:JSONDecode(readfile(gbin.index))
+            return config.gbin.http:JSONDecode(readfile(config.gbin.index))
         end)
         if ok and type(data) == "table" then
             idx = data
@@ -8073,20 +14008,20 @@ function gbin.readIndex()
     end
     return idx
 end
-function gbin.writeIndex(idx)
+function config.gbin.writeIndex(idx)
     pcall(function()
-        writefile(gbin.index, gbin.http:JSONEncode(idx))
+        writefile(config.gbin.index, config.gbin.http:JSONEncode(idx))
     end)
 end
-function gbin.rescan()
+function config.gbin.rescan()
     if not config.Compat.ok("save_restore") then return {}, {} end
     local okScan, alive, idx = pcall(function()
-        if not isfolder(gbin.dir) then return {}, {} end
-        local idx = gbin.readIndex()
+        if not isfolder(config.gbin.dir) then return {}, {} end
+        local idx = config.gbin.readIndex()
         local now = os.time()
         local changed = false
         local onDisk = {}
-        for _, file in ipairs(listfiles(gbin.dir)) do
+        for _, file in ipairs(listfiles(config.gbin.dir)) do
             local name = tostring(file):match("([^/\\]+)%.gbin$")
             if name then onDisk[name] = file end
         end
@@ -8109,7 +14044,7 @@ function gbin.rescan()
                     age = 0
                     changed = true
                 end
-                if age >= gbin.ttl then
+                if age >= config.gbin.ttl then
                     pcall(delfile, file)
                     idx[name] = nil
                     changed = true
@@ -8118,16 +14053,16 @@ function gbin.rescan()
                 end
             end
         end
-        if changed then gbin.writeIndex(idx) end
+        if changed then config.gbin.writeIndex(idx) end
         return alive, idx
     end)
     if not okScan then return {}, {} end
     return alive, idx
 end
-function gbin.stash(saveName)
+function config.gbin.stash(saveName)
     if not config.Compat.ok("save_restore") then return false end
     local ok, res = pcall(function()
-        if not gbin.ensure() then return false end
+        if not config.gbin.ensure() then return false end
         local path = getSavePath(saveName)
         if not isfile(path) then return false end
         local content = readfile(path)
@@ -8137,15 +14072,15 @@ function gbin.stash(saveName)
                 mem[gameId] = data
             end
         end
-        writefile(gbin.dir .. "/" .. saveName .. ".gbin", content)
-        local idx = gbin.readIndex()
+        writefile(config.gbin.dir .. "/" .. saveName .. ".gbin", content)
+        local idx = config.gbin.readIndex()
         idx[saveName] = { t = os.time(), mem = mem }
-        gbin.writeIndex(idx)
+        config.gbin.writeIndex(idx)
         return true
     end)
     if ok and res then
-        task.delay(gbin.ttl + 1, function()
-            pcall(gbin.rescan)
+        task.delay(config.gbin.ttl + 1, function()
+            pcall(config.gbin.rescan)
         end)
         return true
     end
@@ -8153,7 +14088,7 @@ function gbin.stash(saveName)
 end
 
 function config.funcs.restoreFiles()
-    local alive, idx = gbin.rescan()
+    local alive, idx = config.gbin.rescan()
     if #alive == 0 then
         config.funcs.n({
             Title = "Gravel.cc",
@@ -8172,7 +14107,7 @@ function config.funcs.restoreFiles()
     for _, name in ipairs(alive) do
         local entry = idx[name]
         local ok, err = pcall(function()
-            local binPath = gbin.dir .. "/" .. name .. ".gbin"
+            local binPath = config.gbin.dir .. "/" .. name .. ".gbin"
             local content = readfile(binPath)
             local finalName = name
             local n = 1
@@ -8196,7 +14131,7 @@ function config.funcs.restoreFiles()
             table.insert(failed, name .. " (" .. tostring(err) .. ")")
         end
     end
-    gbin.writeIndex(idx)
+    config.gbin.writeIndex(idx)
     if memChanged then
         __zHawpky6SrN5(memory)
         config.funcs.autolaodpara()
@@ -8230,7 +14165,7 @@ function config.funcs.restoreFiles()
 end
 task.spawn(function()
     task.wait(2)
-    pcall(gbin.rescan)
+    pcall(config.gbin.rescan)
 end)
 local function loadSaveData(saveName)
     local path = getSavePath(saveName)
@@ -8500,9 +14435,20 @@ function config.funcs.saveConfig(saveName, cfgOverride)
         end)
     end
     local finalName = saveName
+    local nowT = os.time()
+    local createdT
+    pcall(function()
+        local p = getSavePath(finalName)
+        if isfile(p) then
+            local old = excusemesir.HttpService:JSONDecode(readfile(p))
+            createdT = tonumber(old.created) or tonumber(old.timestamp)
+        end
+    end)
     local configToSave = {
         iamgravel = "yesiamthegravelgravel",
-        timestamp = os.time(),
+        timestamp = nowT,
+        created = createdT or nowT,
+        updated = nowT,
         config = cfgOverride or config.Save.collect(),
     }
     
@@ -8671,7 +14617,7 @@ function config.funcs.deleteSave(saveName)
     if not isfile(path) then
         config.funcs.n({
             Title = "Gravel.cc",
-            Content = "Save '" .. saveName .. "' not found!",
+            Content = "Save '" .. saveName .. "' not found! :c",
             Audio = "rbxassetid://17208361335",
             Length = 2,
             Image = "rbxassetid://4483362458",
@@ -8679,7 +14625,7 @@ function config.funcs.deleteSave(saveName)
         })
         return false
     end
-    gbin.stash(saveName)
+    config.gbin.stash(saveName)
     local success, err = pcall(function()
         delfile(path)
     end)
@@ -8805,7 +14751,7 @@ function config.funcs.deleteAllSaves()
                             local deletedSaveNames = {}
                             for _, save in ipairs(savesToDelete) do
                                 local path = getSavePath(save)
-                                gbin.stash(save)
+                                config.gbin.stash(save)
                                 local success, err = pcall(function()
                                     if isfile(path) then
                                         delfile(path)
@@ -8946,7 +14892,13 @@ function config.funcs.loadSave(saveName)
     end
     return config.funcs.applyConfigData(data.config, saveName)
 end
-function config.funcs.disableAll(keepQT, full)
+function config.funcs.disableAll(keepQT, full, slice)
+    local function sl() if slice then slice() end end
+    local function snap(t)
+        local out = {}
+        for k in pairs(t) do out[#out + 1] = k end
+        return out
+    end
     pcall(function()
         if config.autoFarmLoop then
             config.autoFarmLoop:Disconnect()
@@ -8958,6 +14910,7 @@ function config.funcs.disableAll(keepQT, full)
             config.varibz.spinbotConnection = nil
         end
         config.spinbot.enabled = false
+        config.funcs.restoreAutoRotate()
         if config.isTeleported then
             config.funcs.returnToOriginalPosition()
         end
@@ -8986,27 +14939,34 @@ function config.funcs.disableAll(keepQT, full)
         end
         config.aimbot360Enabled = false
         config.aimbotEnabled = false
-        for pl, _ in pairs(config.activeApplied) do
+        sl()
+        for _, pl in ipairs(snap(config.activeApplied)) do
             config.funcs.restorePartForPlayer(pl)
+            sl()
         end
         config.SA2_Enabled = false
         config.espMasterEnabled = false
         if config.espMgr then config.espMgr.clearAll() end
-        for target in pairs(config.espData) do
+        sl()
+        for _, target in ipairs(snap(config.espData)) do
             config.funcs.removeESPLabel(target)
+            sl()
         end
-        for target in pairs(config.highlightData) do
+        for _, target in ipairs(snap(config.highlightData)) do
             config.funcs.removeHighlightESP(target)
+            sl()
         end
-        for target in pairs(config.lineESPData) do
+        for _, target in ipairs(snap(config.lineESPData)) do
             config.funcs.removeLineESP(target)
+            sl()
         end
         config.espData = {}
         config.highlightData = {}
         config.lineESPData = {}
         config.hitboxEnabled = false
-        for player, _ in pairs(config.hitboxExpandedParts) do
+        for _, player in ipairs(snap(config.hitboxExpandedParts)) do
             config.funcs.restoreTorso(player)
+            sl()
         end
         config.hitboxExpandedParts = {}
         config.hitboxOriginalSizes = {}
@@ -9060,22 +15020,37 @@ function config.funcs.disableAll(keepQT, full)
         config.centerLocked = {}
     end)
     if not full then return end
+    sl()
     pcall(function()
         if config.freecamState and config.freecamState.active then __dsU0Rg9emH2O() end
         config.freecam = false
     end)
     pcall(function()
+        if config.banishActive and config.funcs.banishStop then config.funcs.banishStop() end
+        if config.banishToggleEl then config.banishToggleEl:Set(false) end
+    end)
+    pcall(function()
+        config.faknet = false
         if config.desync then
             config.desync = false
             config.funcs.ineednextgenrep(false)
         end
     end)
     pcall(function()
+        if config.fakePing then config.funcs.fakePingSet(false) end
+        if config.autoReplication and config.funcs.autoReplicationSet then config.funcs.autoReplicationSet(false) end
+        config.hideMe = false
+        config.networkDelayEnabled = false
+        config.funcs.netVisRefresh()
+    end)
+    sl()
+    pcall(function()
         if config.clientModEnabled then
             config.clientModEnabled = false
             config.funcs.resetcmods()
         end
     end)
+    sl()
     pcall(function()
         config.gunmods.enabled = false
         if config.gunmodsAPI then config.gunmodsAPI.syncUI() end
@@ -9090,6 +15065,7 @@ function config.funcs.disableAll(keepQT, full)
             config.reach.autoSwingConnection = nil
         end
     end)
+    sl()
     pcall(function()
         config.cframeView = false
         config.interactionAuraEnabled = false
@@ -9258,7 +15234,7 @@ function config.funcs.applyConfigData(cfg, saveName, isImport)
                     config.trussPart.Size = Vector3.new(2, 10, 2)
                     config.trussPart.Parent = excusemesir.Workspace
                     config.trussPart.CanCollide = true
-                    config.trussPart.Name = rngifynames.instname("truss_part")
+                    config.trussPart.Name = config.rngifynames.instname("truss_part")
                     config.trussConnection = config.funcs.HB("truss", 0, function()
                         if config.trussEnabled and config.trussPart and rootPart and rootPart.Parent then
                             config.trussPart.CFrame = rootPart.CFrame * CFrame.new(0, 0, -1.5)
@@ -9285,7 +15261,7 @@ function config.funcs.applyConfigData(cfg, saveName, isImport)
                     config.airwalkPart.Parent = excusemesir.Workspace
                     config.airwalkPart.CanCollide = true
                     config.airwalkPart.Anchored = true
-                    config.airwalkPart.Name = rngifynames.instname("airwalk_part")
+                    config.airwalkPart.Name = config.rngifynames.instname("airwalk_part")
                     if config.airwalkConnection then
                         config.airwalkConnection:Disconnect()
                         config.airwalkConnection = nil
@@ -9324,13 +15300,13 @@ function config.funcs.applyConfigData(cfg, saveName, isImport)
             for _, element in ipairs(tab.Elements or {}) do
                 if element.Type == "Dropdown" and element.Callback then
                     local currentValue = nil
-                    if element.Title == "Team Target" then
+                    if config.funcs.splitTitle(element.Title).base == "Team Target" then
                         currentValue = config.masterTeamTarget
-                    elseif element.Title == "TargetType" then
-                        currentValue = config.masterTarget
-                    elseif element.Title == "GetTarget" then
+                    elseif config.funcs.splitTitle(element.Title).base == "TargetType" then
+                        currentValue = config.funcs.targetTypeList(config.masterTarget)
+                    elseif config.funcs.splitTitle(element.Title).base == "GetTarget" then
                         currentValue = config.Priority.toList(config.masterGetTarget)
-                    elseif element.Title == "Target Part" and element.Parent and element.Parent.Title == "Aimbot" then
+                    elseif config.funcs.splitTitle(element.Title).base == "Target Part" and element.Parent and element.Parent.Title == "Aimbot" then
                         currentValue = config.funcs.normParts(config.aimbotTargetPart)
                     end
                     if currentValue then
@@ -9474,7 +15450,7 @@ local function ineedgaemforaotu_()
     if success and info and info.Name and info.Name ~= "" then
         return info.Name
     end
-    return "Unknown Game"
+    return "idk ts Game"
 end
 function config.funcs.SETDAAUTOLAOD_(saveName)
     if not saveName or saveName == "" then
@@ -9609,7 +15585,7 @@ function config.funcs.autolaodbssthing_()
     local modified = false
     local removedCount = 0
     for gameId, data in pairs(memory) do
-        if gameId == config.rngmem.key then
+        if config.rngmem.reserved[gameId] then
         elseif type(data) ~= "table" or not data.saveName then
             memory[gameId] = nil
             modified = true
@@ -9645,7 +15621,7 @@ function config.funcs.autolaodpara()
     for gameId, data in pairs(memory) do
         if type(data) == "table" and data.saveName then
             hasEntries = true
-            local gameName = data.gameName or "Unknown Game"
+            local gameName = data.gameName or "idk ts Game"
             local saveName = data.saveName
             local isCurrentGame = (gameId == tostring(game.PlaceId))
             text = text .. (isCurrentGame and "✓ " or "> ") .. gameName .. " → " .. saveName .. (isCurrentGame and "!" or "") .. "\n"
@@ -9699,129 +15675,136 @@ function config.funcs.startdaautlado_()
     local success = config.funcs.loadSave(saveName)
     return success
 end
-SaveUI:init(WindUI, config)
-BMG:init(WindUI, config)
-if not BMG.setMusicStrength then
-    do
-        local HttpService = excusemesir.HttpService
-        BMG.MusicStrength = config.Gradow.ascii.musicStrength or 1
-        function BMG:setStrengthRef(slider)
-            self._strengthRef = slider
-        end
-
-        function BMG:setMusicStrength(value, fromUI)
-            value = math.clamp(tonumber(value) or 1, 0, 2)
-            self.MusicStrength = value
-            config.Gradow.ascii.musicStrength = value
-            if not fromUI and self._strengthRef then
-                pcall(function()
-                    if self._strengthRef.Set then
-                        self._strengthRef:Set(value)
-                    elseif self._strengthRef.SetValue then
-                        self._strengthRef:SetValue(value)
-                    end
-                end)
-            end
-        end
-
-        local origSave, origLoad, origAuto = BMG.save, BMG.load, BMG.autoLoad
-
-        local function applyStrength(self)
-            pcall(function()
-                local path = self:getFilePath()
-                if isfile(path) then
-                    local data = HttpService:JSONDecode(readfile(path))
-                    if data.musicStrength ~= nil then
-                        self:setMusicStrength(data.musicStrength)
-                    end
-                end
-            end)
-        end
-
-        function BMG:save()
-            local ok = origSave(self)
-            if ok then
-                pcall(function()
-                    local path = self:getFilePath()
-                    local data = HttpService:JSONDecode(readfile(path))
-                    data.musicStrength = self.MusicStrength
-                    writefile(path, HttpService:JSONEncode(data))
-                end)
-            end
-            return ok
-        end
-
-        function BMG:load()
-            local ok = origLoad(self)
-            if ok then applyStrength(self) end
-            return ok
-        end
-
-        function BMG:autoLoad()
-            local ok = origAuto(self)
-            if ok then applyStrength(self) end
-            return ok
-        end
-    end
+function config.funcs.saveNames()
+    local l = getSaveList()
+    table.sort(l, function(a, b) return a:lower() < b:lower() end)
+    return l
 end
-do
-    local HttpService = excusemesir.HttpService
-    local function saveStrength()
-        pcall(function()
-            if BMG.ensureFolder then BMG:ensureFolder() end
-            local path = BMG:getFilePath()
-            local data = {}
-            if isfile(path) then
-                local ok, decoded = pcall(function()
-                    return HttpService:JSONDecode(readfile(path))
-                end)
-                if ok and type(decoded) == "table" then data = decoded end
-            end
-            data.musicStrength = BMG.MusicStrength or config.Gradow.ascii.musicStrength or 1
-            writefile(path, HttpService:JSONEncode(data))
-        end)
-    end
-
-    local function applyStrength()
-        pcall(function()
-            local path = BMG:getFilePath()
-            if not isfile(path) then return end
-            local data = HttpService:JSONDecode(readfile(path))
-            if data.musicStrength ~= nil and BMG.setMusicStrength then
-                BMG:setMusicStrength(data.musicStrength)
-            end
-        end)
-    end
-
-    local oSave, oLoad, oAuto = SaveUI.save, SaveUI.load, SaveUI.autoLoad
-    if oSave then
-        function SaveUI:save(...)
-            local r = oSave(self, ...)
-            saveStrength()
-            return r
-        end
-    end
-    if oLoad then
-        function SaveUI:load(...)
-            local r = oLoad(self, ...)
-            applyStrength()
-            return r
-        end
-    end
-    if oAuto then
-        function SaveUI:autoLoad(...)
-            local r = oAuto(self, ...)
-            applyStrength()
-            return r
-        end
-    end
+function config.funcs.saveExists(name)
+    if type(name) ~= "string" or name == "" then return false end
+    local ok, r = pcall(isfile, getSavePath(name))
+    return ok and r == true
 end
+function config.funcs.saveMeta(name)
+    local m = {}
+    pcall(function()
+        local d = excusemesir.HttpService:JSONDecode(readfile(getSavePath(name)))
+        m.created = tonumber(d.created) or tonumber(d.timestamp)
+        m.updated = tonumber(d.updated) or tonumber(d.timestamp)
+    end)
+    return m
+end
+function config.funcs.autoSaveName()
+    local base
+    local gname = __rcty2E9Y3mir()
+    if gname then base = gengameabbr(gname) end
+    base = base or ("Config_" .. os.date("%Y-%m-%d_%H-%M-%S", os.time()))
+    local name, n = base, 1
+    while config.funcs.saveExists(name) do
+        n = n + 1
+        name = base .. " " .. n
+    end
+    return name
+end
+function config.funcs.gameNameFor(id)
+    if tostring(id) == tostring(game.PlaceId) then return ineedgaemforaotu_() end
+    local ok, info = pcall(function() return excusemesir.MarketplaceService:GetProductInfo(tonumber(id)) end)
+    if ok and info and info.Name and info.Name ~= "" then return info.Name end
+    return "Game " .. tostring(id)
+end
+function config.funcs.autoloadsOf(saveName)
+    local out = {}
+    for gid, d in pairs(raedmahbrain_()) do
+        if type(d) == "table" and d.saveName == saveName then
+            out[#out + 1] = { gameId = tostring(gid), gameName = d.gameName or ("Game " .. tostring(gid)) }
+        end
+    end
+    table.sort(out, function(a, b) return a.gameName:lower() < b.gameName:lower() end)
+    return out
+end
+function config.funcs.addAutoload(saveName, gameId)
+    gameId = tostring(gameId or ""):match("^%s*(%d+)%s*$")
+    if not gameId or not config.funcs.saveExists(saveName) then return false, "pick a save and use a numeric game id" end
+    local memory = raedmahbrain_()
+    local prev = type(memory[gameId]) == "table" and memory[gameId].saveName or nil
+    memory[gameId] = { saveName = saveName, gameName = config.funcs.gameNameFor(gameId), updatedAt = os.time() }
+    if not __zHawpky6SrN5(memory) then return false, "couldn't write the autoload file" end
+    return true, prev and prev ~= saveName and prev or nil
+end
+function config.funcs.removeAutoloads(saveName, ids)
+    local memory, n = raedmahbrain_(), 0
+    for _, gid in ipairs(ids) do
+        local d = memory[gid]
+        if type(d) == "table" and d.saveName == saveName then memory[gid] = nil; n = n + 1 end
+    end
+    if n > 0 then __zHawpky6SrN5(memory) end
+    return n
+end
+function config.funcs.confirmPopup(o)
+    local total, step = math.max(o.steps or 1, 1), 0
+    local titles = { "u sure bout dat??", "fr fr?", "ARE U RLY SUPER DUPER SURE???", "YOU ON GOD WHILE ON GOD???", "THINK ABOUT THE SAVES FAMILY" }
+    local yesV = { "Yes", "Yeah", "Yessir", "HELL YA", "IM FR", "IM SUPER SURE" }
+    local noV = { "Nah", "Pass", "HECK NAH", "NOOO", "OH NOES" }
+    local function show()
+        local yes = total == 1 and "Yes" or config.rngmem.pick("delete_yes", yesV)
+        local no = total == 1 and "No" or config.rngmem.pick("delete_no", noV)
+        WindUI:Popup({
+            Title = total == 1 and (o.title or "u sure?") or config.rngmem.pick("delete_title", titles),
+            Icon = "trash",
+            Content = o.content .. (total > 1 and string.format("\n\nConfirmation %d/%d", step + 1, total) or ""),
+            Buttons = {
+                { Title = yes, Icon = "check", Variant = "Danger", Callback = function()
+                    step = step + 1
+                    if step >= total then pcall(o.onYes) else show() end
+                end },
+                { Title = no, Icon = "x", Variant = "Secondary", Callback = function() step = 0 end },
+            }
+        })
+    end
+    show()
+end
+config.SaveUI:init(WindUI, config)
+config.BMGLib:init(WindUI, config)
+function config.funcs.resetUIDefaults()
+        local ref = config.varibz.hudRef or {}
+        local defTheme = (WindUI.Themes and WindUI.Themes.Monochrome) and "Monochrome" or "Dark"
+        local defTrans, defCur1, defCur2 = 0.15, "_", "  "
+        pcall(function() WindUI:SetTheme(defTheme) end)
+        pcall(function() config.SaveUI:setTheme(defTheme) end)
+        pcall(function()
+            WindUI.TransparencyValue = defTrans
+            config.SaveUI:setTransparency(defTrans)
+            if WindUI.Transparent then WindUI.Window:ToggleTransparency(true) end
+        end)
+        config.notif = true
+        pcall(function() config.SaveUI:setNotif(true) end)
+        config.Gradow.textcursor, config.Gradow.textcursor2 = defCur1, defCur2
+        pcall(function() config.SaveUI:setTextCursor1(defCur1) end)
+        pcall(function() config.SaveUI:setTextCursor2(defCur2) end)
+        pcall(function() config.Gradow.setAnimMode("Plasma") end)
+        pcall(function() ref.theme:Select(defTheme) end)
+        pcall(function() ref.trans:Set(defTrans) end)
+        pcall(function() ref.notif:Set(true) end)
+        pcall(function() ref.cur1:Set(defCur1) end)
+        pcall(function() ref.cur2:Set(defCur2) end)
+        pcall(function() config.Gradow.animDropdown:Select({"Plasma"}) end)
+        pcall(function() config.Gradow.setReactionMethod("Spectrum") end)
+end
+function config.funcs.syncUIElements()
+    local ref = config.varibz.hudRef
+    if not ref or not ref.theme then return end
+    local name = (WindUI.Theme and WindUI.Theme.Name) or config.SaveUI.CurrentTheme
+    if name then pcall(function() ref.theme:Select(name) end) end
+end
+config.GSave.add({ "Gradow.ascii.fps", key = "asciiFps", ok = function(v) return v >= 5 and v <= 30 end })
+config.GSave.custom("ui", function() return config.SaveUI:collect() end, function(raw) config.SaveUI:setPending(raw) end, function() pcall(config.funcs.resetUIDefaults) end)
+config.GSave.custom("bgm", function() return config.BMGLib:collect() end, function(raw) config.BMGLib:setPending(raw) end)
 
 function __XEyy3zqmviYL()
     local detected = {}
     local remoteNames = config.customRemoteNames
     if type(remoteNames) ~= "table" or #remoteNames == 0 then
-        remoteNames = {"hit", "bullet", "projectile", "hitscan"}
+        remoteNames = config.defaultRemoteNames
     end
     local canYield = coroutine.isyieldable()
     local t0 = os.clock()
@@ -10032,11 +16015,8 @@ do
             return team ~= nil and set[team.Name] == true
         end
         if k == 2 then
-            local v = player:FindFirstChild("Team")
-            if v and v:IsA("ObjectValue") and v.Value then
-                return set[v.Value.Name] == true
-            end
-            return false
+            local name = config.funcs.npcTeamName(player)
+            return name ~= nil and set[name] == true
         end
         return true
     end
@@ -10144,11 +16124,12 @@ do
     local WS = excusemesir.Workspace
     local wsRay = WS.Raycast
     local state = {}
+    local channelOf = { wallbang = "wallbang", raykitty = "raykitty", autorespawn = "raykitty", noclip = "raykitty" }
     local function getChannel(rc, name)
-        if name ~= "wallbang" then name = "raycat" end
+        name = channelOf[name] or "raycat"
         local s = state[name]
         if not s then
-            local sp = (name == "raycat") and rc.raycat or RaycastParams.new()
+            local sp = rc[name] or RaycastParams.new()
             sp.FilterType = Enum.RaycastFilterType.Exclude
             sp.IgnoreWater = true
             sp.RespectCanCollide = false
@@ -10186,6 +16167,9 @@ do
         end
         return wsRay(WS, origin, direction, params)
     end
+    function config.funcs.raykitty(origin, direction, filter, respectCanCollide, rev)
+        return config.funcs.raycat(origin, direction, filter, respectCanCollide, "raykitty", rev)
+    end
 end
 
 local function IsPlayerVisible(player, maxDistance)
@@ -10206,6 +16190,7 @@ local function IsPlayerVisible(player, maxDistance)
     local LocalRoot = LocalPlayerCharacter:FindFirstChild("Head") or LocalPlayerCharacter:FindFirstChild("HumanoidRootPart")
     if not LocalRoot then return false end
     local origin = LocalRoot.Position
+    if config.funcs.netUndo then origin = config.funcs.netUndo(origin) end
     local targetPos = PlayerRoot.Position
     local dir = targetPos - origin
     local distance = dir.Magnitude
@@ -10724,26 +16709,25 @@ local function GetClosestPlayer()
         config.SA2_currentTarget = nil
         return nil
     end
+    local didSweep = false
     if currentTime - config.varibz.sa2dump.lclr > config.varibz.sa2dump.t then
-        local oldData = config.varibz.sa2dump.data
-        local oldWall = config.varibz.sa2dump.cache
-        local newData = {}
-        local newWall = {}
+        didSweep = true
         local cutoff = currentTime - 5
-        for key, val in pairs(oldData) do
-            if val.time and val.time > cutoff then
-                newData[key] = val
+        for _, tbl in ipairs({ config.varibz.sa2dump.data, config.varibz.sa2dump.cache }) do
+            for key, val in pairs(tbl) do
+                if not (val.time and val.time > cutoff) then
+                    tbl[key] = nil
+                end
             end
         end
-        for key, val in pairs(oldWall) do
-            if val.time and val.time > cutoff then
-                newWall[key] = val
-            end
-        end
-        config.varibz.sa2dump.data = newData
-        config.varibz.sa2dump.cache = newWall
         config.varibz.sa2dump.lclr = currentTime
     end
+    local rangeNow = config.funcs.effRange(config.SA2_TargetRange)
+    local multiPartNow = #config.funcs.normParts(config.SA2_TargetPart) > 1
+    local keyMemo = config.varibz.sa2KeyMemo
+    if not keyMemo then keyMemo = setmetatable({}, { __mode = "k" }); config.varibz.sa2KeyMemo = keyMemo end
+    local rayLeft = math.max(3, math.ceil(10 * (config.perf.loadScale and config.perf.loadScale() or 1)))
+    local rayUsed = 0
     local validPlayers = config.varibz.sa2dump.validPlayers
     if not validPlayers then
         validPlayers = {}
@@ -10752,7 +16736,10 @@ local function GetClosestPlayer()
     table.clear(validPlayers)
     local playerCount = 0
     config.Priority.begin("sa2")
-    for _, candidate in ipairs(candidates) do
+    local ncand = #candidates
+    local rot = config.varibz.sa2Rot or 0
+    for ci = 0, ncand - 1 do
+        local candidate = candidates[(ci + rot) % ncand + 1]
         local p = candidate.instance
         local isPlayer = (candidate.type == "player")
         if isPlayer then
@@ -10789,21 +16776,10 @@ local function GetClosestPlayer()
                 end
             end
         else
-            if config.specificTeamTarget and #config.targetedTeams > 0 then
-                local npcTeam = p:FindFirstChild("Team")
-                local isTargeted = false
-                if npcTeam and npcTeam:IsA("ObjectValue") and npcTeam.Value then
-                    for _, teamName in ipairs(config.targetedTeams) do
-                        if npcTeam.Value.Name == teamName then
-                            isTargeted = true
-                            break
-                        end
-                    end
-                end
-                if not isTargeted then
-                    validPlayers[p] = false
-                    continue
-                end
+            local npcMode = (config.specificTeamTarget and #config.targetedTeams > 0) and "Specific" or config.SA2_TeamTarget
+            if npcMode ~= "All" and not config.funcs.npcTeamMatches(p, npcMode) then
+                validPlayers[p] = false
+                continue
             end
         end
         local char = config.funcs.getTargetCharacter(p)
@@ -10811,6 +16787,10 @@ local function GetClosestPlayer()
             local humanoid = char:FindFirstChildOfClass("Humanoid")
             if humanoid and humanoid.Health > 0 then
                 if config.ignoreForcefield and config.funcs.hasForcefield(char) then
+                    validPlayers[p] = false
+                    continue
+                end
+                if config.funcs.isTranslucent(char) then
                     validPlayers[p] = false
                     continue
                 end
@@ -10822,7 +16802,7 @@ local function GetClosestPlayer()
                     local distSq = dx * dx + dy * dy + dz * dz
                     if distSq <= maxRangeSq1 then
                         local part = config.funcs.pickBodyPart(char, config.SA2_TargetPart, config.SA2_HeadshotChance or 100, "sa2", 0.1)
-                        local multiPart = #config.funcs.normParts(config.SA2_TargetPart) > 1
+                        local multiPart = multiPartNow
                         if part then
                             local worldDist = math.sqrt(distSq)
                             local inFOV = false
@@ -10848,27 +16828,42 @@ local function GetClosestPlayer()
                                 continue
                             end
                             if config.SA2_Wallcheck then
-                                local cacheKey
-                                if isPlayer then
-                                    cacheKey = "player_" .. tostring(p.UserId) .. "_" .. tostring(config.funcs.effRange(config.SA2_TargetRange))
-                                else
-                                    cacheKey = "npc_" .. tostring(p) .. "_" .. tostring(config.funcs.effRange(config.SA2_TargetRange))
+                                local km = keyMemo[p]
+                                if not km or km.r ~= rangeNow then
+                                    km = km or {}
+                                    km.r = rangeNow
+                                    if isPlayer then
+                                        km.k = "player_" .. tostring(p.UserId) .. "_" .. tostring(rangeNow)
+                                    else
+                                        km.k = "npc_" .. tostring(p) .. "_" .. tostring(rangeNow)
+                                    end
+                                    keyMemo[p] = km
                                 end
+                                local cacheKey = km.k
                                 local cached = config.varibz.sa2dump.cache[cacheKey]
                                 local visible = false
                                 if cached and (currentTime - cached.time) < (cached.ttl or 0.2) then
                                     visible = cached.visible
                                 else
-                                    visible = IsPlayerVisible(p, config.funcs.effRange(config.SA2_TargetRange))
-                                    local jt = 0.15 + math.random() * 0.15
-                                    if cached then
-                                        cached.visible, cached.time, cached.ttl = visible, currentTime, jt
+                                    local isCur = (p == config.SA2_currentTarget)
+                                    if rayLeft > 0 or isCur or ncand <= 4 then
+                                        if not isCur then rayLeft = rayLeft - 1 end
+                                        rayUsed = rayUsed + 1
+                                        visible = IsPlayerVisible(p, rangeNow)
+                                        local jt = 0.15 + math.random() * 0.15
+                                        if cached then
+                                            cached.visible, cached.time, cached.ttl = visible, currentTime, jt
+                                        else
+                                            config.varibz.sa2dump.cache[cacheKey] = {
+                                                visible = visible,
+                                                time = currentTime,
+                                                ttl = jt
+                                            }
+                                        end
+                                    elseif cached and (currentTime - cached.time) < 2 then
+                                        visible = cached.visible
                                     else
-                                        config.varibz.sa2dump.cache[cacheKey] = {
-                                            visible = visible,
-                                            time = currentTime,
-                                            ttl = jt
-                                        }
+                                        visible = false
                                     end
                                 end
                                 if not visible then
@@ -10898,25 +16893,28 @@ local function GetClosestPlayer()
             validPlayers[p] = false
         end
     end
+    config.varibz.sa2Rot = rot + math.max(rayUsed, 1)
     if playerCount == 0 then
         config.SA2_currentTarget = nil
         return nil
     end
     bestTarget = config.Priority.resolve("sa2", targetMode, seenMode and "Closest To Crosshair" or "Closest", seenMode and config.SA2_currentTarget or nil)
-    local aliveIds = config.varibz.sa2dump.aliveIds
-    if not aliveIds then aliveIds = {}; config.varibz.sa2dump.aliveIds = aliveIds end
-    table.clear(aliveIds)
-    for p, valid in pairs(validPlayers) do
-        if valid == true and p.ClassName == "Player" then aliveIds[tostring(p.UserId)] = true end
-    end
-    local sd = config.varibz.sa2dump
-    for cacheKey in pairs(sd.data) do
-        local playerId = cacheKey:match("^player_(%d+)")
-        if playerId and not aliveIds[playerId] then sd.data[cacheKey] = nil end
-    end
-    for cacheKey in pairs(sd.cache) do
-        local playerId = cacheKey:match("^player_(%d+)")
-        if playerId and not aliveIds[playerId] then sd.cache[cacheKey] = nil end
+    if didSweep then
+        local aliveIds = config.varibz.sa2dump.aliveIds
+        if not aliveIds then aliveIds = {}; config.varibz.sa2dump.aliveIds = aliveIds end
+        table.clear(aliveIds)
+        for p, valid in pairs(validPlayers) do
+            if valid == true and p.ClassName == "Player" then aliveIds[tostring(p.UserId)] = true end
+        end
+        local sd = config.varibz.sa2dump
+        for cacheKey in pairs(sd.data) do
+            local playerId = cacheKey:match("^player_(%d+)")
+            if playerId and not aliveIds[playerId] then sd.data[cacheKey] = nil end
+        end
+        for cacheKey in pairs(sd.cache) do
+            local playerId = cacheKey:match("^player_(%d+)")
+            if playerId and not aliveIds[playerId] then sd.cache[cacheKey] = nil end
+        end
     end
     if bestTarget then
         if seenMode and bestTarget ~= config.SA2_currentTarget then
@@ -11182,11 +17180,6 @@ local function predictthatpos(targetPart, velocityOverride)
     return pos + ((velocityOverride or targetPart.Velocity) * predTime)
 end
 
---so this whole time pcalls were causing lag (apparently... & didn't even know... mb)
-if callmyoldname and config.Compat.ok("SilentAim (Hook)") then
-    hookmetamethod(game, "__namecall", callmyoldname)
-    callmyoldname = nil
-end
 --WILL THIS FIX FREEZE/CRASH ON LOAD... IDK????
 local function mouse()
     local errrrrr = false
@@ -11250,6 +17243,8 @@ local function mouse()
     end
 end
 config.funcs.sa2CFrameCam = function()
+    local syncHook = config.funcs.sa2HookSync
+    if syncHook then syncHook() end
     local cam = config.varibz.sa2cam
     if not cam then
         cam = { on = false }
@@ -11322,13 +17317,12 @@ config.funcs.sa2CFrameCam = function()
     end
 end
 
-callmyoldname = (function()
+(function()
     if not config.Compat.ok("SilentAim (Hook)") then
         config.funcs.Grint("SilentAim", "hooks unavailable, CFrameCam & Hitbox still work :3")
         return nil
     end
-    local old
-    local gncm, ccaller = getnamecallmethod, checkcaller
+    local ccaller = checkcaller
     local typeof_, rawget_, unpack_, pack_, tclone_, select_ = typeof, rawget, unpack, table.pack, table.clone, select
     local type_, pairs_, ipairs_ = type, pairs, ipairs
     local lower_, find_, random_ = string.lower, string.find, math.random
@@ -11350,9 +17344,9 @@ callmyoldname = (function()
     local TV_ORG = set("origin", "start", "startposition")
     local KEY_DIR2 = set("direction", "lookvector")
     local WB_KEYS = set("hitthroughwall", "ignorewalls", "wallbang", "penetrate")
-    local defnames = {"hit", "bullet", "projectile", "hitscan"}
+    local defnames = config.defaultRemoteNames
     local lastMethods, fRay, fFire, fInvoke = nil, false, false, false
-    local lastNames, lowerNames = nil, nil
+    local lastNames, lowerNames, nameMatch = nil, nil, {}
     local function refreshMethods(methods)
         lastMethods = methods
         fRay, fFire, fInvoke = false, false, false
@@ -11368,6 +17362,7 @@ callmyoldname = (function()
         lastNames = names
         local src = (type_(names) == "table" and #names > 0) and names or defnames
         lowerNames = {}
+        nameMatch = {}
         for i = 1, #src do
             lowerNames[i] = lower_(tostring(src[i]))
         end
@@ -11512,11 +17507,10 @@ callmyoldname = (function()
         return val
     end
 
-    old = hookmetamethod(game, "__namecall", config.Compat.ncc(function(...)
+    config.funcs.hookMgr.sa = function(old, method, ...)
         if not config.SA2_Enabled or config.varibz.respawnLock then
             return old(...)
         end
-        local method = gncm()
         if method ~= "Raycast" and method ~= "FireServer" and method ~= "InvokeServer" then
             return old(...)
         end
@@ -11545,12 +17539,16 @@ callmyoldname = (function()
             local names = config.customRemoteNames
             if names ~= lastNames then refreshNames(names) end
             local selfName = lower_(self.Name)
-            local matched = false
-            for i = 1, #lowerNames do
-                if find_(selfName, lowerNames[i], 1, true) then
-                    matched = true
-                    break
+            local matched = nameMatch[selfName]
+            if matched == nil then
+                matched = false
+                for i = 1, #lowerNames do
+                    if find_(selfName, lowerNames[i], 1, true) then
+                        matched = true
+                        break
+                    end
                 end
+                nameMatch[selfName] = matched
             end
             if not matched then return old(...) end
         end
@@ -11630,8 +17628,26 @@ callmyoldname = (function()
             end
         end
         return old(unpack_(args, 1, n))
-    end))
-    return old
+    end
+    config.funcs.sa2HookSync = function()
+        local M = config.funcs.hookMgr
+        local want = false
+        if config.SA2_Enabled then
+            local ms = config.SA2_AimMethods
+            if ms then
+                for i = 1, #ms do
+                    local m = ms[i]
+                    if m == "Raycast" or m == "FireServer" or m == "InvokeServer" then want = true break end
+                end
+            end
+        end
+        if want ~= M.saWant then
+            M.saWant = want
+            M.sync()
+        elseif want and not M.installed then
+            M.sync()
+        end
+    end
 end)()
 function __e7qYcsEyhseg()
     local cache = config.varibz.sa2dump.cache
@@ -11653,10 +17669,11 @@ function __e7qYcsEyhseg()
     local refresh = config.varibz.sa2RefreshHook
     if refresh then refresh() end
 end
-ScreenGui.Name = rngifynames.instname("sa2_fov_gui")
+ScreenGui.Name = config.rngifynames.instname("sa2_fov_gui")
 ScreenGui.Parent = excusemesir.CoreGui
+config.varibz.sa2FovGui = ScreenGui
 ScreenGui.IgnoreGuiInset = true
-CircleFrame.Name = rngifynames.instname("sa2_fov")
+CircleFrame.Name = config.rngifynames.instname("sa2_fov")
 CircleFrame.Parent = ScreenGui
 CircleFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 CircleFrame.BackgroundColor3 = config.SA2_FovColor
@@ -11677,7 +17694,7 @@ config.funcs.HB("sa2FovCircle", 0, function()
     if config.SA2_Enabled and config.SA2_FovVisible and not config.SA2_ThreeSixtyMode then
         local viewportSize = Camera.ViewportSize
         if viewportSize.X == 0 then return end
-        local screenCenter = config.getFovCenter(viewportSize)
+        local screenCenter = config.fovTree.pos.sa2 or config.getFovCenter(viewportSize)
         local st = config.varibz.sa2fov
         if not st then
             st = {}
@@ -11687,7 +17704,7 @@ config.funcs.HB("sa2FovCircle", 0, function()
             CircleFrame.Visible = true
             st.vis = true
         end
-        local cx, cy, r = screenCenter.X, screenCenter.Y, config.SA2_FovRadius
+        local cx, cy, r = screenCenter.X, screenCenter.Y, config.snapPx(config.SA2_FovRadius or 0)
         if cx ~= st.cx or cy ~= st.cy then
             CircleFrame.Position = UDim2.new(0, cx, 0, cy)
             st.cx, st.cy = cx, cy
@@ -11752,7 +17769,7 @@ do
         if AR.nextStand and now < AR.nextStand then return end
         AR.nextStand = now + 0.1
         standFilter[1] = char
-        local res = config.funcs.raycat(root.Position, Vector3.new(0, -(hum.HipHeight + root.Size.Y * 0.5 + 3), 0), standFilter, true, "autorespawn")
+        local res = config.funcs.raykitty(root.Position, Vector3.new(0, -(hum.HipHeight + root.Size.Y * 0.5 + 3), 0), standFilter, true)
         local part = res and res.Instance
         if not part then return end
         local model = part:FindFirstAncestorOfClass("Model")
@@ -11776,7 +17793,7 @@ do
             if part and part.Parent then
                 local cf = part.CFrame * e.rel
                 standFilter[1] = char
-                local res = config.funcs.raycat(cf.Position + Vector3.new(0, e.height + 4, 0), Vector3.new(0, -(e.height + 12), 0), standFilter, true, "autorespawn")
+                local res = config.funcs.raykitty(cf.Position + Vector3.new(0, e.height + 4, 0), Vector3.new(0, -(e.height + 12), 0), standFilter, true)
                 if res and res.Instance == part then
                     local target = CFrame.new(res.Position + res.Normal * (e.height + 1)) * (cf - cf.Position)
                     if isSafe(target) then
@@ -11799,7 +17816,7 @@ do
     local function getPart()
         if AR.part and AR.part.Parent then return AR.part end
         local part = Instance.new("Part")
-        part.Name = rngifynames.instname("sa2_part")
+        part.Name = config.rngifynames.instname("sa2_part")
         part.Anchored = true
         part.Transparency = 1
         part.CanCollide = false
@@ -12090,6 +18107,69 @@ excusemesir.Players.LocalPlayer.Idled:Connect(function()
         excusemesir.VirtualUser:ClickButton2(Vector2.new())
     end
 end)
+do
+    local UIS = excusemesir.UserInputService
+    local RS = excusemesir.RunService
+    local S = { last = os.clock(), saving = false, rendered = false, capped = false, oldCap = nil }
+    config.state.afkSaver = S
+    local function touch() S.last = os.clock() end
+    local conns = {}
+    for _, ev in ipairs({ UIS.InputBegan, UIS.InputChanged, UIS.TouchStarted, UIS.TouchMoved }) do
+        conns[#conns + 1] = ev:Connect(touch)
+    end
+    local function has(name)
+        for _, m in ipairs(config.antiafkModes or {}) do
+            if m == name then return true end
+        end
+        return false
+    end
+    local function wake()
+        if not S.saving then return end
+        S.saving = false
+        S.wokeAt = os.clock()
+        if S.rendered then
+            S.rendered = false
+            pcall(function() RS:Set3dRenderingEnabled(true) end)
+        end
+        if S.capped then
+            S.capped = false
+            if setfpscap then pcall(setfpscap, S.oldCap or 60) end
+        end
+        config.funcs.Grint("AntiAfk", "you're back, waking up")
+    end
+    local function sleep()
+        S.saving = true
+        if has("Disable 3D Rendering") then
+            S.rendered = pcall(function() RS:Set3dRenderingEnabled(false) end)
+        end
+        if has("Lower FPS Cap") and setfpscap then
+            S.oldCap = (getfpscap and tonumber(getfpscap())) or 60
+            if S.oldCap <= 0 then S.oldCap = 60 end
+            S.capped = pcall(setfpscap, 10)
+        end
+        config.funcs.Grint("AntiAfk", "idle, saving gpu")
+    end
+    config.funcs.task_("afkSaverLoop", function()
+        config.taskReg.afkSaverLoop = "loop"
+        while not config.state.gravelUnloaded do
+            if Gloader.active and not S.saving then
+                S.last = os.clock()
+                task.wait(0.5)
+                continue
+            end
+            local want = config.antiafk and config.antiafkSaver ~= false
+            local idleSec = math.max(tonumber(config.antiafkIdleSec) or 120, 15)
+            if want and not S.saving and os.clock() - S.last >= idleSec then
+                sleep()
+            elseif S.saving and (not want or os.clock() - S.last < 2) then
+                wake()
+            end
+            task.wait(S.saving and 0.5 or 2)
+        end
+        for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+        wake()
+    end)
+end
 
 function config.funcs.dothethangcframe()
     local Players = excusemesir.Players
@@ -12132,24 +18212,7 @@ function config.funcs.dothethangcframe()
         local humanoid = model:FindFirstChildOfClass("Humanoid")
         if not humanoid or humanoid.Health <= 0 then return false end
         if not (model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head")) then return false end
-        if config.specificTeamTarget then
-            return config.funcs.isInSpecificTeam(model)
-        end
-        if config.masterTeamTarget == "All" then
-            return true
-        elseif config.masterTeamTarget == "Enemies" then
-            return true
-        elseif config.masterTeamTarget == "Teams" then
-            local npcTeam = model:FindFirstChild("Team")
-            if npcTeam and npcTeam:IsA("ObjectValue") and npcTeam.Value then
-                local localTeam = excusemesir.Players.LocalPlayer.Team
-                if localTeam then
-                    return localTeam == npcTeam.Value
-                end
-            end
-            return false
-        end
-        return true
+        return config.funcs.npcTeamMatches(model)
     end
 
     local function GetNearestTarget()
@@ -12173,7 +18236,7 @@ function config.funcs.dothethangcframe()
                 then
                     local humanoid = plr.Character:FindFirstChildOfClass("Humanoid")
                     if humanoid and humanoid.Health > 0 then
-                        if not config.ignoreForcefield or not config.funcs.hasForcefield(plr.Character) then
+                        if (not config.ignoreForcefield or not config.funcs.hasForcefield(plr.Character)) and not config.funcs.isTranslucent(plr.Character) then
                             local targetRoot = plr.Character:FindFirstChild("HumanoidRootPart")
                             if targetRoot then
                                 local distance = (localRoot.Position - targetRoot.Position).Magnitude
@@ -12198,7 +18261,7 @@ function config.funcs.dothethangcframe()
                     if rootPart then
                         local humanoid = obj:FindFirstChildOfClass("Humanoid")
                         if humanoid and humanoid.Health > 0 then
-                            if not config.ignoreForcefield or not config.funcs.hasForcefield(obj) then
+                            if (not config.ignoreForcefield or not config.funcs.hasForcefield(obj)) and not config.funcs.isTranslucent(obj) then
                                 local distance = (localRoot.Position - rootPart.Position).Magnitude
                                 if distance < nearestDistance then
                                     nearestDistance = distance
@@ -12608,6 +18671,367 @@ excusemesir.Players.LocalPlayer.CharacterAdded:Connect(function()
     end
 end)
 
+do
+    local nv = { ht = {}, hc = {}, head = 1, tail = 0, gt = {}, gc = {}, gh = 1, gl = 0 }
+    function config.funcs.netVisStyle()
+        local model = nv.part
+        if not model or not model.Parent or not nv.gparts then return end
+        local vis = config.netVis
+        local col = vis.color or Color3.fromRGB(0, 170, 255)
+        local tr = nv.ghostHidden and 1 or (vis.transparency or 0.5)
+        local mat = (config.materials and config.materials[vis.material]) or Enum.Material.Neon
+        for _, g in pairs(nv.gparts) do
+            g.Color = col
+            g.Transparency = tr
+            g.Material = mat
+        end
+    end
+    local RS = excusemesir.RunService
+    local function delayMs()
+        if not config.faknet or not config.networkDelayEnabled then return 0 end
+        return math.clamp(tonumber(config.networkDelay) or 0, 0, 50000)
+    end
+    local function restore()
+        local old = nv.dold
+        if not old then return end
+        local root = nv.droot
+        nv.dold, nv.droot = nil, nil
+        if root and root.Parent then root.CFrame = old end
+    end
+    function config.funcs.netUndo(v)
+        local old, root = nv.dold, nv.droot
+        if not (old and root and root.Parent) then return v end
+        local t = old * root.CFrame:Inverse()
+        if typeof(v) == "Vector3" then return t * v end
+        return t * v
+    end
+    local function hideVisual()
+        local part = nv.part
+        nv.part, nv.gparts, nv.ghostHidden = nil, nil, nil
+        if part then pcall(part.Destroy, part) end
+    end
+    function config.funcs.netVisStop()
+        for _, k in ipairs({ "sim", "pre" }) do
+            local c = nv[k]
+            nv[k] = nil
+            if c then pcall(function() c:Disconnect() end) end
+        end
+        if nv.key then
+            pcall(RS.UnbindFromRenderStep, RS, nv.key)
+            nv.key = nil
+        end
+        restore()
+        hideVisual()
+        table.clear(nv.ht)
+        table.clear(nv.hc)
+        table.clear(nv.gt)
+        table.clear(nv.gc)
+        nv.gh, nv.gl, nv.pingS = 1, 0, nil
+        nv.head, nv.tail, nv.char = 1, 0, nil
+    end
+    local function makePart(char)
+        local model = Instance.new("Model")
+        model.Name = config.rngifynames.instname("netvis")
+        local map = {}
+        for _, src in ipairs(char:GetChildren()) do
+            if src:IsA("BasePart") and src.Name ~= "HumanoidRootPart" then
+                local g = Instance.new("Part")
+                g.Name = config.rngifynames.instname("netvis_part")
+                g.Anchored = true
+                g.CanCollide = false
+                g.CanQuery = false
+                g.CanTouch = false
+                g.CastShadow = false
+                g.Massless = true
+                g.Size = src.Size + Vector3.new(0.06, 0.06, 0.06)
+                g.Parent = model
+                map[src] = g
+            end
+        end
+        model.Parent = excusemesir.Workspace
+        nv.part = model
+        nv.gparts = map
+        nv.char = char
+        config.funcs.netVisStyle()
+        return model
+    end
+    local pingpong, shaking, shakingness = 1, 0.05, 0.045
+    local function pingTarget()
+        local ok, ms = pcall(function() return config.funcs.ping.get() end)
+        if not ok or type(ms) ~= "number" or ms ~= ms then return 0 end
+        return math.clamp(ms, 0, 2000) / 1000 * pingpong
+    end
+    local function shakeOffset(root, now)
+        if now - (nv.shT or 0) >= shaking then
+            nv.shT = now
+            nv.shR = math.random() * 2 - 1
+        end
+        local v = root.AssemblyLinearVelocity
+        return Vector3.new(v.X, v.Y * 0.5, v.Z) * (shakingness * (nv.shR or 0))
+    end
+    local function ghostAt(now, pd, cur)
+        local t, c = nv.gt, nv.gc
+        local tail = nv.gl + 1
+        t[tail] = now
+        c[tail] = cur or false
+        local head = nv.gh
+        local cutoff = now - pd
+        while head < tail and t[head + 1] <= cutoff do head += 1 end
+        if head > 128 then
+            local live = tail - head + 1
+            table.move(t, head, tail, 1)
+            table.move(c, head, tail, 1)
+            for i = live + 1, tail do t[i] = nil c[i] = nil end
+            head, tail = 1, live
+        end
+        nv.gh, nv.gl = head, tail
+        local a, b = c[head], c[head + 1]
+        if a and b and head < tail and t[head] <= cutoff then
+            local k = (cutoff - t[head]) / math.max(t[head + 1] - t[head], 1e-4)
+            return a:Lerp(b, math.clamp(k, 0, 1))
+        end
+        return a or nil
+    end
+    local function step()
+        local char = localPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        local base = nv.dold or root.CFrame
+        local now = os.clock()
+        local delay = delayMs() / 1000
+        local delayed = base
+        if delay > 0 then
+            local ht, hc = nv.ht, nv.hc
+            local tail = nv.tail + 1
+            ht[tail] = now
+            hc[tail] = base
+            local head = nv.head
+            local cutoff = now - delay
+            while head < tail and ht[head + 1] <= cutoff do head += 1 end
+            if head > 128 then
+                local live = tail - head + 1
+                table.move(ht, head, tail, 1)
+                table.move(hc, head, tail, 1)
+                for i = live + 1, tail do ht[i] = nil hc[i] = nil end
+                head, tail = 1, live
+            end
+            nv.head, nv.tail = head, tail
+            delayed = hc[head]
+        elseif nv.tail ~= 0 then
+            table.clear(nv.ht)
+            table.clear(nv.hc)
+            nv.head, nv.tail = 1, 0
+        end
+        local shown = delayed
+        local seated = false
+        local hide = config.hideMe and config.faknet and (
+            (config.desync and config.desyncMethod == "PostSimulation")
+            or (config.fakePing and config.fakePingMethod == "PostSimulation" and nv.pcf ~= nil)
+        ) and true or false
+        local post = (not hide) and config.desyncPost and config.desyncActive and config.desyncSavedCFrame
+        local stut = (not hide) and (not post) and nv.pcf
+        if hide then
+            shown = nil
+            seated = true
+        elseif post then
+            shown = post
+            seated = true
+        elseif stut then
+            shown = stut
+            seated = true
+        elseif config.desyncActive and config.desyncSavedCFrame then
+            shown = config.desyncSavedCFrame
+            seated = true
+        elseif nv.fcf then
+            shown = nv.fcf
+            seated = true
+        end
+        local gshown = shown
+        if config.netVis.enabled then
+            if shown and (post or stut or (delay > 0 and not seated)) then
+                shown = shown + shakeOffset(root, now)
+            end
+            local pt = pingTarget()
+            nv.pingS = nv.pingS and (nv.pingS + (pt - nv.pingS) * 0.05) or pt
+            local pd = nv.pingS
+            if pd > 0.001 then
+                gshown = ghostAt(now, pd, shown)
+            else
+                if nv.gl ~= 0 then
+                    table.clear(nv.gt)
+                    table.clear(nv.gc)
+                    nv.gh, nv.gl = 1, 0
+                end
+                gshown = shown
+            end
+        end
+        if config.netVis.enabled and gshown then
+            if not nv.part or not nv.part.Parent or nv.char ~= char then
+                hideVisual()
+                makePart(char)
+            end
+            local inv = base:Inverse()
+            for src, g in pairs(nv.gparts) do
+                if src.Parent then
+                    g.CFrame = gshown * (inv * src.CFrame)
+                end
+            end
+            local hideGhost = false
+            local cam = excusemesir.Workspace.CurrentCamera
+            local head = char:FindFirstChild("Head")
+            if cam and head and (cam.CFrame.Position - head.Position).Magnitude < 1.5 then
+                hideGhost = (gshown.Position - base.Position).Magnitude < 2
+            end
+            if hideGhost ~= (nv.ghostHidden or false) then
+                nv.ghostHidden = hideGhost
+                config.funcs.netVisStyle()
+            end
+        elseif nv.part then
+            hideVisual()
+        end
+        if not hide then nv.hideDepth = nil end
+        if hide then
+            nv.dold, nv.droot = base, root
+            if config.hideMethod == "UnderSync" then
+                local minY = (excusemesir.Workspace.FallenPartsDestroyHeight or -500) + 10
+                local depth = nv.hideDepth
+                if not depth then
+                    depth = math.clamp(base.Position.Y - minY, 8, 150)
+                    nv.hideDepth = depth
+                end
+                local y = math.max(base.Position.Y - depth, minY)
+                root.CFrame = base + Vector3.new(0, y - base.Position.Y, 0)
+            else
+                root.CFrame = base + Vector3.new(100000, 0, 100000)
+            end
+            nv.syncUntil = now + 1.5
+            nv.posOverridden = true
+        elseif post or stut then
+            nv.dold, nv.droot = base, root
+            root.CFrame = post or stut
+            nv.syncUntil = now + 1.5
+            nv.posOverridden = true
+        elseif not seated and delay > 0 and delayed ~= base then
+            nv.dold, nv.droot = base, root
+            root.CFrame = delayed
+            nv.syncUntil = now + 1.5
+            nv.posOverridden = true
+        elseif not seated and delay > 0 and nv.syncUntil and now < nv.syncUntil then
+            nv.nudge = -(nv.nudge or 0.003)
+            nv.dold, nv.droot = base, root
+            root.CFrame = base * CFrame.new(nv.nudge, 0, 0)
+            nv.posOverridden = true
+        else
+            restore()
+            nv.posOverridden = false
+        end
+    end
+    function config.funcs.netVisRefresh()
+        local delayOn = delayMs() > 0
+        local postOn = (config.desyncPost and config.desyncActive) or (config.hideMe and config.faknet and config.desync and config.desyncMethod == "PostSimulation")
+            or (config.faknet and config.fakePing and config.fakePingMethod ~= "Seat&Weld")
+        local visOn = config.netVis.enabled and true or false
+        if not (delayOn or visOn or postOn) then
+            config.funcs.netVisStop()
+            return
+        end
+        if not nv.sim then
+            nv.errd = nil
+            nv.sim = RS.PostSimulation:Connect(function()
+                local ok, err = pcall(step)
+                if not ok and not nv.errd then
+                    nv.errd = true
+                    if config.funcs.Gerror then config.funcs.Gerror("NetDelay", err) end
+                end
+            end)
+            nv.pre = RS.PreSimulation:Connect(restore)
+            nv.key = excusemesir.HttpService:GenerateGUID(false)
+            RS:BindToRenderStep(nv.key, Enum.RenderPriority.First.Value, restore)
+        end
+        if not visOn then hideVisual() end
+    end
+
+    local function dropSeat(seat)
+        if seat then pcall(seat.Destroy, seat) end
+        if nv.fseat == seat then nv.fseat, nv.fcf = nil, nil end
+    end
+    function config.funcs.fakePingSet(on)
+        config.fakePing = on and true or false
+        nv.fgen = (nv.fgen or 0) + 1
+        nv.pcf = nil
+        dropSeat(nv.fseat)
+        pcall(config.funcs.netVisRefresh)
+        if config.funcs.desyncMethodApply then pcall(config.funcs.desyncMethodApply) end
+        if not config.fakePing then return end
+        local gen = nv.fgen
+        task.spawn(function()
+            while config.fakePing and nv.fgen == gen do
+                task.wait(0.5 + math.random())
+                if not (config.fakePing and nv.fgen == gen) then break end
+                if not config.faknet then continue end
+                local char = localPlayer.Character
+                local torso = char and (char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                if torso and root and not config.desyncActive and config.fakePingMethod ~= "Seat&Weld" then
+                    nv.pcf = root.CFrame
+                    local ms = math.max(50, tonumber(config.fakePingMs) or 420)
+                    task.wait(ms * (0.5 + math.random() * 0.5) / 1000)
+                    if nv.fgen == gen then nv.pcf = nil end
+                elseif torso and root and not config.desyncActive then
+                    local seat = Instance.new("Seat")
+                    seat.Name = config.rngifynames.instname("fakeping_seat")
+                    seat.Anchored = false
+                    seat.CanCollide = false
+                    seat.CanQuery = false
+                    seat.CanTouch = false
+                    seat.Disabled = true
+                    seat.Transparency = 1
+                    seat.Size = Vector3.new(2, 1, 1)
+                    seat.CFrame = torso.CFrame
+                    seat.Parent = excusemesir.Workspace
+                    local weld = Instance.new("Weld")
+                    weld.Name = config.rngifynames.instname("fakeping_weld")
+                    weld.Part0 = seat
+                    weld.Part1 = torso
+                    weld.Parent = seat
+                    nv.fseat, nv.fcf = seat, root.CFrame
+                    local ms = math.max(50, tonumber(config.fakePingMs) or 420)
+                    task.wait(ms * (0.5 + math.random() * 0.5) / 1000)
+                    dropSeat(seat)
+                end
+            end
+        end)
+    end
+    local arConn, arSign = nil, 1
+    local function arStep()
+        if not (config.faknet and config.autoReplication) then return end
+        if config.varibz.banishDsActive then return end
+        if not nv.posOverridden then return end
+        local char = localPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local root = hum and hum.RootPart
+        if not hum or not root or not root.Parent then return end
+        if hum.Health <= 0 or hum.Sit then return end
+        if hum.MoveDirection.Magnitude > 0.05 then return end
+        arSign = -arSign
+        root.CFrame = root.CFrame * CFrame.new(0.03 * arSign, 0, 0)
+    end
+    function config.funcs.autoReplicationSet(v)
+        config.autoReplication = v and true or false
+        if config.autoReplication then
+            if not arConn then
+                arConn = excusemesir.RunService.PreSimulation:Connect(function()
+                    pcall(arStep)
+                end)
+            end
+        elseif arConn then
+            pcall(function() arConn:Disconnect() end)
+            arConn = nil
+        end
+    end
+    if config.autoReplication ~= false then config.funcs.autoReplicationSet(true) end
+end
+
 function config.funcs.ineednextgenrep(state)
     if state then
         local char = localPlayer.Character
@@ -12637,63 +19061,47 @@ function config.funcs.ineednextgenrep(state)
             })
             return false
         end
+        if config.desyncMethod == "PostSimulation" then
+            config.desyncPost = true
+            config.desyncSavedCFrame = root.CFrame
+            config.desyncActive = true
+            pcall(config.funcs.netVisRefresh)
+            return true
+        end
+        config.desyncPost = false
         config.desyncSavedCFrame = root.CFrame
         local hiddenPos = Vector3.new(root.Position.X, root.Position.Y + 0, root.Position.Z)
         config.desyncHiddenPos = hiddenPos
         char:MoveTo(hiddenPos)
         task.wait()
         config.desyncSeat = Instance.new("Seat")
-        config.desyncSeat.Name = rngifynames.instname("desync_seat")
+        config.desyncSeat.Name = config.rngifynames.instname("desync_seat")
         config.desyncSeat.Anchored = false
         config.desyncSeat.CanCollide = false
+        config.desyncSeat.Disabled = true
         config.desyncSeat.Transparency = 1
         config.desyncSeat.Size = Vector3.new(2, 1, 1)
         config.desyncSeat.Position = hiddenPos
         config.desyncSeat.Parent = excusemesir.Workspace
         config.desyncWeld = Instance.new("Weld")
-        config.desyncWeld.Name = rngifynames.instname("desync_weld")
+        config.desyncWeld.Name = config.rngifynames.instname("desync_weld")
         config.desyncWeld.Part0 = config.desyncSeat
         config.desyncWeld.Part1 = torso
         config.desyncWeld.Parent = config.desyncSeat
         task.wait()
         config.desyncSeat.CFrame = config.desyncSavedCFrame
-        local trans = config.desyncTransparency or 0.5
-        for _, part in pairs(char:GetDescendants()) do
-            if part:IsA("BasePart") or part:IsA("Decal") then
-                if part.Name ~= "HumanoidRootPart" then
-                    pcall(function() part.Transparency = trans end)
-                end
-            end
-        end
         if config.desyncLoop then
             config.desyncLoop:Disconnect()
         end
-        local desyncAcc = 0
-        config.desyncLoop = config.funcs.HB("desync", 0, function(dt)
-            if not config.desyncActive then return end
-            desyncAcc = desyncAcc + dt
-            if desyncAcc < 0.25 then return end
-            desyncAcc = 0
-            if config.desyncSeat and config.desyncSeat.Parent then
-                local c = localPlayer.Character
-                if c then
-                    for _, part in pairs(c:GetDescendants()) do
-                        if (part:IsA("BasePart") or part:IsA("Decal")) and part.Name ~= "HumanoidRootPart" then
-                            if part.Transparency < (config.desyncTransparency or 0.5) - 0.05 then
-                                pcall(function() part.Transparency = config.desyncTransparency or 0.5 end)
-                            end
-                        end
-                    end
-                end
-            end
-        end)
         if config.desyncCleanupLoop then
             config.desyncCleanupLoop = nil
         end
+        config.desyncGen = (config.desyncGen or 0) + 1
+        local desyncGen = config.desyncGen
         config.desyncCleanupLoop = task.defer(function()
-            while config.desyncActive do
+            while config.desyncActive and desyncGen == config.desyncGen do
                 task.wait(0.5)
-                if config.desyncActive and (not config.desyncSeat or not config.desyncSeat.Parent) then
+                if config.desyncActive and desyncGen == config.desyncGen and (not config.desyncSeat or not config.desyncSeat.Parent) then
                     local char = localPlayer.Character
                     if not char then continue end
                     local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
@@ -12701,15 +19109,16 @@ function config.funcs.ineednextgenrep(state)
                     if not root or not torso then continue end
                     
                     config.desyncSeat = Instance.new("Seat")
-                    config.desyncSeat.Name = rngifynames.instname("desync_seat")
+                    config.desyncSeat.Name = config.rngifynames.instname("desync_seat")
                     config.desyncSeat.Anchored = false
                     config.desyncSeat.CanCollide = false
+        config.desyncSeat.Disabled = true
                     config.desyncSeat.Transparency = 1
                     config.desyncSeat.Size = Vector3.new(2, 1, 1)
-                    config.desyncSeat.Position = config.desyncHiddenPos or Vector3.new(0, 100000, 0)
+                    config.desyncSeat.CFrame = torso.CFrame
                     config.desyncSeat.Parent = excusemesir.Workspace
                     config.desyncWeld = Instance.new("Weld")
-                    config.desyncWeld.Name = rngifynames.instname("desync_weld")
+                    config.desyncWeld.Name = config.rngifynames.instname("desync_weld")
                     config.desyncWeld.Part0 = config.desyncSeat
                     config.desyncWeld.Part1 = torso
                     config.desyncWeld.Parent = config.desyncSeat
@@ -12718,9 +19127,14 @@ function config.funcs.ineednextgenrep(state)
         end)
         
         config.desyncActive = true
+        pcall(config.funcs.netVisRefresh)
         return true
         
     else
+        local wasPost = config.desyncPost
+        config.desyncPost = false
+        config.desyncActive = false
+        config.desyncGen = (config.desyncGen or 0) + 1
         local char = localPlayer.Character
         local currentVisualPos = nil
         if char then
@@ -12742,16 +19156,10 @@ function config.funcs.ineednextgenrep(state)
         end
         config.desyncSeat = nil
         config.desyncWeld = nil
-        if char then
-            for _, part in pairs(char:GetDescendants()) do
-                if part:IsA("BasePart") or part:IsA("Decal") then
-                    if part.Name ~= "HumanoidRootPart" then
-                        pcall(function() part.Transparency = 0 end)
-                    end
-                end
-            end
-        end
-        if currentVisualPos and char then
+        pcall(function()
+            for _, o in ipairs(config.rngifynames.findAll(excusemesir.Workspace, "desync_seat")) do pcall(o.Destroy, o) end
+        end)
+        if currentVisualPos and char and not wasPost then
             task.wait(0.1)
             pcall(function()
                 char:PivotTo(currentVisualPos)
@@ -12760,11 +19168,46 @@ function config.funcs.ineednextgenrep(state)
                 char:MoveTo(currentVisualPos.Position)
             end)
         end
-        
         config.desyncActive = false
         config.desyncSavedCFrame = nil
+        pcall(config.funcs.netVisRefresh)
         return true
     end
+end
+function config.funcs.faknetSet(v)
+    v = v and true or false
+    if config.faknet == v then return end
+    local wasEff = (config.faknet and config.desync) and true or false
+    config.faknet = v
+    local nowEff = (config.faknet and config.desync) and true or false
+    if wasEff ~= nowEff then
+        config.varibz.lastDesync = nowEff
+        task.spawn(config.funcs.ineednextgenrep, nowEff)
+    end
+    if config.funcs.fakePingSet then pcall(config.funcs.fakePingSet, config.fakePing) end
+    if config.funcs.desyncMethodApply then pcall(config.funcs.desyncMethodApply) end
+    if config.funcs.netVisRefresh then pcall(config.funcs.netVisRefresh) end
+end
+function config.funcs.desyncMethodApply()
+    local isPost = config.desyncMethod == "PostSimulation"
+    local stutPost = config.fakePingMethod == "PostSimulation"
+    local hideOk = config.faknet and ((config.desync and isPost) or (config.fakePing and stutPost)) and true or false
+    local el = config.hideMeEl
+    if el then
+        pcall(function()
+            el.LockedTitle = (isPost or stutPost) and "Needs FakNet and Desync or Position Stutter turned on" or "Needs ''PostSimulation'' on Desync or Position Stutter"
+            if hideOk then el:Unlock() else el:Lock() end
+        end)
+    end
+    local mel = config.hideMethodEl
+    if mel then pcall(function() if isPost or stutPost then mel:Unlock() else mel:Lock() end end) end
+    if config.desyncActive and (config.desyncPost and true or false) ~= isPost then
+        task.spawn(function()
+            config.funcs.ineednextgenrep(false)
+            config.funcs.ineednextgenrep(true)
+        end)
+    end
+    if config.funcs.netVisRefresh then pcall(config.funcs.netVisRefresh) end
 end
 local function gonextgenrep()
     if not config.desyncActive then return end
@@ -12774,34 +19217,31 @@ local function gonextgenrep()
     local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
     local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
     if not root or not torso then return end
+    if config.desyncPost then
+        config.desyncSavedCFrame = root.CFrame
+        return
+    end
     config.desyncSavedCFrame = root.CFrame
     local hiddenPos = Vector3.new(root.Position.X, root.Position.Y + 0, root.Position.Z)
     config.desyncHiddenPos = hiddenPos
     char:MoveTo(hiddenPos)
     task.wait()
     config.desyncSeat = Instance.new("Seat")
-    config.desyncSeat.Name = rngifynames.instname("desync_seat")
+    config.desyncSeat.Name = config.rngifynames.instname("desync_seat")
     config.desyncSeat.Anchored = false
     config.desyncSeat.CanCollide = false
+        config.desyncSeat.Disabled = true
     config.desyncSeat.Transparency = 1
     config.desyncSeat.Size = Vector3.new(2, 1, 1)
     config.desyncSeat.Position = hiddenPos
     config.desyncSeat.Parent = excusemesir.Workspace
     config.desyncWeld = Instance.new("Weld")
-    config.desyncWeld.Name = rngifynames.instname("desync_weld")
+    config.desyncWeld.Name = config.rngifynames.instname("desync_weld")
     config.desyncWeld.Part0 = config.desyncSeat
     config.desyncWeld.Part1 = torso
     config.desyncWeld.Parent = config.desyncSeat
     task.wait()
     config.desyncSeat.CFrame = config.desyncSavedCFrame
-    local trans = config.desyncTransparency or 0.5
-    for _, part in pairs(char:GetDescendants()) do
-        if part:IsA("BasePart") or part:IsA("Decal") then
-            if part.Name ~= "HumanoidRootPart" then
-                pcall(function() part.Transparency = trans end)
-            end
-        end
-    end
 end
 function config.funcs.nextgenrepre()
     if config.desyncRespawnConnection then
@@ -12952,15 +19392,7 @@ local function getValidAutoFarmTargets()
                         end
                     end
                 elseif typeof(t) == "Instance" and t:IsA("Model") then
-                    local npcTeam = t:FindFirstChild("Team")
-                    if npcTeam and npcTeam:IsA("ObjectValue") and npcTeam.Value then
-                        for _, teamName in ipairs(config.targetedTeams) do
-                            if npcTeam.Value.Name == teamName then
-                                shouldTarget = true
-                                break
-                            end
-                        end
-                    end
+                    shouldTarget = config.funcs.isInSpecificTeam(t)
                 end
             else
                 if typeof(t) == "Instance" and (t:IsA("Player") or t:IsA("Model")) then
@@ -12978,6 +19410,9 @@ local function getValidAutoFarmTargets()
                 if char then
                     humanoid = char:FindFirstChildOfClass("Humanoid")
                     if config.ignoreForcefield and config.funcs.hasForcefield(char) then
+                        shouldTarget = false
+                    end
+                    if config.funcs.isTranslucent(char) then
                         shouldTarget = false
                     end
                 end
@@ -13223,7 +19658,7 @@ local function raycastFromPlayer(player)
     local lookVector = head.CFrame.LookVector
     local rayOrigin = head.Position
     local rayDirection = lookVector * 1000
-    local result = config.funcs.raycat(rayOrigin, rayDirection, ignoreList, false, "antiaim")
+    local result = config.funcs.raycat(rayOrigin, rayDirection, config.ignoreList, false, "antiaim")
     
     if result then
         local hitInstance = result.Instance
@@ -13334,6 +19769,8 @@ local function findClosestEnemy()
                             end
                         end
                     end
+                elseif typeof(t) == "Instance" and t:IsA("Model") then
+                    shouldTarget = config.funcs.isInSpecificTeam(t)
                 end
             else
                 if typeof(t) == "Instance" and (t:IsA("Player") or t:IsA("Model")) then
@@ -13350,6 +19787,9 @@ local function findClosestEnemy()
                 local playerRoot = tgtChar and (tgtChar:FindFirstChild("HumanoidRootPart") or tgtChar:FindFirstChild("Head"))
                 local humanoid = tgtChar and tgtChar:FindFirstChildOfClass("Humanoid")
                 if config.ignoreForcefield and tgtChar and config.funcs.hasForcefield(tgtChar) then
+                    shouldTarget = false
+                end
+                if tgtChar and config.funcs.isTranslucent(tgtChar) then
                     shouldTarget = false
                 end
                 
@@ -13574,15 +20014,13 @@ end
 
 
 function config.funcs.ApplyProximityPrompts()
-    for _, obj in ipairs(config._GetNearbyDescendants()) do
+    config.funcs.eachNearbySliced(function(obj)
         if obj:IsA("ProximityPrompt") then
-            pcall(function()
-                obj.HoldDuration = config.worldProximityHoldDuration or 0
-                obj.MaxActivationDistance = config.worldProximityMaxActivation or 100
-                obj.MaxIndicatorDistance = config.worldProximityMaxIndicator or 100
-            end)
+            obj.HoldDuration = config.worldProximityHoldDuration or 0
+            obj.MaxActivationDistance = config.worldProximityMaxActivation or 100
+            obj.MaxIndicatorDistance = config.worldProximityMaxIndicator or 100
         end
-    end
+    end)
 end
 function config.funcs.ShouldXrayPart(part)
     if not config.worldXrayBlacklist then
@@ -13807,7 +20245,7 @@ function config.funcs.StartLoopFire()
     config.worldLoopFireConnection = config.funcs.task_("loopFireLoop", function()
         while config.worldLoopFireEnabled do
             config.funcs.FireInteractions()
-            task.wait(math.max(config.worldLoopFireInterval or 1, 0.5))
+            task.wait(math.max(config.perf.feat(config.worldLoopFireInterval or 1), 0.5))
         end
         config.worldLoopFireConnection = nil
     end)
@@ -13994,18 +20432,24 @@ do
         tool = nil, name = nil, list = {},
         last = setmetatable({}, { __mode = "k" }),
     }
-    local remotestuf = { "hit", "damage", "attack", "swing", "slash", "stab", "strike", "touch", "hurt", "melee", "punch", "combat" }
+    local remotestuf = config.defaultReachRemotes
     local function isRemoteInstance(d)
         return d:IsA("RemoteEvent") or d:IsA("UnreliableRemoteEvent")
     end
     local function collectRemotes(tool)
-        local want = string.lower(tostring(config.reach.remoteName or ""))
+        local wants = config.funcs.parseNames(config.reach.remoteName)
+        local custom = #wants > 0
         local all, hinted = {}, {}
         local function consider(d)
             if not isRemoteInstance(d) then return end
             local n = string.lower(d.Name)
-            if want ~= "" then
-                if n == want or string.find(n, want, 1, true) then all[#all + 1] = d end
+            if custom then
+                for _, w in ipairs(wants) do
+                    if string.find(n, w, 1, true) then
+                        all[#all + 1] = d
+                        break
+                    end
+                end
                 return
             end
             all[#all + 1] = d
@@ -14017,7 +20461,7 @@ do
             end
         end
         for _, d in ipairs(tool:GetDescendants()) do consider(d) end
-        if want ~= "" and #all == 0 then
+        if custom and #all == 0 then
             for _, d in ipairs(excusemesir.ReplicatedStorage:GetDescendants()) do consider(d) end
         end
         if #hinted > 0 then return hinted end
@@ -14063,7 +20507,7 @@ do
     if config.reach.renderConnection then
         pcall(function() config.reach.renderConnection:Disconnect() end)
     end
-    config.reach.renderConnection = excusemesir.RunService.RenderStepped:Connect(function()
+    config.reach.renderConnection = excusemesir.RunService.Heartbeat:Connect(function()
         local character = excusemesir.Players.LocalPlayer.Character
         local tool = character and character:FindFirstChildOfClass("Tool")
         local handle = tool and (tool:FindFirstChild("Handle") or tool:FindFirstChildOfClass("Part"))
@@ -14178,13 +20622,15 @@ function config.funcs.wallCheckRaw(targetPos, sourcePos, force)
     local now = tick()
     local cache = config.varibz.wallCheckCache
     if not cache then
-        cache = { list = {}, chars = {}, t = 0 }
+        cache = { list = {}, chars = {}, set = {}, skip = setmetatable({}, { __mode = "k" }), t = 0 }
         config.varibz.wallCheckCache = cache
     end
     if now - cache.t > 0.2 then
         local list, chars = cache.list, cache.chars
         table.clear(list)
         table.clear(chars)
+        local set = cache.set
+        table.clear(set)
         local ln, cn = 0, 0
         if localPlayer and localPlayer.Character then
             ln = ln + 1
@@ -14198,6 +20644,7 @@ function config.funcs.wallCheckRaw(targetPos, sourcePos, force)
                 if otherPlayer ~= localPlayer then
                     cn = cn + 1
                     chars[cn] = ch
+                    set[ch] = true
                 end
             end
         end
@@ -14205,6 +20652,7 @@ function config.funcs.wallCheckRaw(targetPos, sourcePos, force)
             if npc and npc.Parent then
                 ln = ln + 1
                 list[ln] = npc
+                set[npc] = true
             end
         end
         for _, proxyPart in pairs(config.proxyHitboxes) do
@@ -14219,39 +20667,61 @@ function config.funcs.wallCheckRaw(targetPos, sourcePos, force)
                 list[ln] = data.part
             end
         end
+        if config.funcs.wallSkipActive() and cache.skip then
+            for p in pairs(cache.skip) do
+                if p.Parent and ln < 400 then
+                    ln = ln + 1
+                    list[ln] = p
+                else
+                    cache.skip[p] = nil
+                end
+            end
+        end
         cache.t = now
     end
     local rayDirection = (targetPos - sourcePos)
     local distance = rayDirection.Magnitude
     if distance < 0.1 then return true end
-    local result = config.funcs.raycat(sourcePos, rayDirection.Unit * distance, cache.list, false, "wall", cache.t)
-    if not result then
-        return true
-    end
-    local hitInstance = result.Instance
-    local hitParent = hitInstance and hitInstance.Parent
-    if hitParent then
-        local chars = cache.chars
-        for i = 1, #chars do
-            local char = chars[i]
-            if char.Parent and (char == hitParent or char:IsAncestorOf(hitInstance)) then
-                return true
-            end
+    local wf = config.wallFilter
+    local dirU = rayDirection / distance
+    local respect = wf.noCollision == true
+    local skipLoose = config.funcs.wallSkipActive()
+    local list, set = cache.list, cache.set
+    local visible = true
+    for _ = 1, skipLoose and 6 or 1 do
+        local result = config.funcs.raycat(sourcePos, dirU * distance, list, respect, "wall", cache.t)
+        if not result then break end
+        local hit = result.Instance
+        local isTarget = false
+        local w = hit
+        for _ = 1, 8 do
+            if not w then break end
+            if set[w] and w.Parent then isTarget = true break end
+            w = w.Parent
         end
-        for _, npc in ipairs(config.varibz.npcCache.list) do
-            if npc and npc.Parent then
-                if npc == hitParent or npc:IsAncestorOf(hitInstance) then
-                    return true
-                end
-            end
+        if isTarget then break end
+        if skipLoose and config.funcs.wallSkipPart(hit) then
+            cache.skip[hit] = true
+            list[#list + 1] = hit
+            continue
         end
+        visible = false
+        break
     end
-    return false
+    return visible
 end
 do
     local floor, clock, random = math.floor, os.clock, math.random
     local store = {}
     local lastPrune, frameId, fresh = 0, -1, 0
+    function config.funcs.wallCacheFlush()
+        table.clear(store)
+        local c = config.varibz.wallCheckCache
+        if c then
+            c.t = 0
+            if c.skip then table.clear(c.skip) end
+        end
+    end
     function config.funcs.wallCheck(targetPos, sourcePos, force)
         if not force and not config.SA2_Wallcheck then return true end
         if config.varibz.wallCacheOff then return config.funcs.wallCheckRaw(targetPos, sourcePos, true) end
@@ -14283,6 +20753,61 @@ do
         end
         return v
     end
+end
+do
+    local function rebuildMats()
+        local wf = config.wallFilter
+        local set = {}
+        for _, name in ipairs(wf.ignoreMaterials or {}) do
+            local ok, m = pcall(function() return Enum.Material[name] end)
+            if ok and m then set[m] = true end
+        end
+        wf.matSet = set
+    end
+    function config.funcs.wallSkipActive()
+        local wf = config.wallFilter
+        return wf.unanchored == true or wf.thin == true or next(wf.matSet or {}) ~= nil
+    end
+    function config.funcs.wallSkipPart(hit)
+        if not hit:IsA("BasePart") then return false end
+        local m = hit:FindFirstAncestorOfClass("Model")
+        if m and m:FindFirstChildOfClass("Humanoid") then return false end
+        local wf = config.wallFilter
+        if wf.matSet and wf.matSet[hit.Material] then return true end
+        if wf.thin == true then
+            local sz = hit.Size
+            if math.min(sz.X, sz.Y, sz.Z) <= wf.thinCap then return true end
+        end
+        if wf.unanchored == true then
+            local root = hit.AssemblyRootPart
+            local anchored = root and root.Anchored
+            if anchored == nil then anchored = hit.Anchored end
+            if not anchored then return true end
+        end
+        return false
+    end
+    function config.funcs.filteredCast(origin, dirU, dist, filter, name)
+        local wf = config.wallFilter
+        local respect = wf.noCollision == true
+        local result = config.funcs.raycat(origin, dirU * dist, filter, respect, name)
+        if config.funcs.wallSkipActive() then
+            local n0 = #filter
+            for _ = 1, 5 do
+                if not result then break end
+                local hit = result.Instance
+                if not config.funcs.wallSkipPart(hit) then break end
+                filter[#filter + 1] = hit
+                result = config.funcs.raycat(origin, dirU * dist, filter, respect, name)
+            end
+            for i = #filter, n0 + 1, -1 do filter[i] = nil end
+        end
+        return result
+    end
+    function config.funcs.wallFilterApply()
+        rebuildMats()
+        if config.funcs.wallCacheFlush then config.funcs.wallCacheFlush() end
+    end
+    rebuildMats()
 end
 config.skelData = config.skelData or {}
 config.chamsData = config.chamsData or {}
@@ -14338,7 +20863,7 @@ E.rigs = {
 }
 
 function E.rname()
-    return rngifynames.instname("esp_rname")
+    return config.rngifynames.instname("esp_rname")
 end
 function E.rebuildSel()
     local sel = {}
@@ -14381,10 +20906,7 @@ function E.classify(t)
             local team = t.Team
             if not (team and table.find(config.targetedTeams, team.Name)) then return nil end
         else
-            local tv = t:FindFirstChild("Team")
-            if not (tv and tv:IsA("ObjectValue") and tv.Value and table.find(config.targetedTeams, tv.Value.Name)) then
-                return nil
-            end
+            if not config.funcs.isInSpecificTeam(t) then return nil end
         end
         specific = true
     elseif isNPC and not (config.masterTarget == "NPCs" or config.masterTarget == "Both") then
@@ -14416,6 +20938,10 @@ function E.classify(t)
         if sel.Forcefields then return "Forcefields" end
         return nil
     end
+    if config.funcs.isTranslucent(char) then
+        if sel.Translucent then return "Translucent" end
+        return nil
+    end
     local same = false
     local lt = localPlayer.Team
     if not specific and (config.masterTeamTarget or "Enemies") == "All" then lt = nil end
@@ -14423,8 +20949,7 @@ function E.classify(t)
         if isPlayer then
             same = (t.Team == lt)
         else
-            local tv = t:FindFirstChild("Team")
-            same = (tv ~= nil and tv:IsA("ObjectValue") and tv.Value == lt)
+            same = config.funcs.npcSameTeam(t)
         end
     end
     local cat = same and "Teams" or "Enemies"
@@ -14457,6 +20982,7 @@ function E.catColor(cat)
     if cat == "Teams" then return config.espteamc end
     if cat == "Non-Humanoids" then return config.espnhc end
     if cat == "Forcefields" then return config.espffc end
+    if cat == "Translucent" then return config.esptransc end
     if cat == "Friends" then return config.espfriendc end
     if cat == "Blacklisted" then return config.espblc end
     return config.espc
@@ -14464,16 +20990,39 @@ end
 function E.mixT(base, t)
     return 1 - (1 - base) * (1 - (t or 0))
 end
-E.hlTLast = E.hlTLast or {}
+E.hlTLast = E.hlTLast or setmetatable({}, { __mode = "k" })
 function E.catTrans(cat, targeted)
     if targeted then return config.esptargetcT or 0 end
     if cat == "Teams" then return config.espteamcT or 0 end
     if cat == "Non-Humanoids" then return config.espnhcT or 0 end
     if cat == "Forcefields" then return config.espffcT or 0 end
+    if cat == "Translucent" then return config.esptranscT or 0 end
     if cat == "Friends" then return config.espfriendcT or 0 end
     if cat == "Blacklisted" then return config.espblcT or 0 end
     return config.espcT or 0
 end
+function E.outlineColor(t, cat, fallback, targeted)
+    if not config.espOutlineTrack or targeted or cat == "Non-Humanoids" then return fallback end
+    local oc = E.olCache[t]
+    local now = os.clock()
+    if oc and now - oc.t < 0.5 and oc.ver == E.ver then return oc.c end
+    local isPlayer = t:IsA("Player")
+    local col = isPlayer and config.espOutlinePlayerC or config.espOutlineNpcC
+    if config.espOutlineTeamColor then
+        local tm
+        if isPlayer then
+            tm = t.Team
+        else
+            local ok, team = pcall(config.funcs.npcTeamObj, t)
+            tm = ok and typeof(team) == "Instance" and team or nil
+        end
+        if tm and tm.TeamColor then col = tm.TeamColor.Color end
+    end
+    if not oc then oc = {}; E.olCache[t] = oc end
+    oc.c, oc.t, oc.ver = col, now, E.ver
+    return col
+end
+E.olCache = setmetatable({}, { __mode = "k" })
 function E.hpColor(hum)
     local maxH = hum.MaxHealth
     if not maxH or maxH <= 0 then maxH = 100 end
@@ -14527,7 +21076,130 @@ function E.getInfo(t, char)
     if info.root and not info.root:IsA("BasePart") then info.root = nil end
     return info
 end
-function E.takeLine()
+E.lineB = setmetatable({}, { __mode = "k" })
+E.lineS = setmetatable({}, { __mode = "k" })
+E.bpool = { CoreGui = {}, ScreenGui = {} }
+E.lfolders = E.lfolders or {}
+function E.lineFolder(b)
+    local gui = (b == "CoreGui") and E.ensureCGui() or E.ensureGui()
+    if not gui then return nil end
+    local f = E.lfolders[b]
+    if f and f.Parent == gui then return f end
+    if f then pcall(function() f:Destroy() end) end
+    f = Instance.new("Folder")
+    f.Name = config.rngifynames.instname("esp_lines")
+    f.Parent = gui
+    E.lfolders[b] = f
+    return f
+end
+E.lineFlush = function(s)
+    local fr = s.fr
+    if not fr.Parent then
+        local folder = E.lineFolder(s.b)
+        if folder then pcall(function() fr.Parent = folder end) end
+    end
+    if s.geo then
+        s.geo = false
+        local a, c = s.From, s.To
+        local dx, dy = c.X - a.X, c.Y - a.Y
+        fr.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), math.max(s.Thickness, 1))
+        fr.Position = UDim2.fromOffset((a.X + c.X) * 0.5, (a.Y + c.Y) * 0.5)
+        fr.Rotation = math.deg(math.atan2(dy, dx))
+    end
+    if s.col then
+        s.col = false
+        fr.BackgroundColor3 = s.Color
+    end
+    if s.tr then
+        s.tr = false
+        fr.BackgroundTransparency = 1 - math.clamp(s.Transparency, 0, 1)
+    end
+end
+E.lineMethods = {
+    Remove = function(o)
+        local s = E.lineS[o]
+        if s then
+            E.lineS[o] = nil
+            pcall(function() s.fr:Destroy() end)
+        end
+        E.lineB[o] = nil
+    end,
+    Alive = function(o)
+        local s = E.lineS[o]
+        return (s and s.fr.Parent ~= nil) and true or false
+    end,
+}
+E.lineMT = {
+    __index = function(o, k)
+        local m = E.lineMethods[k]
+        if m then return m end
+        local s = E.lineS[o]
+        return s and s[k]
+    end,
+    __newindex = function(o, k, v)
+        local s = E.lineS[o]
+        if not s then return end
+        if k == "Visible" then
+            v = v and true or false
+            if v then
+                E.lineFlush(s)
+                if not s.vis then
+                    s.vis = true
+                    s.fr.Visible = true
+                end
+            elseif s.vis then
+                s.vis = false
+                s.fr.Visible = false
+            end
+        elseif k == "From" or k == "To" or k == "Thickness" then
+            if s[k] ~= v then
+                s[k] = v
+                s.geo = true
+            end
+        elseif k == "Color" then
+            if s.Color ~= v then
+                s.Color = v
+                s.col = true
+            end
+        elseif k == "Transparency" then
+            if s.Transparency ~= v then
+                s.Transparency = v
+                s.tr = true
+            end
+        end
+    end,
+}
+function E.newFrameLine(b)
+    local folder = E.lineFolder(b)
+    if not folder then return nil end
+    local fr = Instance.new("Frame")
+    fr.Name = config.rngifynames.instname("esp_line")
+    fr.BorderSizePixel = 0
+    fr.AnchorPoint = Vector2.new(0.5, 0.5)
+    fr.BackgroundColor3 = Color3.new(1, 1, 1)
+    fr.ZIndex = 2
+    fr.Visible = false
+    fr.Parent = folder
+    local o = setmetatable({}, E.lineMT)
+    E.lineS[o] = {
+        fr = fr, b = b, vis = false,
+        From = Vector2.new(0, 0), To = Vector2.new(0, 0), Thickness = 1,
+        Color = Color3.new(1, 1, 1), Transparency = 1,
+        geo = true, col = true, tr = true,
+    }
+    E.lineB[o] = b
+    return o
+end
+function E.takeLine(b)
+    if b == "CoreGui" or b == "ScreenGui" then
+        local pool = E.bpool[b]
+        while #pool > 0 do
+            local l = table.remove(pool)
+            if l:Alive() then return l end
+            l:Remove()
+        end
+        return E.newFrameLine(b)
+    end
     local l = table.remove(E.pool)
     if l then return l end
     if not (Drawing and Drawing.new) then return nil end
@@ -14537,6 +21209,17 @@ function E.takeLine()
 end
 function E.giveLine(l)
     if not l then return end
+    local b = E.lineB[l]
+    if b then
+        l.Visible = false
+        local pool = E.bpool[b]
+        if #pool < 48 then
+            pool[#pool + 1] = l
+        else
+            l:Remove()
+        end
+        return
+    end
     pcall(function() l.Visible = false end)
     if #E.pool < 48 then
         E.pool[#E.pool + 1] = l
@@ -14548,6 +21231,12 @@ function E.flushPool()
     for i = #E.pool, 1, -1 do
         local l = table.remove(E.pool, i)
         pcall(function() l:Remove() end)
+    end
+    for _, pool in pairs(E.bpool) do
+        for i = #pool, 1, -1 do
+            local l = table.remove(pool, i)
+            pcall(function() l:Remove() end)
+        end
     end
 end
 function E.setVis(obj, vf, slot, v)
@@ -14621,7 +21310,7 @@ local function high(targetPlayer)
     if not highlightTarget.Parent then return end
     local color = config.funcs.isPlayerBeingTargeted(targetPlayer) and config.esptargetc or E.catColor(cat)
     local highlight = Instance.new("Highlight")
-    highlight.Name = rngifynames.instname("esp_highlight")
+    highlight.Name = config.rngifynames.instname("esp_highlight")
     highlight.FillColor = color
     local hlTr = E.catTrans(cat, config.funcs.isPlayerBeingTargeted(targetPlayer))
     highlight.FillTransparency = E.mixT(0.5, hlTr)
@@ -14648,12 +21337,13 @@ function config.funcs.createLineESP(targetPlayer)
     if config.lineESPData[targetPlayer] then
         config.funcs.removeLineESP(targetPlayer)
     end
-    local line = E.takeLine()
+    local b = E.cm.tracer
+    local line = E.takeLine(b)
     if not line then return nil end
     line.Thickness = config.lineThickness
     line.Color = config.lineColor
     line.Visible = false
-    config.lineESPData[targetPlayer] = { drawing = line, visible = false }
+    config.lineESPData[targetPlayer] = { drawing = line, visible = false, b = b }
     return line
 end
 
@@ -14684,7 +21374,7 @@ function E.ensureGui()
         for t in pairs(config.espData) do config.espData[t] = nil end
     end
     g = Instance.new("ScreenGui")
-    g.Name = rngifynames.instname("esp_gui")
+    g.Name = config.rngifynames.instname("esp_gui")
     g.ResetOnSpawn = false
     g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     g.IgnoreGuiInset = true
@@ -14718,7 +21408,7 @@ function E.ensureCGui()
         for t in pairs(config.espData) do config.espData[t] = nil end
     end
     g = Instance.new("ScreenGui")
-    g.Name = rngifynames.instname("esp_cgui")
+    g.Name = config.rngifynames.instname("esp_cgui")
     g.ResetOnSpawn = false
     g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     g.IgnoreGuiInset = true
@@ -14763,6 +21453,9 @@ end
 E.compCfg = { text = "espMethodText", box = "espMethodBox", health = "espMethodHealth", dot = "espMethodDot" }
 E.compList = { "text", "box", "health", "dot" }
 E.cm = E.cm or { text = "CoreGui", box = "CoreGui", health = "CoreGui", dot = "CoreGui" }
+E.cm.skeleton = E.cm.skeleton or "CoreGui"
+E.cm.tracer = E.cm.tracer or "CoreGui"
+E.lineCfg = { skeleton = "espMethodSkeleton", tracer = "espMethodTracer" }
 E.dTextSize = 13
 
 function E.backendOk(b)
@@ -14783,6 +21476,14 @@ function E.resolve()
         end
         E.cm[c] = m
     end
+    for k, cfgKey in pairs(E.lineCfg) do
+        local m = config[cfgKey]
+        if m ~= "Drawing.New" then m = "CoreGui" end
+        if not E.backendOk(m) then
+            m = (m == "Drawing.New" and E.backendOk("CoreGui")) and "CoreGui" or "ScreenGui"
+        end
+        E.cm[k] = m
+    end
     return E.cm
 end
 
@@ -14800,7 +21501,7 @@ function E.folder(d, b)
     local gui = (b == "CoreGui") and E.ensureCGui() or E.ensureGui()
     if not gui then return nil end
     f = Instance.new("Folder")
-    f.Name = rngifynames.instname("esp_folder")
+    f.Name = config.rngifynames.instname("esp_folder")
     f.Parent = gui
     d.folders[b] = f
     return f
@@ -14868,7 +21569,7 @@ function E.mkPrim(d, b, kind, o)
             inst.AnchorPoint = Vector2.new(0.5, 0.5)
         end
     end
-    inst.Name = rngifynames.instname("esp_part")
+    inst.Name = config.rngifynames.instname("esp_part")
     inst.ZIndex = o.z or 1
     inst.Visible = false
     inst.Parent = folder
@@ -15051,7 +21752,7 @@ function E.updateESP(d, info, hum, cam, vpX, vpY, camPos, color, hpColor, tr)
             if retr then E.pTr(ol, tr) end
             E.pSize(ol, w, h)
             E.pPos(ol, bx, by)
-            E.pColor(ol, color)
+            E.pColor(ol, E.outlineColor(E.curT, E.curCat, color, E.curTargeted))
             E.pVis(ol, true)
         end
     else
@@ -15121,7 +21822,9 @@ end
 function E.makeSkel(t, char, info)
     if config.skelData[t] then E.removeSkel(t) end
     local rig = info.rig and E.rigs[info.rig] or nil
+    local sb = E.cm.skeleton
     local sd = {
+        b = sb,
         char = char,
         rig = rig,
         rigName = info.rig,
@@ -15137,7 +21840,7 @@ function E.makeSkel(t, char, info)
             if not part then sd.incomplete = true end
         end
         for b = 1, #rig.bones do
-            local l = E.takeLine()
+            local l = E.takeLine(sb)
             if not l then break end
             l.Thickness = config.skeletonThickness or 1
             l.Visible = false
@@ -15168,7 +21871,7 @@ function E.syncSkel(t)
             end
         end
     end
-    if sd and (sd.char ~= char or sd.rigName ~= info.rig or sd.incomplete) then
+    if sd and (sd.char ~= char or sd.rigName ~= info.rig or sd.incomplete or sd.b ~= E.cm.skeleton) then
         E.removeSkel(t)
         sd = nil
     end
@@ -15233,7 +21936,7 @@ function E.ensureChamsRoot()
     local r = E.chamsRoot
     if r and r.Parent then return r end
     r = Instance.new("Folder")
-    r.Name = rngifynames.instname("chams_root")
+    r.Name = config.rngifynames.instname("chams_root")
     local ok = pcall(function() r.Parent = excusemesir.CoreGui end)
     if not ok or not r.Parent then
         local pg = localPlayer:FindFirstChildOfClass("PlayerGui")
@@ -15261,7 +21964,7 @@ function E.makeChams(t)
     local color = config.funcs.isPlayerBeingTargeted(t) and config.esptargetc or E.catColor(cat or "Enemies")
     local chTr = E.catTrans(cat or "Enemies", config.funcs.isPlayerBeingTargeted(t))
     local folder = Instance.new("Folder")
-    folder.Name = rngifynames.instname("chams_folder")
+    folder.Name = config.rngifynames.instname("chams_folder")
     local entries = {}
     local function add(part)
         local a = Instance.new("BoxHandleAdornment")
@@ -15356,7 +22059,10 @@ function E.sync()
             list[#list + 1] = t
             if needGui and not config.espData[t] then config.funcs.makeesp(t) end
             if needHl then high(t) end
-            if needLine and not config.lineESPData[t] then config.funcs.createLineESP(t) end
+            if needLine then
+                local ex = config.lineESPData[t]
+                if not ex or ex.b ~= E.cm.tracer then config.funcs.createLineESP(t) end
+            end
             if needSkel then E.syncSkel(t) end
             if needChams then E.syncChams(t) end
         end
@@ -15457,7 +22163,10 @@ function E.updateTarget(t, cam, vpX, vpY, camPos, lineFrom)
     end
 
     if sk then E.updateSkel(sk, cam, color, bt) end
-    if d then E.updateESP(d, info, hum, cam, vpX, vpY, camPos, color, hpColor, bt) end
+    if d then
+        E.curT, E.curCat, E.curTargeted = t, cat, targeted
+        E.updateESP(d, info, hum, cam, vpX, vpY, camPos, color, hpColor, bt)
+    end
 end
 
 function E.step(dt)
@@ -15521,6 +22230,7 @@ function E.clearAll()
     table.clear(E.list)
     table.clear(E.want)
     E.flushPool()
+    table.clear(E.lfolders)
     if E.cgui then
         pcall(function() E.cgui:Destroy() end)
         E.cgui = nil
@@ -15560,7 +22270,7 @@ function updateESPColors()
         if config.aimbotCurrentTarget then
             ring.RingStroke.Color = config.aimbotFOVTargetColor or Color3.fromRGB(255, 255, 0)
         else
-            ring.RingStroke.Color = config.aimbotFOVColor or Color3.fromRGB(255, 0, 0)
+            ring.RingStroke.Color = config.aimbotFOVColor or Color3.new(0, 0, 0)
         end
         if config.funcs.applyAimbotFovTrans then config.funcs.applyAimbotFovTrans() end
     end
@@ -15631,7 +22341,7 @@ config.offArrow.ensureGui = function()
     oa.items = {}
     if g then pcall(function() g:Destroy() end) end
     local ng = Instance.new("ScreenGui")
-    ng.Name = rngifynames.instname("offscreen_gui")
+    ng.Name = config.rngifynames.instname("offscreen_gui")
     ng.ResetOnSpawn = false
     ng.IgnoreGuiInset = true
     ng.Enabled = true
@@ -15643,7 +22353,7 @@ end
 config.offArrow.makeItem = function(target)
     local oa = config.offArrow
     local arrow = Instance.new("TextLabel")
-    arrow.Name = rngifynames.instname("offscreen_arrow")
+    arrow.Name = config.rngifynames.instname("offscreen_arrow")
     arrow.BackgroundTransparency = 1
     arrow.AnchorPoint = Vector2.new(0.5, 0.5)
     arrow.Text = "\226\150\178"
@@ -15654,7 +22364,7 @@ config.offArrow.makeItem = function(target)
     arrow.Parent = oa.gui
 
     local dist = Instance.new("TextLabel")
-    dist.Name = rngifynames.instname("offscreen_arrow_dist")
+    dist.Name = config.rngifynames.instname("offscreen_arrow_dist")
     dist.BackgroundTransparency = 1
     dist.AnchorPoint = Vector2.new(0.5, 0.5)
     dist.Size = UDim2.fromOffset(60, 14)
@@ -15819,7 +22529,7 @@ function config.funcs.chooseBodyPartInstance(target)
     local char = config.funcs.getTargetCharacter(target)
     if not char then return nil, "Head" end
     local sel = config.SA2_TargetPart
-    config._selectedPartForTarget = config._selectedPartForTarget or {}
+    config._selectedPartForTarget = config._selectedPartForTarget or setmetatable({}, { __mode = "k" })
     local cachedName = config._selectedPartForTarget[target]
     if cachedName then
         local cached = char:FindFirstChild(cachedName)
@@ -15990,7 +22700,7 @@ local function proxyhb(targetPlayer, part)
     end
     
     local proxyPart = Instance.new("Part")
-    proxyPart.Name = rngifynames.instname("sa2_proxy_part")
+    proxyPart.Name = config.rngifynames.instname("sa2_proxy_part")
     proxyPart.Anchored = false
     proxyPart.CanCollide = false
     proxyPart.CanTouch = false
@@ -16020,7 +22730,7 @@ local function proxyhb(targetPlayer, part)
     config.varibz.proxyPartOf = config.varibz.proxyPartOf or setmetatable({}, { __mode = "k" })
     config.varibz.proxyPartOf[targetPlayer] = part
     local weld = Instance.new("Weld")
-    weld.Name = rngifynames.instname("sa2_proxy_weld")
+    weld.Name = config.rngifynames.instname("sa2_proxy_weld")
     weld.Part0 = proxyPart
     weld.Part1 = part
     weld.C0 = CFrame.new(0, 0, 0)
@@ -16108,9 +22818,10 @@ function config.funcs.expandhb(targetPlayer, size)
     if not char then return end
 
     local sel = config.hitboxTargetPart
+    local selVer = config.varibz.hbSelVer or 0
     local data = config.hitboxExpandedParts[targetPlayer]
     local now = os.clock()
-    if not data or not data.part or not data.part.Parent or data.sel ~= sel
+    if not data or not data.part or not data.part.Parent or data.sel ~= sel or data.selVer ~= selVer
        or now >= (data.nextRoll or math.huge) then
         local part = config.funcs.rollBodyPart(char, sel, config.hitboxHeadshotChance or 100, "HumanoidRootPart")
         if not part then return end
@@ -16145,6 +22856,7 @@ function config.funcs.expandhb(targetPlayer, size)
             config.hitboxExpandedParts[targetPlayer] = data
         end
         data.sel = sel
+        data.selVer = selVer
         data.expanded = expanded
         data.nextRoll = randomish and (now + 0.5) or math.huge
     end
@@ -16213,7 +22925,7 @@ local function updateHitboxes()
                 table.insert(config.varibz.targetsToRemove, player)
             elseif not data.part or not data.part.Parent then
                 table.insert(config.varibz.targetsToRemove, player)
-            elseif data.sel ~= config.hitboxTargetPart or nowC >= (data.nextRoll or math.huge) then
+            elseif data.sel ~= config.hitboxTargetPart or data.selVer ~= (config.varibz.hbSelVer or 0) or nowC >= (data.nextRoll or math.huge) then
                 rerolls = rerolls or {}
                 rerolls[#rerolls + 1] = player
             else
@@ -16250,6 +22962,7 @@ function config.funcs.targethb(player)
     if not config.funcs.plralive(player) then return false end  
     local char = config.funcs.getTargetCharacter(player)
     if config.ignoreForcefield and char and config.funcs.hasForcefield(char) then return false end
+    if config.funcs.isTranslucent(char) then return false end
     if config.specificTeamTarget and #config.targetedTeams > 0 then
         local k = config.hot.kindOf(player)
         if k == 1 or k == 2 then return config.funcs.isInSpecificTeam(player) end
@@ -16281,7 +22994,9 @@ function __E3QNy7SICPzZ(player)
         local size = config.hitboxSize
         local existing = config.hitboxExpandedParts[player]
 
-        if not existing or existing.targetSize.X ~= size then
+        if not existing or existing.targetSize.X ~= size
+           or existing.sel ~= config.hitboxTargetPart
+           or existing.selVer ~= (config.varibz.hbSelVer or 0) then
             config.hitboxLastSize[player] = size
             config.funcs.expandhb(player, size)
         end
@@ -16464,6 +23179,7 @@ local function shouldTargetAimbot(target)
     if not config.funcs.plralive(target) then return false end
     local char = config.funcs.getTargetCharacter(target)
     if config.ignoreForcefield and char and config.funcs.hasForcefield(char) then return false end
+    if config.funcs.isTranslucent(char) then return false end
     if config.specificTeamTarget and #config.targetedTeams > 0 then
         if typeof(target) == "Instance" and target:IsA("Player") then
             local team = target.Team
@@ -16477,15 +23193,7 @@ local function shouldTargetAimbot(target)
             return false
         end
         if typeof(target) == "Instance" and target:IsA("Model") then
-            local npcTeam = target:FindFirstChild("Team")
-            if npcTeam and npcTeam:IsA("ObjectValue") and npcTeam.Value then
-                for _, teamName in ipairs(config.targetedTeams) do
-                    if npcTeam.Value.Name == teamName then
-                        return true
-                    end
-                end
-            end
-            return false
+            return config.funcs.isInSpecificTeam(target)
         end
         return false
     end
@@ -16517,7 +23225,7 @@ local function aimbotWallCheck(targetPos, sourcePos)
     local abFilter = config.varibz.aimbotdump.filter
     if not abFilter then abFilter = {}; config.varibz.aimbotdump.filter = abFilter end
     abFilter[1] = localPlayer and localPlayer.Character or nil
-    local result = config.funcs.raycat(sourcePos, rayDirection.Unit * distance, abFilter, false, "aimbot")
+    local result = config.funcs.filteredCast(sourcePos, rayDirection.Unit, distance, abFilter, "aimbot")
     local visible = true
     if result then
         local hitInstance = result.Instance
@@ -16549,6 +23257,7 @@ end
 
 
 function config.funcs.restoreAutoRotate()
+    if config.spinbot.enabled then return end
     local char = localPlayer.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if hum and hum.AutoRotate == false then
@@ -16600,6 +23309,7 @@ function config.funcs.aimbotUpdate()
             updateESPColors()
         end
         config.funcs.restoreAutoRotate()
+        config.varibz.aimState = nil
         return
     end
     
@@ -16612,6 +23322,7 @@ function config.funcs.aimbotUpdate()
     if #allTargets <= 0 then 
         config.aimbotCurrentTarget = nil 
         config.funcs.restoreAutoRotate()
+        config.varibz.aimState = nil
         return 
     end
     
@@ -16625,6 +23336,7 @@ function config.funcs.aimbotUpdate()
             local humanoid = char:FindFirstChildOfClass("Humanoid")
             if not humanoid or humanoid.Health <= 0 then continue end
             if config.ignoreForcefield and config.funcs.hasForcefield(char) then continue end
+            if config.funcs.isTranslucent(char) then continue end
             if not shouldTargetAimbot(target) then continue end
             
             local targetPart, neckPos = config.funcs.pickBodyPart(char, config.aimbotTargetPart, nil, "aimbot", 0.45)
@@ -16678,6 +23390,7 @@ function config.funcs.aimbotUpdate()
     if #potentialTargets == 0 then
         config.aimbotCurrentTarget = nil
         config.funcs.restoreAutoRotate()
+        config.varibz.aimState = nil
         updateESPColors()
         return
     end
@@ -16690,6 +23403,7 @@ function config.funcs.aimbotUpdate()
     if not bestTarget then
         config.aimbotCurrentTarget = nil
         config.funcs.restoreAutoRotate()
+        config.varibz.aimState = nil
         updateESPColors()
         return
     end
@@ -16702,78 +23416,87 @@ function config.funcs.aimbotUpdate()
     if bestTarget.part and localPlayer.Character then
         local humanoid = localPlayer.Character:FindFirstChildOfClass("Humanoid")
         if humanoid and humanoid.Health > 0 then
-            local targetPosition = predictthatposagain(bestTarget.part)
-            if not targetPosition then
-                targetPosition = bestTarget.part.Position
+            local st = config.varibz.aimState
+            if not st then
+                st = {}
+                config.varibz.aimState = st
             end
-            if bestTarget.neckOff then
-                targetPosition = targetPosition + bestTarget.neckOff
-            end
-            if (config.aimbotJitter or 0) > 0 then
-                targetPosition = config.funcs.aimJitter(targetPosition, camera.CFrame.Position)
-            end
-            local strength = math.clamp(config.aimbotStrength, 0, 1)
-            if config.aimbotAutoRotate then
-                local char = localPlayer.Character
-                local root = char and char:FindFirstChild("HumanoidRootPart")
-                local hum = char and char:FindFirstChildOfClass("Humanoid")
-                if root and hum and hum.Health > 0 then
-                    hum.AutoRotate = false
-                    local flatTarget = Vector3.new(targetPosition.X, root.Position.Y, targetPosition.Z)
-                    if (flatTarget - root.Position).Magnitude > 0.01 then
-                        local goal = CFrame.lookAt(root.Position, flatTarget)
-                        root.CFrame = root.CFrame:Lerp(goal, strength)
-                    end
-                end
-                return
-            else
-                config.funcs.restoreAutoRotate()
-            end
-            local currentCFrame = camera.CFrame
-            local fovMode = config.fovEffectiveMode()
-            local offsetAim = (fovMode == "Cursor" or fovMode == "Touch" or (fovMode == "Fixed" and ((config.fovX or 0) ~= 0 or (config.fovY or 0) ~= 0)))
-            local targetCFrame
-            if offsetAim then
-                targetCFrame = config.aimAtFovPoint(camera, targetPosition, center)
-            else
-                targetCFrame = CFrame.lookAt(currentCFrame.Position, targetPosition)
-            end
-            if config.aimbotAimMethod == "CFrame" then
-                if strength < 1 then
-                    targetCFrame = currentCFrame:Lerp(targetCFrame, strength)
-                end
-                camera.CFrame = targetCFrame
-            elseif config.aimbotAimMethod == "MouseMoveRel" then
-                if strength < 1 then
-                    targetCFrame = currentCFrame:Lerp(targetCFrame, strength)
-                end
-                local deltaCFrame = currentCFrame:ToObjectSpace(targetCFrame)
-                local sensitivity = 1
-                config.Compat.mmr(deltaCFrame.X * sensitivity, deltaCFrame.Y * sensitivity)
-            elseif config.aimbotAimMethod == "Camera" then
-                if strength < 1 then
-                    targetCFrame = currentCFrame:Lerp(targetCFrame, strength)
-                end
-                camera.CFrame = targetCFrame
-            elseif config.aimbotAimMethod == "MouseMove" then
-                if strength < 1 then
-                    targetCFrame = currentCFrame:Lerp(targetCFrame, strength)
-                end
-                camera.CFrame = targetCFrame
-                if not offsetAim then
-                    local screenPos = camera:WorldToViewportPoint(targetPosition)
-                    local fovCenter = config.getFovCenter(camera.ViewportSize)
-                    if screenPos.Z > 0 then
-                        config.Compat.mmr(
-                            screenPos.X - fovCenter.X,
-                            screenPos.Y - fovCenter.Y
-                        )
-                    end
-                end
-            elseif config.aimbotAimMethod == "Teleport" then
-                camera.CFrame = targetCFrame
+            st.part = bestTarget.part
+            st.neckOff = bestTarget.neckOff
+            if not config.varibz.aimBound then
+                config.varibz.aimBound = true
+                excusemesir.RunService:BindToRenderStep("aimbotApply_Gravel", Enum.RenderPriority.Camera.Value + 1, function(dt)
+                    local ok, err = pcall(config.funcs.aimApply, dt)
+                    if not ok then config.funcs.Gerror("Aimbot", tostring(err)) end
+                end)
             end
         end
+    end
+end
+
+function config.funcs.aimApply(dt)
+    local st = config.varibz.aimState
+    if not st then return end
+    local part = st.part
+    if not config.aimbotEnabled or not part or not part.Parent then
+        config.varibz.aimState = nil
+        return
+    end
+    if not camera then camera = excusemesir.Workspace.CurrentCamera end
+    if not camera then return end
+    local char = localPlayer.Character
+    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then return end
+    local targetPosition = predictthatposagain(part) or part.Position
+    if st.neckOff then targetPosition = targetPosition + st.neckOff end
+    if (config.aimbotJitter or 0) > 0 then
+        targetPosition = config.funcs.aimJitter(targetPosition, camera.CFrame.Position)
+    end
+    local strength = math.clamp(config.aimbotStrength, 0, 1)
+    local alpha = strength
+    if strength > 0 and strength < 1 then
+        alpha = 1 - (1 - strength) ^ (math.clamp(dt or 1 / 60, 0.001, 0.1) * 60)
+    end
+    local method = config.aimbotAimMethod
+    if method == "AutoRotate" then
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if root then
+            humanoid.AutoRotate = false
+            local flatTarget = Vector3.new(targetPosition.X, root.Position.Y, targetPosition.Z)
+            if (flatTarget - root.Position).Magnitude > 0.01 then
+                local goal = CFrame.lookAt(root.Position, flatTarget)
+                root.CFrame = root.CFrame:Lerp(goal, alpha)
+            end
+        end
+        return
+    end
+    config.funcs.restoreAutoRotate()
+    local currentCFrame = camera.CFrame
+    local center = config.getFovCenter(camera.ViewportSize)
+    local fovMode = config.fovEffectiveMode()
+    local offsetAim = (fovMode == "Cursor" or fovMode == "Touch" or (fovMode == "Fixed" and ((config.fovX or 0) ~= 0 or (config.fovY or 0) ~= 0)))
+    local targetCFrame
+    if offsetAim then
+        targetCFrame = config.aimAtFovPoint(camera, targetPosition, center)
+    else
+        targetCFrame = CFrame.lookAt(currentCFrame.Position, targetPosition)
+    end
+    if alpha < 1 then
+        targetCFrame = currentCFrame:Lerp(targetCFrame, alpha)
+    end
+    if method == "MouseMoveRel" then
+        local deltaCFrame = currentCFrame:ToObjectSpace(targetCFrame)
+        config.Compat.mmr(deltaCFrame.X, deltaCFrame.Y)
+    elseif method == "MouseMove" then
+        camera.CFrame = targetCFrame
+        if not offsetAim then
+            local screenPos = camera:WorldToViewportPoint(targetPosition)
+            if screenPos.Z > 0 then
+                config.Compat.mmr(screenPos.X - center.X, screenPos.Y - center.Y)
+            end
+        end
+    else
+        camera.CFrame = targetCFrame
     end
 end
 
@@ -16788,14 +23511,14 @@ function config.funcs.aimbotfov()
     end
     
     local screenGui = Instance.new("ScreenGui")
-    screenGui.Name = rngifynames.instname("sa2_ring_gui")
+    screenGui.Name = config.rngifynames.instname("sa2_ring_gui")
     screenGui.IgnoreGuiInset = true
     screenGui.ResetOnSpawn = false
     screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     screenGui.Parent = excusemesir.CoreGui
     
     local ringFrame = Instance.new("Frame")
-    ringFrame.Name = rngifynames.instname("sa2_ring_frame")
+    ringFrame.Name = config.rngifynames.instname("sa2_ring_frame")
     ringFrame.AnchorPoint = Vector2.new(0.5, 0.5)
     ringFrame.Size = UDim2.new(0, config.aimbotFOVSize * 2, 0, config.aimbotFOVSize * 2)
     config.setFovRingPos(ringFrame)
@@ -16810,7 +23533,7 @@ function config.funcs.aimbotfov()
     local ringStroke = Instance.new("UIStroke")
     ringStroke.Thickness = 1
     ringStroke.LineJoinMode = Enum.LineJoinMode.Round
-    ringStroke.Color = config.aimbotFOVColor or Color3.fromRGB(255, 0, 0)
+    ringStroke.Color = config.aimbotFOVColor or Color3.new(0, 0, 0)
     ringStroke.Transparency = config.aimbotFOVTrans or 0.3
     ringStroke.Parent = ringFrame
     
@@ -16845,7 +23568,7 @@ function config.funcs.updateAimbotFOVRing()
             if config.aimbotCurrentTarget then
                 config.aimbotFOVRing.RingStroke.Color = config.aimbotFOVTargetColor or Color3.fromRGB(255, 255, 0)
             else
-                config.aimbotFOVRing.RingStroke.Color = config.aimbotFOVColor or Color3.fromRGB(255, 0, 0)
+                config.aimbotFOVRing.RingStroke.Color = config.aimbotFOVColor or Color3.new(0, 0, 0)
             end
             config.funcs.applyAimbotFovTrans()
         else
@@ -16966,7 +23689,7 @@ local function triggerBotUpdate()
     local fovRadiusSq = fovRadius * fovRadius
     local is360 = config.tbot.threeSixty == true
     if config.tbot.fovCircle and config.tbot.fovCircle.RingStroke then
-        config.tbot.fovCircle.RingStroke.Color = config.tbot.fovColor or Color3.fromRGB(180, 210, 228)
+        config.tbot.fovCircle.RingStroke.Color = config.tbot.fovColor or Color3.new(0, 0, 0)
         if config.funcs.applyTbotFovTrans then config.funcs.applyTbotFovTrans(false) end
     end
     table.clear(config.varibz.targetsInFOV)
@@ -16983,7 +23706,7 @@ local function triggerBotUpdate()
             end)
         end
         if config.tbot.fovCircle and config.tbot.fovCircle.RingStroke then
-            config.tbot.fovCircle.RingStroke.Color = config.tbot.fovColor or Color3.fromRGB(180, 210, 228)
+            config.tbot.fovCircle.RingStroke.Color = config.tbot.fovColor or Color3.new(0, 0, 0)
             if config.funcs.applyTbotFovTrans then config.funcs.applyTbotFovTrans(false) end
         end
         return
@@ -17007,15 +23730,7 @@ local function triggerBotUpdate()
                             end
                         end
                     elseif typeof(target) == "Instance" and target:IsA("Model") then
-                        local npcTeam = target:FindFirstChild("Team")
-                        if npcTeam and npcTeam:IsA("ObjectValue") and npcTeam.Value then
-                            for _, teamName in ipairs(config.targetedTeams) do
-                                if npcTeam.Value.Name == teamName then
-                                    shouldTarget = true
-                                    break
-                                end
-                            end
-                        end
+                        shouldTarget = config.funcs.isInSpecificTeam(target)
                     end
                 else
                     shouldTarget = config.funcs.matchesTeamTarget(target)
@@ -17024,7 +23739,7 @@ local function triggerBotUpdate()
                 if shouldTarget then
                     local humanoid = char:FindFirstChildOfClass("Humanoid")
                     if humanoid and humanoid.Health > 0 then
-                        if not (config.ignoreForcefield and config.funcs.hasForcefield(char)) then
+                        if not (config.ignoreForcefield and config.funcs.hasForcefield(char)) and not config.funcs.isTranslucent(char) then
                             local targetPart, tNeck = config.funcs.pickBodyPart(char, config.tbot.targetPart, nil, "tbot", 0.25)
                             local tPos = tNeck or (targetPart and targetPart.Position)
                             if targetPart then
@@ -17051,7 +23766,7 @@ local function triggerBotUpdate()
                                                 local dist = dir.Magnitude
                                                 local ignoreList = smthsmth(char)
 
-                                                local result = config.funcs.raycat(origin, dir.Unit * dist, ignoreList, false, "tbot")
+                                                local result = config.funcs.filteredCast(origin, dir.Unit, dist, ignoreList, "tbot")
                                                 if result then
                                                     local hitInstance = result.Instance
                                                     local hitParent = hitInstance.Parent
@@ -17094,7 +23809,7 @@ local function triggerBotUpdate()
             end)
         end
         if config.tbot.fovCircle and config.tbot.fovCircle.RingStroke then
-            config.tbot.fovCircle.RingStroke.Color = config.tbot.fovColor or Color3.fromRGB(180, 210, 228)
+            config.tbot.fovCircle.RingStroke.Color = config.tbot.fovColor or Color3.new(0, 0, 0)
             if config.funcs.applyTbotFovTrans then config.funcs.applyTbotFovTrans(false) end
         end
         return
@@ -17146,7 +23861,7 @@ local function triggerBotUpdate()
             end)
         end
         if config.tbot.fovCircle and config.tbot.fovCircle.RingStroke then
-            config.tbot.fovCircle.RingStroke.Color = config.tbot.fovColor or Color3.fromRGB(180, 210, 228)
+            config.tbot.fovCircle.RingStroke.Color = config.tbot.fovColor or Color3.new(0, 0, 0)
             if config.funcs.applyTbotFovTrans then config.funcs.applyTbotFovTrans(false) end
         end
         return
@@ -17177,14 +23892,14 @@ local function createTriggerBotFOV()
     end
     
     local screenGui = Instance.new("ScreenGui")
-    screenGui.Name = rngifynames.instname("tbot_fov_gui")
+    screenGui.Name = config.rngifynames.instname("tbot_fov_gui")
     screenGui.IgnoreGuiInset = true
     screenGui.ResetOnSpawn = false
     screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     screenGui.Parent = excusemesir.CoreGui
     
     local ringFrame = Instance.new("Frame")
-    ringFrame.Name = rngifynames.instname("tbot_fov_ring")
+    ringFrame.Name = config.rngifynames.instname("tbot_fov_ring")
     ringFrame.AnchorPoint = Vector2.new(0.5, 0.5)
     ringFrame.Size = UDim2.new(0, config.tbot.fovRadius * 2, 0, config.tbot.fovRadius * 2)
     config.setFovRingPos(ringFrame)
@@ -17199,7 +23914,7 @@ local function createTriggerBotFOV()
     local ringStroke = Instance.new("UIStroke")
     ringStroke.Thickness = 1.5
     ringStroke.LineJoinMode = Enum.LineJoinMode.Round
-    ringStroke.Color = config.tbot.fovColor or Color3.fromRGB(180, 210, 228)
+    ringStroke.Color = config.tbot.fovColor or Color3.new(0, 0, 0)
     ringStroke.Transparency = 1 - config.tbot.fovTransparency
     ringStroke.Parent = ringFrame
     
@@ -17279,6 +23994,8 @@ function config.funcs.spinbotUpdate()
             
             local rootPart = localPlayer.Character:FindFirstChild("HumanoidRootPart")
             if not rootPart then return end
+            local spinHum = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if spinHum and spinHum.AutoRotate then spinHum.AutoRotate = false end
             
             local currentCFrame = rootPart.CFrame
             local speed = config.spinbot.speed or 50
@@ -17338,7 +24055,7 @@ do
 function config.funcs.ineedinvistool()
 local offset = 1100
 local invisible = false
-local grips = {}
+config.grips = {}
 local heldTool
 local gripChanged
 local handle
@@ -17378,7 +24095,7 @@ function __xcfPAnmWSW6R()
         excusemesir.Players.LocalPlayer.Character.Humanoid:ChangeState(11)
         for _, child in pairs(excusemesir.Players.LocalPlayer.Backpack:GetChildren()) do
             if child:IsA("Tool") then
-                grips[child] = child.Grip
+                config.grips[child] = child.Grip
             end
         end
     end
@@ -17394,7 +24111,7 @@ function __TZivfRu8u62q()
                 child.Parent = excusemesir.Players.LocalPlayer.Backpack
             end
         end
-        for tool, grip in pairs(grips) do
+        for tool, grip in pairs(config.grips) do
             if tool then
                 tool.Grip = grip
             end
@@ -17427,8 +24144,8 @@ excusemesir.Players.LocalPlayer.Character.ChildAdded:Connect(function(child)
     if invisible and child:IsA("Tool") and child ~= heldTool and child ~= tool then
         heldTool = child
         local lastGrip = heldTool.Grip
-        if not grips[heldTool] then
-            grips[heldTool] = lastGrip
+        if not config.grips[heldTool] then
+            config.grips[heldTool] = lastGrip
         end
         excusemesir.Players.LocalPlayer.Character.Animate.Enabled = false
         for _, track in pairs(excusemesir.Players.LocalPlayer.Character.Humanoid:GetPlayingAnimationTracks()) do
@@ -17591,7 +24308,7 @@ function __JRDRYCbfHxk9()
                 continue
             end
             processAll()
-            task.wait(0.25)
+            task.wait(config.perf.rate(0.25, 2))
         end
     end)
 end
@@ -17602,7 +24319,7 @@ local function burgerking(deltaTime)
     end
     if config.aimbotEnabled then
         config.varibz.aimbotdump.accum = (config.varibz.aimbotdump.accum or 0) + deltaTime
-        local interval = 1 / math.max(config.aimhertz or 100, 1)
+        local interval = config.perf.feat(1 / math.max(config.aimhertz or 100, 1))
         if config.varibz.aimbotdump.accum >= interval then
             config.varibz.aimbotdump.accum = 0
             config.funcs.aimbotUpdate()
@@ -17638,7 +24355,7 @@ end
 config.funcs.task_("espColorLoop", function()
     while config.espMasterEnabled do
         updateESPColors()
-        task.wait(0.25)
+        task.wait(config.perf.rate(0.25))
     end
 end)
 config.state.heartbeatConnection = config.funcs.HB("bgUpdater", 0, burgerking)
@@ -17649,28 +24366,38 @@ config.funcs.yesh = function()
     pcall(function()
         excusemesir.GuiService.TouchControlsEnabled = not config.MobileControls
     end)
-    local COLORS = {
-        Ring = Color3.fromRGB(25, 25, 25),
-        Thumb = Color3.fromRGB(60, 60, 60),
-        Jump = Color3.fromRGB(25, 25, 25),
-        Icon = Color3.fromRGB(200, 200, 200),
-        Stroke = Color3.fromRGB(90, 90, 90),
-    }
-    local StickIdle = { Fill = 0.55, Stroke = 0.55, Thumb = 0.35 }
-    local StickActive = { Fill = 0.30, Stroke = 0.25, Thumb = 0.15 }
-    local JumpIdle = { Fill = 0.50, Stroke = 0.45 }
-    local JumpPressed = { Fill = 0.25, Stroke = 0.15 }
+    local COLORS, StickIdle, StickActive, JumpIdle, JumpPressed = {}, {}, {}, {}, {}
+    local function isMono()
+        local m = config.Gradow.mono
+        return m and m.active and m.active() and true or false
+    end
+    local function setPalette()
+        local mono = isMono()
+        local function put(t, a) for k, v in pairs(a) do t[k] = v end end
+        put(COLORS, mono and {
+            Ring = Color3.fromRGB(0, 0, 0), Thumb = Color3.fromRGB(0, 0, 0), Jump = Color3.fromRGB(0, 0, 0),
+            Icon = Color3.fromRGB(255, 255, 255), Stroke = Color3.fromRGB(255, 255, 255), Thickness = 1,
+        } or {
+            Ring = Color3.fromRGB(25, 25, 25), Thumb = Color3.fromRGB(60, 60, 60), Jump = Color3.fromRGB(25, 25, 25),
+            Icon = Color3.fromRGB(200, 200, 200), Stroke = Color3.fromRGB(90, 90, 90), Thickness = 2,
+        })
+        put(StickIdle, mono and { Fill = 0.55, Stroke = 0.35, Thumb = 0.3 } or { Fill = 0.55, Stroke = 0.55, Thumb = 0.35 })
+        put(StickActive, mono and { Fill = 0.3, Stroke = 0.1, Thumb = 0.1 } or { Fill = 0.30, Stroke = 0.25, Thumb = 0.15 })
+        put(JumpIdle, mono and { Fill = 0.5, Stroke = 0.35 } or { Fill = 0.50, Stroke = 0.45 })
+        put(JumpPressed, mono and { Fill = 0.25, Stroke = 0.1 } or { Fill = 0.25, Stroke = 0.15 })
+    end
+    setPalette()
     local DeadZone = 0.12
     local SmallScale = 0.78
     local gui = Instance.new("ScreenGui")
-    gui.Name = rngifynames.instname("edit_gui")
+    gui.Name = config.rngifynames.instname("edit_gui")
     gui.ResetOnSpawn = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Enabled = config.MobileControls
     gui.Parent = excusemesir.CoreGui
     config.MobileGui = gui
     local editOverlay = Instance.new("Frame")
-    editOverlay.Name = rngifynames.instname("edit_overlay")
+    editOverlay.Name = config.rngifynames.instname("edit_overlay")
     editOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
     editOverlay.BackgroundTransparency = 0.55
     editOverlay.BorderSizePixel = 0
@@ -17681,7 +24408,7 @@ config.funcs.yesh = function()
     editOverlay.Active = false
     editOverlay.Parent = gui
     local editHint = Instance.new("TextLabel")
-    editHint.Name = rngifynames.instname("edit_hint")
+    editHint.Name = config.rngifynames.instname("edit_hint")
     editHint.BackgroundTransparency = 1
     editHint.TextColor3 = Color3.fromRGB(230, 230, 230)
     editHint.TextStrokeTransparency = 0.4
@@ -17695,13 +24422,13 @@ config.funcs.yesh = function()
     editHint.ZIndex = 8
     editHint.Parent = gui
     local editDone = Instance.new("TextButton")
-    editDone.Name = rngifynames.instname("edit_done")
+    editDone.Name = config.rngifynames.instname("edit_done")
     editDone.Text = "DONE!1!!11"
     editDone.Font = Enum.Font.GothamBold
     editDone.TextSize = 16
     editDone.TextColor3 = Color3.fromRGB(240, 240, 240)
-    editDone.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-    editDone.BackgroundTransparency = 0.1
+    editDone.BackgroundColor3 = isMono() and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(40, 40, 40)
+    editDone.BackgroundTransparency = isMono() and 0.35 or 0.1
     editDone.BorderSizePixel = 0
     editDone.Size = UDim2.fromOffset(110, 40)
     editDone.Position = UDim2.new(0.5, -55, 0, 55)
@@ -17712,6 +24439,11 @@ config.funcs.yesh = function()
     local editDoneCorner = Instance.new("UICorner")
     editDoneCorner.CornerRadius = UDim.new(0, 8)
     editDoneCorner.Parent = editDone
+    local editDoneStroke = Instance.new("UIStroke")
+    editDoneStroke.Color = Color3.fromRGB(255, 255, 255)
+    editDoneStroke.Thickness = 1
+    editDoneStroke.Transparency = isMono() and 0.3 or 1
+    editDoneStroke.Parent = editDone
     local root = Instance.new("Frame")
     root.Name = "Root"
     root.BackgroundTransparency = 1
@@ -17733,13 +24465,13 @@ config.funcs.yesh = function()
         c.Parent = f
         local s = Instance.new("UIStroke")
         s.Color = COLORS.Stroke
-        s.Thickness = 2
+        s.Thickness = COLORS.Thickness
         s.Transparency = stroke
         s.Parent = f
         return f, s
     end
     local zone = Instance.new("Frame")
-    zone.Name = rngifynames.instname("stick_zone")
+    zone.Name = config.rngifynames.instname("stick_zone")
     zone.BackgroundTransparency = 1
     zone.Active = true
     zone.ZIndex = 6
@@ -17761,8 +24493,10 @@ config.funcs.yesh = function()
     icon.BackgroundTransparency = 1
     icon.ZIndex = 7
     icon.Parent = jump
+    local bars = {}
     for _, arm in ipairs({ { x = 0.281, rotation = -45 }, { x = 0.719, rotation = 45 } }) do
         local bar = Instance.new("Frame")
+        bars[#bars + 1] = bar
         bar.AnchorPoint = Vector2.new(0.5, 0.5)
         bar.Position = UDim2.fromScale(arm.x, 0.5)
         bar.Size = UDim2.fromScale(0.62, 0.17)
@@ -17776,8 +24510,24 @@ config.funcs.yesh = function()
         bc.CornerRadius = UDim.new(0.5, 0)
         bc.Parent = bar
     end
+    config.funcs.restyleMobile = function()
+        setPalette()
+        local TS = excusemesir.TweenService
+        local info = TweenInfo.new(0.4)
+        local function tw(o, g) TS:Create(o, info, g):Play() end
+        tw(ring, { BackgroundColor3 = COLORS.Ring, BackgroundTransparency = StickIdle.Fill })
+        tw(thumb, { BackgroundColor3 = COLORS.Thumb, BackgroundTransparency = StickIdle.Thumb })
+        tw(jump, { BackgroundColor3 = COLORS.Jump, BackgroundTransparency = JumpIdle.Fill })
+        for _, st in ipairs({ ringStroke, thumbStroke, jumpStroke }) do st.Thickness = COLORS.Thickness end
+        tw(ringStroke, { Color = COLORS.Stroke, Transparency = StickIdle.Stroke })
+        tw(thumbStroke, { Color = COLORS.Stroke, Transparency = StickIdle.Stroke })
+        tw(jumpStroke, { Color = COLORS.Stroke, Transparency = JumpIdle.Stroke })
+        for _, b in ipairs(bars) do tw(b, { BackgroundColor3 = COLORS.Icon }) end
+        tw(editDone, { BackgroundColor3 = isMono() and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(40, 40, 40), BackgroundTransparency = isMono() and 0.35 or 0.1 })
+        tw(editDoneStroke, { Transparency = isMono() and 0.3 or 1 })
+    end
     local ringGrabPad = Instance.new("TextButton")
-    ringGrabPad.Name = rngifynames.instname("ring_grab_pad")
+    ringGrabPad.Name = config.rngifynames.instname("ring_grab_pad")
     ringGrabPad.Text = ""
     ringGrabPad.BackgroundTransparency = 1
     ringGrabPad.BorderSizePixel = 0
@@ -17988,34 +24738,55 @@ end
 local function Panic(silent)
     if config.varibz.panicBusy then return end
     config.varibz.panicBusy = true
-    local function step(name, f, ...)
-        local ok, err = pcall(f, ...)
-        if not ok then config.funcs.Gerror("Panic", "step '" .. name .. "' failed: " .. tostring(err)) end
-    end
-    step("disableAll", config.funcs.disableAll, true, true)
-    local defs = config.varibz.panicDefaults
-    if defs and config.Save.applyOnly then
-        step("defaults", config.Save.applyOnly, defs)
-    end
-    step("targeting", function()
-        config.funcs.updateTeamTargetModes()
-        config.funcs.kshakwieudhjs_skjwnejzjs()
+    task.spawn(function()
+        local t0 = os.clock()
+        local function slice()
+            if os.clock() - t0 > 0.004 then
+                task.wait()
+                t0 = os.clock()
+            end
+        end
+        local function step(name, f, ...)
+            local ok, err = pcall(f, ...)
+            if not ok then config.funcs.Gerror("Panic", "step '" .. name .. "' failed: " .. tostring(err)) end
+            slice()
+        end
+        step("disableAll", config.funcs.disableAll, true, true, slice)
+        if config.Save.panicReset then
+            step("defaults", config.Save.panicReset, config.varibz.panicSkip, slice)
+        end
+        step("targeting", function()
+            config.funcs.updateTeamTargetModes()
+            config.funcs.kshakwieudhjs_skjwnejzjs()
+        end)
+        step("quicktoggles", config.funcs.UpdateQT)
+        config.varibz.panicBusy = false
+        if not silent then
+            config.funcs.n({
+                Title = "Gravel.cc",
+                Content = "PANIC: everything disabled",
+                Audio = "rbxassetid://17208361335",
+                Length = 2,
+                Image = "rbxassetid://4483362458",
+                BarColor = Color3.fromRGB(255, 0, 0)
+            }, true)
+        end
     end)
-    step("quicktoggles", config.funcs.UpdateQT)
-    config.varibz.panicBusy = false
-    if not silent then
-        config.funcs.n({
-            Title = "Gravel.cc",
-            Content = "PANIC: everything disabled",
-            Audio = "rbxassetid://17208361335",
-            Length = 2,
-            Image = "rbxassetid://4483362458",
-            BarColor = Color3.fromRGB(255, 0, 0)
-        }, true)
-    end
 end
 
 do
+function config.funcs.qtPal()
+    local m = config.Gradow.mono
+    if m and m.active and m.active() then
+        local w, b = Color3.fromRGB(255, 255, 255), Color3.fromRGB(0, 0, 0)
+        return {bg = b, bgT = 0.35, strokeT = 0.3, label = w, action = w,
+            onBg = w, onC = b, offBg = b, offC = w, toggleStrokeT = 0.3, flash = Color3.fromRGB(110, 110, 110)}
+    end
+    return {bg = Color3.fromRGB(25, 25, 25), bgT = 0, strokeT = 1, label = Color3.fromRGB(200, 200, 200),
+        action = Color3.fromRGB(255, 90, 90), onBg = Color3.fromRGB(0, 100, 0), onC = Color3.fromRGB(0, 170, 0),
+        offBg = Color3.fromRGB(15, 15, 15), offC = Color3.fromRGB(60, 60, 60), toggleStrokeT = 1,
+        flash = Color3.fromRGB(120, 20, 20)}
+end
 function config.funcs.CreateQT()
     if gui.mobileGui and gui.mobileGui.ScreenGui and gui.mobileGui.ScreenGui.Parent then
         gui.mobileGui.ScreenGui.Enabled = true
@@ -18027,41 +24798,77 @@ function config.funcs.CreateQT()
     if gui.mobileGui and gui.mobileGui.ScreenGui and gui.mobileGui.ScreenGui.Parent then return end
     
     local screenGui = Instance.new("ScreenGui")
-    screenGui.Name = rngifynames.instname("qt_gui")
+    screenGui.Name = config.rngifynames.instname("qt_gui")
     screenGui.ResetOnSpawn = false
     screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     screenGui.Parent = excusemesir.CoreGui
 
     local container = Instance.new("Frame")
-    container.Name = rngifynames.instname("qt_container")
+    container.Name = config.rngifynames.instname("qt_container")
     container.Size = UDim2.new(0, 0, 0, 0)
     container.Position = UDim2.new(0, 10, 0, 10)
     container.BackgroundTransparency = 1
     container.Parent = screenGui
     local contamination = Instance.new("UIScale")
-    contamination.Name = rngifynames.instname("qt_contamination")
+    contamination.Name = config.rngifynames.instname("qt_contamination")
     contamination.Scale = config.QTScale or 1
     contamination.Parent = container
+    local buttons = {}
+    local qtZ = 0
+    local function qtClaim(pending, input, main, fn)
+        local key = string.format("%s:%d:%d", tostring(input.UserInputType), math.floor(input.Position.X), math.floor(input.Position.Y))
+        local list = pending[key]
+        if not list then
+            list = {}
+            pending[key] = list
+            task.defer(function()
+                pending[key] = nil
+                local best
+                for _, c in ipairs(list) do
+                    if not best or c.main.ZIndex >= best.main.ZIndex then best = c end
+                end
+                if best then
+                    qtZ = qtZ + 1
+                    best.main.ZIndex = qtZ
+                    best.fn()
+                end
+            end)
+        end
+        list[#list + 1] = { main = main, fn = fn }
+    end
+    local pressPending = {}
     local function QuickToggle(name, positionX, positionY, getter, setter, isToggle)
         local main = Instance.new("Frame")
+        qtZ = qtZ + 1
+        main.ZIndex = qtZ
         main.Size = UDim2.new(0, 120, 0, 40)
         main.Position = UDim2.new(0, positionX, 0, positionY)
-        main.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+        local P0 = config.funcs.qtPal()
+        main.BackgroundColor3 = P0.bg
+        main.BackgroundTransparency = P0.bgT
         main.BorderSizePixel = 0
         main.AnchorPoint = Vector2.new(0, 0)
         main.Active = true
-        main.Draggable = config.QTDrag
+        main.Draggable = false
         main.Visible = config.selectedQuickToggles[name] or false
         main.Parent = container
         local mainCorner = Instance.new("UICorner")
         mainCorner.CornerRadius = UDim.new(0, 6)
         mainCorner.Parent = main
-        local label = Instance.new("TextLabel")
+        local mainStroke = Instance.new("UIStroke")
+        mainStroke.Color = Color3.fromRGB(255, 255, 255)
+        mainStroke.Thickness = 1
+        mainStroke.Transparency = P0.strokeT
+        mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        mainStroke.Parent = main
+        local label = Instance.new("TextButton")
+        label.AutoButtonColor = false
+        label.BorderSizePixel = 0
         label.Size = UDim2.new(1, -50, 1, 0)
         label.Position = UDim2.new(0, 8, 0, 0)
         label.BackgroundTransparency = 1
         label.Text = name
-        label.TextColor3 = Color3.fromRGB(200, 200, 200)
+        label.TextColor3 = P0.label
         label.Font = Enum.Font.GothamSemibold
         label.TextSize = 14
         label.TextXAlignment = Enum.TextXAlignment.Left
@@ -18072,22 +24879,27 @@ function config.funcs.CreateQT()
         if isToggle == false then
             label.Size = UDim2.new(1, -16, 1, 0)
             label.TextXAlignment = Enum.TextXAlignment.Center
-            label.TextColor3 = Color3.fromRGB(255, 90, 90)
+            label.TextColor3 = P0.action
         end
         toggleBg.Size = UDim2.new(0, 38, 0, 18)
         toggleBg.Position = UDim2.new(1, -44, 0.5, -9)
-        toggleBg.BackgroundColor3 = getter() and Color3.fromRGB(0, 100, 0) or Color3.fromRGB(15, 15, 15)
+        toggleBg.BackgroundColor3 = getter() and P0.onBg or P0.offBg
         toggleBg.BorderSizePixel = 0
         toggleBg.BackgroundTransparency = 0
         toggleBg.ClipsDescendants = false
         toggleBg.Parent = main
+        local toggleStroke = Instance.new("UIStroke")
+        toggleStroke.Color = Color3.fromRGB(255, 255, 255)
+        toggleStroke.Thickness = 1
+        toggleStroke.Transparency = P0.toggleStrokeT
+        toggleStroke.Parent = toggleBg
         local toggleCorner = Instance.new("UICorner")
         toggleCorner.CornerRadius = UDim.new(0, 9)
         toggleCorner.Parent = toggleBg
         local circle = Instance.new("Frame")
         circle.Size = UDim2.new(0, 16, 0, 16)
         circle.Position = getter() and UDim2.new(1, -18, 0, 1) or UDim2.new(0, 1, 0, 1)
-        circle.BackgroundColor3 = getter() and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(60, 60, 60)
+        circle.BackgroundColor3 = getter() and P0.onC or P0.offC
         circle.BorderSizePixel = 0
         circle.Parent = toggleBg
         local circleCorner = Instance.new("UICorner")
@@ -18102,34 +24914,45 @@ function config.funcs.CreateQT()
         touchButton.Parent = main
         local tweenInfo = TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
         local function toggleOn()
+            local P = config.funcs.qtPal()
             local onTween = excusemesir.TweenService:Create(circle, tweenInfo, {
                 Position = UDim2.new(1, -18, 0, 1),
-                BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+                BackgroundColor3 = P.onC
             })
             local bgOnTween = excusemesir.TweenService:Create(toggleBg, tweenInfo, {
-                BackgroundColor3 = Color3.fromRGB(0, 100, 0)
+                BackgroundColor3 = P.onBg
             })
             onTween:Play()
             bgOnTween:Play()
         end
         local function toggleOff()
+            local P = config.funcs.qtPal()
             local offTween = excusemesir.TweenService:Create(circle, tweenInfo, {
                 Position = UDim2.new(0, 1, 0, 1),
-                BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+                BackgroundColor3 = P.offC
             })
             local bgOffTween = excusemesir.TweenService:Create(toggleBg, tweenInfo, {
-                BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+                BackgroundColor3 = P.offBg
             })
             offTween:Play()
             bgOffTween:Play()
         end
         local function toggle()
             if isToggle == false then
-                main.BackgroundColor3 = Color3.fromRGB(120, 20, 20)
+                local P = config.funcs.qtPal()
+                main.BackgroundColor3 = P.flash
                 excusemesir.TweenService:Create(main, TweenInfo.new(0.4), {
-                    BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+                    BackgroundColor3 = P.bg
                 }):Play()
                 setter(true)
+                config.funcs.n({
+                    Title = name,
+                    Content = "triggered",
+                    Audio = "rbxassetid://122293143209564",
+                    Length = 1.5,
+                    Image = "rbxassetid://4483362458",
+                    BarColor = Color3.fromRGB(255, 255, 0)
+                })
                 return
             end
             local newState = not getter()
@@ -18153,8 +24976,8 @@ function config.funcs.CreateQT()
                     config.funcs.cmods()
                 elseif name == "BHop" then
                     config.funcs.toggleBHop(true)
-                elseif name == "Desync" then
-                    config.funcs.ineednextgenrep(true)
+                elseif name == "FakNet" then
+                    config.funcs.faknetSet(true)
                 elseif name == "TriggerBot" then
                     config.funcs.toggleTriggerBot(true)
                 elseif name == "GunMods" then
@@ -18193,8 +25016,8 @@ function config.funcs.CreateQT()
                     config.funcs.resetcmods()
                 elseif name == "BHop" then
                     config.funcs.toggleBHop(false)
-                elseif name == "Desync" then
-                    config.funcs.ineednextgenrep(false)
+                elseif name == "FakNet" then
+                    config.funcs.faknetSet(false)
                 elseif name == "TriggerBot" then
                     config.funcs.toggleTriggerBot(false)
                 elseif name == "GunMods" then
@@ -18203,105 +25026,126 @@ function config.funcs.CreateQT()
                 end
             end
             label.Text = getter() and name .. "<" or name
+            local final = getter() and true or false
+            local failed = newState and not final
+            config.funcs.n({
+                Title = "Gravel.cc",
+                Content = name .. ": " .. (failed and "couldn't turn on :(" or (final and "Enabled" or "Disabled")),
+                Audio = (final and not failed) and "rbxassetid://122293143209564" or "rbxassetid://97792460360065",
+                Length = 1.5,
+                Image = "rbxassetid://4483362458",
+                BarColor = (final and not failed) and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+            })
         end
-        
-        local inputStartTime = 0
-        local minPressTime = 0.05
-        local inputStartPosition = nil
-        local isPressing = false
-        local wasPressedHere = false
-        
-        local function onInputBegan(input, gameProcessedEvent)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                if not gameProcessedEvent then
-                    isPressing = true
-                    wasPressedHere = true
-                    inputStartTime = tick()
-                    inputStartPosition = input.Position
-                    
-                    if input.UserInputType == Enum.UserInputType.Touch then
-                        local feedback = Instance.new("Frame")
-                        feedback.Name = rngifynames.instname("touch_feedback")
-                        feedback.Size = UDim2.new(0, 40, 0, 40)
-                        feedback.Position = UDim2.new(0, inputStartPosition.X - 20, 0, inputStartPosition.Y - 20)
-                        feedback.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-                        feedback.BackgroundTransparency = 0.7
-                        feedback.BorderSizePixel = 0
-                        local corner = Instance.new("UICorner")
-                        corner.CornerRadius = UDim.new(1, 0)
-                        corner.Parent = feedback
-                        feedback.Parent = screenGui
-                        
-                        local fadeOut = excusemesir.TweenService:Create(feedback, TweenInfo.new(0.3), {
-                            BackgroundTransparency = 1,
-                            Size = UDim2.new(0, 0, 0, 0)
-                        })
-                        fadeOut:Play()
-                        fadeOut.Completed:Connect(function()
-                            feedback:Destroy()
-                        end)
-                    end
-                end
-            end
-        end
-        
-        local function onInputEnded(input, gameProcessedEvent)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                if isPressing and wasPressedHere and not gameProcessedEvent then
-                    local pressDuration = tick() - inputStartTime
-                    local endPosition = input.Position
-                    
-                    local distanceMoved = 0
-                    if inputStartPosition then
-                        distanceMoved = (endPosition - inputStartPosition).Magnitude
-                    end
-                    
-                    if pressDuration >= minPressTime and distanceMoved < 10 then
-                        toggle()
-                    end
-                end
-                isPressing = false
-                wasPressedHere = false
-                inputStartPosition = nil
-            end
-        end
-        
-        local function onInputChanged(input)
-            if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-                if isPressing and inputStartPosition then
-                    local currentPosition = input.Position
-                    local distanceMoved = (currentPosition - inputStartPosition).Magnitude
-                    if distanceMoved > 20 then
-                        wasPressedHere = false
-                    end
-                end
-            end
-        end
-        
-        toggleBg.InputBegan:Connect(function(...) onInputBegan(...) end)
-        toggleBg.InputChanged:Connect(onInputChanged)
-        toggleBg.InputEnded:Connect(function(...) onInputEnded(...) end)
-        circle.InputBegan:Connect(function(...) onInputBegan(...) end)
-        circle.InputChanged:Connect(onInputChanged)
-        circle.InputEnded:Connect(function(...) onInputEnded(...) end)
-
-        touchButton.InputBegan:Connect(function(...) onInputBegan(...) end)
-        touchButton.InputChanged:Connect(onInputChanged)
-        touchButton.InputEnded:Connect(function(...) onInputEnded(...) end)
-
         label.Text = getter() and name .. "<" or name
-        
+        local UIS = excusemesir.UserInputService
+        local CAS = excusemesir.ContextActionService
+        local QTMOVE = 10
+        local sinkName = "HBSS_QTSink_" .. name
+        local gesture
+        for _, o in ipairs({main, label, touchButton, toggleBg, circle}) do
+            pcall(function() o.Active = true end)
+        end
+        local function endGesture()
+            if not gesture then return end
+            gesture = nil
+            pcall(function() CAS:UnbindAction(sinkName) end)
+        end
+        local function startGesture(input)
+            if gesture then
+                local st = gesture.input.UserInputState
+                if os.clock() - gesture.t < 3 and st ~= Enum.UserInputState.End and st ~= Enum.UserInputState.Cancel then return end
+                endGesture()
+            end
+            gesture = {
+                input = input,
+                t = os.clock(),
+                mouse = input.UserInputType == Enum.UserInputType.MouseButton1,
+                start = Vector2.new(input.Position.X, input.Position.Y),
+                x = main.Position.X.Offset,
+                y = main.Position.Y.Offset,
+                moved = false,
+            }
+            pcall(function()
+                CAS:BindActionAtPriority(sinkName, function(_, _, io)
+                    if gesture and io == gesture.input then return Enum.ContextActionResult.Sink end
+                    return Enum.ContextActionResult.Pass
+                end, false, Enum.ContextActionPriority.High.Value, Enum.UserInputType.Touch, Enum.UserInputType.MouseButton1)
+            end)
+            if input.UserInputType == Enum.UserInputType.Touch then
+                local feedback = Instance.new("Frame")
+                feedback.Name = config.rngifynames.instname("touch_feedback")
+                feedback.Size = UDim2.new(0, 40, 0, 40)
+                feedback.Position = UDim2.new(0, input.Position.X - 20, 0, input.Position.Y - 20)
+                feedback.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+                feedback.BackgroundTransparency = 0.7
+                feedback.BorderSizePixel = 0
+                local corner = Instance.new("UICorner")
+                corner.CornerRadius = UDim.new(1, 0)
+                corner.Parent = feedback
+                feedback.Parent = screenGui
+                local fadeOut = excusemesir.TweenService:Create(feedback, TweenInfo.new(0.3), {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(0, 0, 0, 0)
+                })
+                fadeOut:Play()
+                fadeOut.Completed:Connect(function() feedback:Destroy() end)
+            end
+        end
+        local function begin(input)
+            local ut = input.UserInputType
+            if ut ~= Enum.UserInputType.MouseButton1 and ut ~= Enum.UserInputType.Touch then return end
+            if input.UserInputState ~= Enum.UserInputState.Begin then return end
+            qtClaim(pressPending, input, main, function() startGesture(input) end)
+        end
+        for _, o in ipairs({main, label, touchButton, toggleBg, circle}) do
+            o.InputBegan:Connect(begin)
+        end
+        local c1 = UIS.InputChanged:Connect(function(input)
+            if not gesture then return end
+            if not ((gesture.mouse and input.UserInputType == Enum.UserInputType.MouseMovement) or gesture.input == input) then return end
+            local raw = Vector2.new(input.Position.X, input.Position.Y) - gesture.start
+            if not gesture.moved and raw.Magnitude > QTMOVE then gesture.moved = true end
+            if gesture.moved and config.QTDrag then
+                local d = raw / math.max(contamination.Scale, 0.01)
+                main.Position = UDim2.new(0, gesture.x + d.X, 0, gesture.y + d.Y)
+            end
+        end)
+        local c2 = UIS.InputEnded:Connect(function(input)
+            if not gesture then return end
+            if not (gesture.input == input or (gesture.mouse and input.UserInputType == Enum.UserInputType.MouseButton1)) then return end
+            local g = gesture
+            endGesture()
+            if not g.moved then toggle() end
+        end)
+        main.Destroying:Connect(function()
+            c1:Disconnect()
+            c2:Disconnect()
+            endGesture()
+        end)
+
         return {
             main = main,
             touchButton = touchButton,
             toggleBg = toggleBg,
             circle = circle,
             label = label,
-            name = name
+            name = name,
+            refreshStyle = function()
+                local P = config.funcs.qtPal()
+                local info = TweenInfo.new(0.4)
+                local TS = excusemesir.TweenService
+                local on = getter() and true or false
+                TS:Create(main, info, {BackgroundColor3 = P.bg, BackgroundTransparency = P.bgT}):Play()
+                TS:Create(mainStroke, info, {Transparency = P.strokeT}):Play()
+                TS:Create(label, info, {TextColor3 = isToggle == false and P.action or P.label}):Play()
+                TS:Create(toggleBg, info, {BackgroundColor3 = on and P.onBg or P.offBg}):Play()
+                TS:Create(circle, info, {BackgroundColor3 = on and P.onC or P.offC}):Play()
+                TS:Create(toggleStroke, info, {Transparency = P.toggleStrokeT}):Play()
+            end
         }
     end
 
-    local buttons = {}
     local function snapshotPositions()
         for name, buttonData in pairs(buttons) do
             local m = buttonData and buttonData.main
@@ -18406,15 +25250,10 @@ function config.funcs.CreateQT()
                 end
             end
         },
-        Desync = {
-            getter = function() return config.desync end,
-            setter = function(v) 
-                config.desync = v
-                if v then
-                    config.funcs.ineednextgenrep(true)
-                else
-                    config.funcs.ineednextgenrep(false)
-                end
+        FakNet = {
+            getter = function() return config.faknet end,
+            setter = function(v)
+                config.funcs.faknetSet(v)
             end
         },
         TriggerBot = {
@@ -18457,6 +25296,11 @@ function config.funcs.CreateQT()
         index = index + 1
     end
 
+    config.funcs.restyleQT = function()
+        for _, b in pairs(buttons) do
+            if b.refreshStyle then pcall(b.refreshStyle) end
+        end
+    end
     gui.mobileGui = {
         ScreenGui = screenGui,
         Buttons = buttons,
@@ -18500,7 +25344,7 @@ function config.funcs.UpdateQT()
     if gui.mobileGui.Buttons then
         for _, buttonData in pairs(gui.mobileGui.Buttons) do
             if buttonData and buttonData.main then
-                buttonData.main.Draggable = config.QTDrag
+                buttonData.main.Draggable = false
             end
         end
     end
@@ -18513,7 +25357,7 @@ function config.funcs.UpdateQT()
             Hitbox = config.hitboxEnabled,
             ESP = config.espMasterEnabled,
             BHop = config.bhop.enabled,
-            Desync = config.desync,
+            FakNet = config.faknet,
             Freecam = config.freecam,
             TriggerBot = config.tbot.enabled,
             MobileControls = config.MobileControls,
@@ -18526,11 +25370,11 @@ function config.funcs.UpdateQT()
                 buttonData.label.Text = isEnabled and buttonName .. "<" or buttonName
                 
                 if buttonData.toggleBg then
-                    buttonData.toggleBg.BackgroundColor3 = isEnabled and Color3.fromRGB(0, 100, 0) or Color3.fromRGB(15, 15, 15)
+                    buttonData.toggleBg.BackgroundColor3 = isEnabled and config.funcs.qtPal().onBg or config.funcs.qtPal().offBg
                 end
                 
                 if buttonData.circle then
-                    buttonData.circle.BackgroundColor3 = isEnabled and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(60, 60, 60)
+                    buttonData.circle.BackgroundColor3 = isEnabled and config.funcs.qtPal().onC or config.funcs.qtPal().offC
                     buttonData.circle.Position = isEnabled and UDim2.new(1, -18, 0, 1) or UDim2.new(0, 1, 0, 1)
                 end
             end
@@ -18583,6 +25427,7 @@ function config.funcs.onRenderStep()
         if char then
             humanoid = char:FindFirstChildOfClass("Humanoid")
             if config.funcs.hasForcefield(char) then continue end
+            if config.funcs.isTranslucent(char) then continue end
         end
         if bodyPart and humanoid and humanoid.Health > 0 then
             local skip = false
@@ -18603,28 +25448,20 @@ function config.funcs.onRenderStep()
                         skip = true
                     end
                 elseif typeof(pl) == "Instance" and pl:IsA("Model") then
-                    local npcTeam = pl:FindFirstChild("Team")
-                    if npcTeam and npcTeam:IsA("ObjectValue") and npcTeam.Value then
-                        local isTargeted = false
-                        for _, teamName in ipairs(config.targetedTeams) do
-                            if npcTeam.Value.Name == teamName then
-                                isTargeted = true
-                                break
-                            end
-                        end
-                        if not isTargeted then
-                            skip = true
-                        end
-                    else
+                    if not config.funcs.isInSpecificTeam(pl) then
                         skip = true
                     end
                 end
             elseif mode == "Enemies" then
                 if typeof(pl) == "Instance" and pl:IsA("Player") and config.funcs.isTeammate(pl) then
                     skip = true
+                elseif typeof(pl) == "Instance" and pl:IsA("Model") and not config.funcs.npcTeamMatches(pl, "Enemies") then
+                    skip = true
                 end
             elseif mode == "Teams" then
                 if typeof(pl) == "Instance" and pl:IsA("Player") and not config.funcs.isTeammate(pl) then
+                    skip = true
+                elseif typeof(pl) == "Instance" and pl:IsA("Model") and not config.funcs.npcTeamMatches(pl, "Teams") then
                     skip = true
                 end
             elseif mode == "All" then
@@ -19089,7 +25926,7 @@ end
 --i had to use sum random gui creator for ts 🥀🥀🥀🥀
 function __A6rfRsmQ5A02()
     local ScreenGui = Instance.new("ScreenGui")
-    ScreenGui.Name = rngifynames.instname("hud_gui")
+    ScreenGui.Name = config.rngifynames.instname("hud_gui")
     ScreenGui.ResetOnSpawn = false
     ScreenGui.IgnoreGuiInset = true
     ScreenGui.Parent = excusemesir.CoreGui
@@ -19120,7 +25957,7 @@ function __A6rfRsmQ5A02()
     UIObject1.Parent = ScreenGui
 
     local UIObject420 = Instance.new("UIScale")
-    UIObject420.Name = rngifynames.instname("hud_filler")
+    UIObject420.Name = config.rngifynames.instname("hud_filler")
     UIObject420.Scale = config.indicator.size or 1
     UIObject420.Parent = UIObject1
 
@@ -19404,36 +26241,47 @@ function __zQ2B5fuKbfOU()
             startPos.Y.Scale, startPos.Y.Offset + delta.Y
         )
     end
-
+    pcall(function() ui.Frame.Active = true end)
+    local CAS = excusemesir.ContextActionService
+    local sinkName = "HBSS_IndicatorSink"
+    local function endDrag()
+        if not dragging then return end
+        dragging, dragInput = false, nil
+        pcall(function() CAS:UnbindAction(sinkName) end)
+        config.indicator.position = ui.Frame.Position
+    end
     ui.Frame.InputBegan:Connect(function(input)
-        if not config.indicator.draggable then return end
+        if not config.indicator.draggable or dragging then return end
+        if input.UserInputState ~= Enum.UserInputState.Begin then return end
         if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
+            dragInput = input
             dragStart = input.Position
             startPos = ui.Frame.Position
+            pcall(function()
+                CAS:BindActionAtPriority(sinkName, function(_, _, io)
+                    if io == dragInput then return Enum.ContextActionResult.Sink end
+                    return Enum.ContextActionResult.Pass
+                end, false, Enum.ContextActionPriority.High.Value, Enum.UserInputType.Touch, Enum.UserInputType.MouseButton1)
+            end)
             input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    dragging = false
-                    config.indicator.position = ui.Frame.Position
+                if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+                    endDrag()
                 end
             end)
         end
     end)
 
-    ui.Frame.InputChanged:Connect(function(input)
-        if not config.indicator.draggable then return end
-        if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
-        end
-    end)
-
     excusemesir.UserInputService.InputChanged:Connect(function(input)
-        if not config.indicator.draggable then return end
-        if dragging and input == dragInput then
+        if not dragging or not config.indicator.draggable then return end
+        if input == dragInput or (dragInput and dragInput.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseMovement) then
             updateDrag(input)
         end
+    end)
+    excusemesir.UserInputService.InputEnded:Connect(function(input)
+        if dragging and input == dragInput then endDrag() end
     end)
     local lastHapticTime = 0
     local culdown = 0.08
@@ -19533,7 +26381,7 @@ function __zQ2B5fuKbfOU()
                 ui.NameLabel.Text = "uhhhh"
                 ui.FeatureLabel.Text = "[ water ]"
                 ui.HealthBar.Text = "[" .. string.rep(" ", 43) .. "]"
-                ui.HealthLabel.Text = "Health: N/A"
+                ui.HealthLabel.Text = "Health: numby"
                 return
             end
             if config.indicator.visible then fadeOut() end
@@ -19552,7 +26400,7 @@ function __zQ2B5fuKbfOU()
                 ui.NameLabel.Text = "uhhhh"
                 ui.FeatureLabel.Text = "[ water ]"
                 ui.HealthBar.Text = "[" .. string.rep(" ", 43) .. "]"
-                ui.HealthLabel.Text = "Health: N/A"
+                ui.HealthLabel.Text = "Health: numby"
                 return
             end
             if config.indicator.visible then fadeOut() end
@@ -19741,18 +26589,18 @@ function config.Gradow.authortext.start()
     local at = config.Gradow.authortext
     task.spawn(function()
         local label = nil
-        local attempts = 0
-        while not label and attempts < 50 do
+        local main
+        for _ = 1, 50 do
+            main = config.state.Window and config.state.Window.UIElements and config.state.Window.UIElements.Main
+            if main then break end
             task.wait(0.1)
-            attempts = attempts + 1
-            if config.state.Window and config.state.Window.UIElements and config.state.Window.UIElements.Main then
-                for _, d in ipairs(config.state.Window.UIElements.Main:GetDescendants()) do
-                    if d:IsA("TextLabel") and d.Text:find("Gpssickle", 1, true) then
-                        label = d
-                        break
-                    end
-                end
-            end
+        end
+        if main then
+            local resolved = false
+            config.funcs.findLabel(main, function(d)
+                return d:IsA("TextLabel") and d.Text == "[dis guy Gpssickle]"
+            end, function(d) label = d resolved = true end, 5)
+            while not resolved do task.wait(0.05) end
         end
         if not label then
             config.funcs.Gerror("UI", "couldn't find author label :(")
@@ -19829,10 +26677,10 @@ if getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ == "_C" then
 end
 config.varibz.titleShown = gratitle
 config.state.Window = WindUI:CreateWindow({
-    Title = gratitle,
+    Title = config.varibz.titlePlaceholder,
     Author = "[dis guy Gpssickle]",
     Folder = "Gravel_Saves",
-    Theme = "Dark",
+    Theme = (WindUI.Themes and WindUI.Themes.Monochrome) and "Monochrome" or "Dark",
     Icon = "rbxassetid://96858797315175",
     NewElements = true,
     
@@ -19841,12 +26689,12 @@ config.state.Window = WindUI:CreateWindow({
     RectCullPadding = 40,
     RectCullInterval = 0.06,
     
-	 IconSize = 38,
+    IconSize = 38,
     Size = size,
     HideSearchBar = false,
     ToggleKey = Enum.KeyCode.Comma,
     OpenButton = {
-        Title = rng_s.lezzzgoo,
+        Title = config.varibz.openPlaceholder,
         Enabled = true,
         Draggable = true,
         OnlyMobile = true,
@@ -19862,6 +26710,162 @@ config.state.Window = WindUI:CreateWindow({
         ButtonsType = "Default"
     }
 })
+do
+    local mono = {reg = setmetatable({}, {__mode = "k"})}
+    config.Gradow.mono = mono
+    local function active()
+        return WindUI.Theme and WindUI.Theme.Name == "Monochrome"
+    end
+    mono.active = active
+    mono.keepBlack = Color3.fromRGB(0, 0, 1)
+    function mono.map(c)
+        if typeof(c) ~= "Color3" or not active() or c == mono.keepBlack then return c end
+        local h, s, v = c:ToHSV()
+        if v < 0.15 then return Color3.fromRGB(255, 255, 255) end
+        if s < 0.15 then return c end
+        if h > 0.19 and h < 0.5 then return Color3.fromRGB(255, 255, 255) end
+        if s >= 0.5 then return Color3.fromHSV(h, s * 0.5, v * 0.55) end
+        return Color3.fromHSV(h, s * 0.5, v * 0.85)
+    end
+    local function textFor(c)
+        local lum = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
+        return lum > 0.5 and Color3.fromHSV(0, 0, 0.05) or Color3.fromHSV(0, 0, 0.98)
+    end
+    local function paintElement(el, base)
+        local pf = el.ParagraphFrame
+        local ui = (pf and pf.UIElements) or el.UIElements
+        local main = el.ElementFrame or (ui and ui.Main)
+        if typeof(main) ~= "Instance" then return end
+        local c = mono.map(base)
+        main.ImageColor3 = c
+        local t = textFor(c)
+        local locked = ui and ui.Locked
+        for _, d in ipairs(main:GetDescendants()) do
+            if d:IsA("TextLabel") and not (typeof(locked) == "Instance" and d:IsDescendantOf(locked)) then
+                d.TextColor3 = t
+            end
+        end
+    end
+    function mono.refresh()
+        pcall(function() if config.funcs.restyleQT then config.funcs.restyleQT() end end)
+        pcall(function() if config.funcs.restyleMobile then config.funcs.restyleMobile() end end)
+        for obj, info in pairs(mono.reg) do
+            pcall(function()
+                if info.tag then
+                    obj:SetColor(mono.map(info.base))
+                else
+                    paintElement(obj, info.base)
+                end
+            end)
+        end
+    end
+    local function intake(data)
+        local base = type(data) == "table" and data.Color
+        if typeof(base) ~= "Color3" then return data, nil end
+        data = table.clone(data)
+        data.Color = mono.map(base)
+        return data, base
+    end
+    local win = config.state.Window
+    local origTab, origTag = win.Tab, win.Tag
+    local function wrapTab(tab)
+        if type(tab) == "table" and type(tab.Paragraph) == "function" then
+            local origPara = tab.Paragraph
+            tab.Paragraph = function(t, data, ...)
+                local d, base = intake(data)
+                local el = origPara(t, d, ...)
+                if base and type(el) == "table" then
+                    mono.reg[el] = {base = base}
+                    if base == mono.keepBlack then task.defer(paintElement, el, base) end
+                end
+                return el
+            end
+        end
+        return tab
+    end
+    if type(origTab) == "function" then
+        win.Tab = function(self, ...)
+            return wrapTab(origTab(self, ...))
+        end
+    end
+    local origSection = win.Section
+    if type(origSection) == "function" then
+        win.Section = function(self, ...)
+            local sec = origSection(self, ...)
+            if type(sec) == "table" and type(sec.Tab) == "function" then
+                local origSecTab = sec.Tab
+                sec.Tab = function(me, ...)
+                    return wrapTab(origSecTab(me, ...))
+                end
+            end
+            return sec
+        end
+    end
+    if type(origTag) == "function" then
+        win.Tag = function(self, data, ...)
+            local d, base = intake(data)
+            local tag = origTag(self, d, ...)
+            if base and type(tag) == "table" then mono.reg[tag] = {base = base, tag = true} end
+            return tag
+        end
+    end
+    local origSetTheme = WindUI.SetTheme
+    if type(origSetTheme) == "function" then
+        WindUI.SetTheme = function(self, ...)
+            local r = origSetTheme(self, ...)
+            task.defer(mono.refresh)
+            return r
+        end
+    end
+    task.defer(mono.refresh)
+    do
+        local white, black = Color3.fromRGB(255, 255, 255), Color3.fromRGB(0, 0, 0)
+        local MONO_SEQ = ColorSequence.new(white, black)
+        local STEPS = {0, 0.25, 0.5, 0.75, 1}
+        local function sample(seq, t)
+            local kps = seq.Keypoints
+            if t <= kps[1].Time then return kps[1].Value end
+            for i = 2, #kps do
+                local a, b = kps[i - 1], kps[i]
+                if t <= b.Time then
+                    return a.Value:Lerp(b.Value, (t - a.Time) / math.max(b.Time - a.Time, 1e-6))
+                end
+            end
+            return kps[#kps].Value
+        end
+        local function blend(a, b, f)
+            local kps = {}
+            for _, t in ipairs(STEPS) do
+                kps[#kps + 1] = ColorSequenceKeypoint.new(t, sample(a, t):Lerp(sample(b, t), f))
+            end
+            return ColorSequence.new(kps)
+        end
+        local tracked = {}
+        task.spawn(function()
+            while not (config.state.Window and config.state.Window.Destroyed) do
+                task.wait(0.03)
+                local ua = config.Gradow.uianimate
+                if ua then
+                    for _, g in ipairs({ua.openGradient, ua.windowGradient}) do
+                        if g and g.Parent and not tracked[g] then
+                            tracked[g] = {orig = g.Color, f = 0}
+                        end
+                    end
+                end
+                local target = active() and 1 or 0
+                for g, st in pairs(tracked) do
+                    if not g.Parent then
+                        tracked[g] = nil
+                    elseif st.f ~= target then
+                        local step = 0.03 / 0.5
+                        st.f = st.f < target and math.min(st.f + step, target) or math.max(st.f - step, target)
+                        g.Color = st.f <= 0 and st.orig or blend(st.orig, MONO_SEQ, st.f)
+                    end
+                end
+            end
+        end)
+    end
+end
 Gloader.set(0.40, "HBSS_InitGui", "window made")
 loadstring(getgist_(getgenv().HttpUrlz_.ineedbloxycola))()
 WindUI.Window:ToggleTransparency(true)
@@ -20002,17 +27006,17 @@ function config.funcs.rng4()
     local function getPlayerInfo()
         local info = {}
         if lp_info then
-            info.username = lp_info.lp_username or "Unknown"
+            info.username = lp_info.lp_username or "idk"
             info.displayname = lp_info.lp_displayname or info.username
-            info.id = lp_info.lp_id or "Unknown"
-            info.accountage = lp_info.lp_accountage or "Unknown"
-            info.retroscore = lp_info.lp_retroslopscore or "Unknown"
+            info.id = lp_info.lp_id or "numby"
+            info.accountage = lp_info.lp_accountage or "numby"
+            info.retroscore = lp_info.lp_retroslopscore or "numby"
         else
             info.username = "Player"
             info.displayname = "Player"
-            info.id = "Unknown"
-            info.accountage = "Unknown"
-            info.retroscore = "Unknown"
+            info.id = "numby"
+            info.accountage = "numby"
+            info.retroscore = "numby"
         end
         return info
     end
@@ -20025,7 +27029,7 @@ function config.funcs.rng4()
                     rng4.tag:SetTitle(rng4.currentText .. (rng4.cursorVisible and config.Gradow.textcursor or config.Gradow.textcursor2))
                 end
             end
-            task.wait(0.45)
+            task.wait(config.perf.rate(0.45))
         end
     end)
     
@@ -20214,14 +27218,16 @@ function config.funcs.rng4()
         if speedMultiplier > 0 then
             displayDuration = displayDuration * (1 + (speedMultiplier * 0.5))
         end
-        
         task.wait(displayDuration)
-        
         rng4.isTyping = false
     end
-    
-    local function eraseText(speedMultiplier)
+    local function eraseText(speedMultiplier, instant)
         rng4.isErasing = true
+        if instant then
+            setText("")
+            rng4.isErasing = false
+            return
+        end
         local text = rng4.currentText
         for i = #text, 0, -1 do
             while config.funcs.subside_I_I_I_I_I_() do
@@ -20232,53 +27238,59 @@ function config.funcs.rng4()
         end
         rng4.isErasing = false
     end
-    
     task.defer(function()
         while rng4.tag do
             while config.funcs.subside_I_I_I_I_I_() do
                 task.wait(0.5)
             end
-            
             local conversation, _, convoReset = config.rngmem.pick("convo", config.varibz.convo, config.rngmem.convoId)
             if convoReset then
                 task.wait(math.random(config.varibz.defaults.shuffleWaitMin, config.varibz.defaults.shuffleWaitMax) / 10)
             end
             if not conversation then task.wait(5) end
-            
             if conversation then
                 local speedMultiplier = getSpeedMultiplier(conversation)
                 local mode = getTypingMode(conversation)
                 
                 local messages = {}
                 if type(conversation) == "table" then
-                    for key, value in ipairs(conversation) do
+                    for _, value in ipairs(conversation) do
                         if type(value) == "string" then
-                            table.insert(messages, value)
+                            table.insert(messages, {text = value, speed = speedMultiplier, mode = mode})
+                        elseif type(value) == "table" then
+                            if value.typesp ~= nil then
+                                speedMultiplier = getSpeedMultiplier({typesp = value.typesp})
+                            end
+                            if value.mode ~= nil then
+                                mode = tostring(value.mode)
+                            end
                         end
                     end
                 else
-                    messages = {conversation}
+                    messages = {{text = conversation, speed = speedMultiplier, mode = mode}}
                 end
                 
-                for index, message in ipairs(messages) do
-                    if mode == "2" then
-                        typeWordInstant(message, speedMultiplier)
-                    elseif mode == "3" then
-                        typeSentenceInstant(message, speedMultiplier)
+                for index, msg in ipairs(messages) do
+                    local message, msgSpeed, msgMode = msg.text, msg.speed, msg.mode
+                    if msgMode == "2" then
+                        typeWordInstant(message, msgSpeed)
+                    elseif msgMode == "3" then
+                        typeSentenceInstant(message, msgSpeed)
                     else
-                        typeDefault(message, speedMultiplier)
+                        typeDefault(message, msgSpeed)
                     end
                     
                     if index < #messages then
-                        local waitTime = (math.random(config.varibz.defaults.messageWaitMin, config.varibz.defaults.messageWaitMax) / 10) * speedMultiplier
+                        local waitTime = (math.random(config.varibz.defaults.messageWaitMin, config.varibz.defaults.messageWaitMax) / 10) * msgSpeed
                         task.wait(waitTime)
-                        eraseText(speedMultiplier)
+                        eraseText(msgSpeed, msgMode == "3")
                     end
                 end
+                if #messages > 0 then speedMultiplier = messages[#messages].speed end
                 
                 local convoWait = (math.random(config.varibz.defaults.convoWaitMin, config.varibz.defaults.convoWaitMax) / 10) * speedMultiplier
                 task.wait(convoWait)
-                eraseText(speedMultiplier)
+                eraseText(speedMultiplier, messages[#messages] ~= nil and messages[#messages].mode == "3")
                 task.wait((math.random(config.varibz.defaults.eraseWaitMin, config.varibz.defaults.eraseWaitMax) / 10) * speedMultiplier)
             end
         end
@@ -20293,7 +27305,7 @@ local sewagetag = config.state.Window:Tag({
 if sewagetag then
     local frameCount = 0
     local lastUpdate = tick()
-    local fpsConn = excusemesir.RunService.RenderStepped:Connect(function()
+    local fpsConn = excusemesir.RunService.Heartbeat:Connect(function()
         frameCount = frameCount + 1
         local currentTime = tick()
         if currentTime - lastUpdate >= 1 then
@@ -20322,7 +27334,7 @@ function config.funcs.rng7()
     config.varibz.openbtnlabel = nil
     config.varibz.openbtnwasvisible = nil
 
-    local placeholder = "___________"
+    local placeholder = config.varibz.openPlaceholder
     local pool = config.varibz.btntitle
     if not pool or #pool == 0 then return end
 
@@ -20345,28 +27357,20 @@ function config.funcs.rng7()
     end
 
     config.funcs.task_("rng7Loop", function()
-        local label
-        local attempts = 0
-        while not label and attempts < 100 do
-            attempts = attempts + 1
-            local root = config.state.Window and config.state.Window.OpenButtonMain and config.state.Window.OpenButtonMain.Button
-            if root then
-                for _, d in ipairs(root:GetDescendants()) do
-                    if d:IsA("TextLabel") and d.Text == placeholder then
-                        label = d
-                        break
-                    end
-                end
-            end
-            if not label then task.wait(0.1) end
+        local root = config.state.Window and config.state.Window.OpenButtonMain and config.state.Window.OpenButtonMain.Button
+        if not root then
+            config.funcs.Gerror("UI", "couldn't find OpenButton label :(")
+            return
         end
-        if not label and config.state.Window and config.state.Window.OpenButtonMain and config.state.Window.OpenButtonMain.Button then
-            for _, d in ipairs(config.state.Window.OpenButtonMain.Button:GetDescendants()) do
-                if d:IsA("TextLabel") then
-                    label = d
-                    break
-                end
-            end
+        local label, resolved = nil, false
+        config.funcs.findLabel(root, function(d)
+            return d:IsA("TextLabel") and d.Text == placeholder
+        end, function(d) label = d resolved = true end, 5)
+        while not resolved do task.wait(0.05) end
+        if not label then
+            resolved = false
+            config.funcs.findLabel(root, function(d) return d:IsA("TextLabel") end, function(d) label = d resolved = true end, 2)
+            while not resolved do task.wait(0.05) end
         end
         if not label then
             config.funcs.Gerror("UI", "couldn't find OpenButton label :(")
@@ -20374,21 +27378,32 @@ function config.funcs.rng7()
         end
         config.varibz.openbtnlabel = label
         label.Text = pickRandom()
-        config.varibz.openbtnwasvisible = isActuallyVisible(label)
-
-        task.spawn(function()
-            while config.varibz.openbtnlabel == label and label.Parent do
-                local nowVisible = isActuallyVisible(label)
-                if nowVisible and not config.varibz.openbtnwasvisible then
-                    label.Text = pickRandom()
-                end
-                config.varibz.openbtnwasvisible = nowVisible
-                task.wait(0.1)
+        local wasVisible = isActuallyVisible(label)
+        config.varibz.openbtnwasvisible = wasVisible
+        local conns = {}
+        local function recheck()
+            if config.varibz.openbtnlabel ~= label or not label.Parent then return end
+            local nowVisible = isActuallyVisible(label)
+            if nowVisible and not wasVisible then
+                label.Text = pickRandom()
             end
-        end)
+            wasVisible = nowVisible
+            config.varibz.openbtnwasvisible = nowVisible
+        end
+        local cur = label
+        while cur do
+            if cur:IsA("GuiObject") then
+                conns[#conns + 1] = cur:GetPropertyChangedSignal("Visible"):Connect(recheck)
+            elseif cur:IsA("LayerCollector") then
+                conns[#conns + 1] = cur:GetPropertyChangedSignal("Enabled"):Connect(recheck)
+            end
+            cur = cur.Parent
+        end
 
         config.varibz.openbtnconnection = {
             Disconnect = function()
+                for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+                table.clear(conns)
                 if config.varibz.openbtnlabel == label then
                     config.varibz.openbtnlabel = nil
                 end
@@ -20398,7 +27413,7 @@ function config.funcs.rng7()
 end
 task.wait(0.2)
 __ummm9GOsSbAk()
-config.Gradow.setAnimMode(config.Gradow.animMode)
+config.Gradow.setAnimMode(config.Gradow.anims)
 config.funcs.eye_con()
 config.funcs.rng4()
 config.funcs.rng6()
@@ -20406,8 +27421,8 @@ config.funcs.rng7()
 config.funcs.task_("bgm", function()
     task.wait(0.5)
     if config.Compat.ok("file_read") then
-        SaveUI:autoLoad()
-        BMG:autoLoad()
+        config.SaveUI:autoLoad()
+        config.BMGLib:autoLoad()
     end
 end)
 config.Gradow.authortext.start()
@@ -20415,18 +27430,29 @@ config.Gradow.titlecycle = {label = nil, conn = nil, minimized = false, busy = f
 function config.Gradow.titlecycle.start()
     local tc = config.Gradow.titlecycle
     task.spawn(function()
-        local label, attempts = nil, 0
-        while not label and attempts < 50 do
+        local label
+        local main0
+        for _ = 1, 50 do
+            main0 = config.state.Window and config.state.Window.UIElements and config.state.Window.UIElements.Main
+            if main0 then break end
             task.wait(0.1)
-            attempts += 1
-            local main = config.state.Window and config.state.Window.UIElements and config.state.Window.UIElements.Main
-            if main and config.varibz.titleShown then
-                for _, d in ipairs(main:GetDescendants()) do
-                    if d:IsA("TextLabel") and d.Text == config.varibz.titleShown then
-                        label = d
-                        break
-                    end
-                end
+        end
+        if main0 then
+            local resolved = false
+            local ph = config.varibz.titlePlaceholder
+            config.funcs.findLabel(main0, function(d)
+                return d:IsA("TextLabel") and d.Text == ph
+            end, function(d) label = d resolved = true end, 5)
+            while not resolved do task.wait(0.05) end
+            if label then
+                if config.varibz.titleShown then label.Text = config.varibz.titleShown end
+            elseif config.varibz.titleShown then
+                resolved = false
+                local real = config.varibz.titleShown
+                config.funcs.findLabel(main0, function(d)
+                    return d:IsA("TextLabel") and d.Text == real
+                end, function(d) label = d resolved = true end, 3)
+                while not resolved do task.wait(0.05) end
             end
         end
         if not label then
@@ -20484,84 +27510,270 @@ function config.Gradow.titlecycle.start()
     end)
 end
 config.Gradow.titlecycle.start()
+do
+    local UIS = excusemesir.UserInputService
+    local RS = excusemesir.RunService
+    local GS = excusemesir.GuiService
+    local U = {
+        open = false, active = false,
+        idleAfter = 6,
+        slowMul = 4,
+        lastInput = os.clock(), changedAt = os.clock(),
+    }
+    local listeners = {}
+    config.ui = U
+    local function mainFrame()
+        local w = config.state.Window
+        return w and w.UIElements and w.UIElements.Main
+    end
+    local function windowOpen()
+        local w = config.state.Window
+        if not w or w.Closed == true then return false end
+        local m = mainFrame()
+        return m ~= nil and m.Parent ~= nil and m.Visible and m.AbsoluteSize.X > 40
+    end
+    local function overWindow(pos)
+        local m = mainFrame()
+        if not m or not pos then return false end
+        local p, s, pad = m.AbsolutePosition, m.AbsoluteSize, 24
+        return pos.X >= p.X - pad and pos.Y >= p.Y - pad and pos.X <= p.X + s.X + pad and pos.Y <= p.Y + s.Y + pad
+    end
+    local function poke(input)
+        if not U.open then return end
+        local t = input.UserInputType
+        if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.MouseButton1
+            or t == Enum.UserInputType.MouseButton2 or t == Enum.UserInputType.MouseWheel then
+            if overWindow(UIS:GetMouseLocation()) then U.lastInput = os.clock() end
+        elseif t == Enum.UserInputType.Touch then
+            local inset = Vector2.zero
+            pcall(function() inset = GS:GetGuiInset() end)
+            if overWindow(Vector2.new(input.Position.X, input.Position.Y) + inset) then U.lastInput = os.clock() end
+        elseif t == Enum.UserInputType.Keyboard then
+            local tb = UIS:GetFocusedTextBox()
+            local m = mainFrame()
+            if tb and m and tb:IsDescendantOf(m) then U.lastInput = os.clock() end
+        end
+    end
+    UIS.InputBegan:Connect(poke)
+    UIS.InputChanged:Connect(poke)
+    function U.inUse() return U.active end
+    function U.rate(base, mul)
+        base = tonumber(base) or 0
+        if U.active or config.uiAdaptive == false then return base end
+        return base * (mul or U.slowMul)
+    end
+    function U.onChange(fn)
+        if type(fn) == "function" then table.insert(listeners, fn) end
+    end
+    local function applyCull()
+        pcall(function()
+            local w = config.state.Window
+            if w and w.RectCullInterval ~= nil then w.RectCullInterval = U.active and 0.06 or 0.06 * U.slowMul end
+        end)
+    end
+    local acc = 0
+    RS.Heartbeat:Connect(function(dt)
+        acc += dt
+        if acc < 0.25 then return end
+        acc = 0
+        local open = windowOpen()
+        if open and not U.open then U.lastInput = os.clock() end
+        U.open = open
+        local active = open and (os.clock() - U.lastInput) < U.idleAfter
+        if active ~= U.active then
+            U.active = active
+            U.changedAt = os.clock()
+            applyCull()
+            for _, fn in ipairs(listeners) do pcall(fn, active) end
+            if config.funcs.Grint then config.funcs.Grint("UI", active and "in use" or "idle, slowing UI updates") end
+        end
+    end)
+end
 config.funcs.makeeverysingletabs = function()
-local lazyTabs = {
+config.lazyTabsState = {
     entries = {}, pending = 0, watching = false,
     queue = {}, working = false,
     hurrying = 0, preloading = false,
     prewarming = false, deadline = 0,
+    doneCount = 0,
     scale = 1, baseDt = nil, cost = {},
     names = {"Paragraph", "Toggle", "Slider", "Space", "Button", "Dropdown", "Keybind", "Colorpicker", "Input", "Divider", "Code", "Image"},
-    featureNames = {Toggle = true, Slider = true, Button = true, Dropdown = true, Keybind = true, Colorpicker = true, Input = true},
+    featureNames = {Toggle = true, Button = true},
+    subFeatureNames = {Slider = true, Dropdown = true, Keybind = true, Colorpicker = true, Input = true},
+    counts = {
+        prewarmed = {e = 0, f = 0, s = 0, t = 0}, preloaded = {e = 0, f = 0, s = 0, t = 0},
+        opened = {e = 0, f = 0, s = 0, t = 0}, instant = {e = 0, f = 0, s = 0, t = 0},
+    },
 }
+config.lazyTabsState.total = function() return math.max(config.lazyTabsState.totalTabs or 0, #config.lazyTabsState.entries) end
+config.lazyTabsState.progress = function()
+    local bad = config.lazyTabsState.failedCount or 0
+    return (config.lazyTabsState.okCount or 0) .. "/" .. config.lazyTabsState.total() .. (bad > 0 and (" (" .. bad .. " failed)") or "")
+end
+config.lazyTabsState.tally = function(entry, name)
+    if name == "Space" or name == "Divider" then return end
+    local c = config.lazyTabsState.counts[entry.cat or "opened"] or config.lazyTabsState.counts.opened
+    c.e += 1
+    if config.lazyTabsState.featureNames[name] then c.f += 1
+    elseif config.lazyTabsState.subFeatureNames[name] then c.s += 1 end
+end
+config.lazyTabsState.countWrap = function(tab, entry, saved)
+    local me = coroutine.running()
+    for _, name in ipairs(config.lazyTabsState.names) do
+        local gotOrig, orig = pcall(function() return tab[name] end)
+        if gotOrig and type(orig) == "function" then
+            local own = rawget(tab, name)
+            local ok = pcall(function()
+                tab[name] = function(...)
+                    if coroutine.running() == me then config.lazyTabsState.tally(entry, name) end
+                    return orig(...)
+                end
+            end)
+            if ok then saved[name] = {own = own} end
+        end
+    end
+end
+config.lazyTabsState.countBuild = function(tab, build)
+    local entry, saved = {cat = "instant"}, {}
+    config.lazyTabsState.countWrap(tab, entry, saved)
+    local ok, err = pcall(build)
+    for name, sv in pairs(saved) do
+        pcall(function() tab[name] = sv.own end)
+    end
+    config.lazyTabsState.counts.instant.t += 1
+    if not ok then error(err, 0) end
+end
+config.funcs.lazyCounts = function()
+    return config.lazyTabsState.counts, config.lazyTabsState.doneCount, math.max(config.lazyTabsState.totalTabs or 0, #config.lazyTabsState.entries)
+end
 local function setHurry(entry)
     if entry.hurry or entry.done then return end
     entry.hurry = true
-    lazyTabs.hurrying = lazyTabs.hurrying + 1
+    config.lazyTabsState.hurrying = config.lazyTabsState.hurrying + 1
 end
-lazyTabs.sample = function(dt)
+config.lazyTabsState.sample = function(dt)
     if type(dt) ~= "number" or dt <= 0 or dt > 0.5 then return end
-    local b = lazyTabs.baseDt
+    local b = config.lazyTabsState.baseDt
     if not b then
-        lazyTabs.baseDt = dt
+        config.lazyTabsState.baseDt = dt
     elseif dt < b then
-        lazyTabs.baseDt = b + (dt - b) * 0.25
+        config.lazyTabsState.baseDt = b + (dt - b) * 0.25
     else
-        lazyTabs.baseDt = b + (dt - b) * 0.01
+        config.lazyTabsState.baseDt = b + (dt - b) * 0.01
     end
 end
-lazyTabs.hitchDt = function()
-    local b = math.clamp(lazyTabs.baseDt or (1 / 60), 1 / 240, 1 / 20)
+config.lazyTabsState.strain = 0
+config.lazyTabsState.strainSample = function(dt, good)
+    if dt > good * 3 then
+        config.lazyTabsState.strain = config.lazyTabsState.strain + 2
+    elseif dt > good then
+        config.lazyTabsState.strain = config.lazyTabsState.strain + 1
+    else
+        config.lazyTabsState.strain = math.max(config.lazyTabsState.strain - 1, 0)
+    end
+end
+config.lazyTabsState.hitchDt = function()
+    local b = math.clamp(config.lazyTabsState.baseDt or (1 / 60), 1 / 240, 1 / 20)
     return math.max(b * (tonumber(config.lazyHitchMult) or 1.3), b + 0.004)
 end
-lazyTabs.adapt = function(dt)
+config.lazyTabsState.adapt = function(dt)
     if config.lazyAdaptive == false or type(dt) ~= "number" then
-        lazyTabs.scale = 1
+        config.lazyTabsState.scale = 1
         return
     end
-    if dt > lazyTabs.hitchDt() then
-        lazyTabs.scale = math.max(lazyTabs.scale * 0.6, 0.2)
+    if dt > config.lazyTabsState.hitchDt() then
+        config.lazyTabsState.scale = math.max(config.lazyTabsState.scale * 0.6, 0.2)
     else
-        lazyTabs.scale = math.min(lazyTabs.scale + 0.1, 1)
+        config.lazyTabsState.scale = math.min(config.lazyTabsState.scale + 0.1, 1)
     end
 end
-lazyTabs.run = function(entry, sync)
+config.lazyTabsState.run = function(entry, sync)
     local tab = entry.tab
     local saved = {}
     entry.running = true
+    config.perf.building = (config.perf.building or 0) + 1
+    entry.cat = entry.cat or (sync and "instant") or (entry.prewarm and "prewarmed") or (entry.preloaded and "preloaded") or "opened"
+    if sync then config.lazyTabsState.countWrap(tab, entry, saved) end
     if not sync then
         local hb = excusemesir.RunService.Heartbeat
         local me = coroutine.running()
         local count, t0 = 0, os.clock()
         local function pwActive()
-            return entry.prewarm and os.clock() < lazyTabs.deadline
+            return entry.prewarm and os.clock() < config.lazyTabsState.deadline
         end
         local function limits()
             if entry.hurry then
-                local s = math.max(lazyTabs.scale, tonumber(config.lazyHurryFloor) or 0.4)
+                local s = math.max(config.lazyTabsState.scale * config.perf.loadScale(), (tonumber(config.lazyHurryFloor) or 0.4) * 0.6)
                 return math.max((tonumber(config.lazyBuildBudgetMs) or 10) / 1000 * s, 0.0008),
                     math.max(math.floor((tonumber(config.lazyBuildPerFrame) or 24) * s), 2)
             end
             if pwActive() then
                 if Gloader.covering() then
-                    return math.max((tonumber(config.loaderBuildBudgetMs) or 12) / 1000, 0.001),
-                        math.max(tonumber(config.loaderBuildPerFrame) or 48, 1)
+                    if Gloader.fast then
+                        return math.max((tonumber(config.loaderBuildBudgetMs) or 12) / 1000, 0.001),
+                            math.max(tonumber(config.loaderBuildPerFrame) or 48, 1)
+                    end
+                    local s = math.max(config.lazyTabsState.scale * config.perf.loadScale(), 0.12)
+                    return math.max((tonumber(config.loaderNormalBudgetMs) or 10) / 1000 * s, 0.001),
+                        math.max(math.floor((tonumber(config.loaderNormalPerFrame) or 40) * s + 0.5), 2)
                 end
-                return math.max((tonumber(config.prewarmBudgetMs) or 6) / 1000, 0.0005),
-                    math.max(tonumber(config.prewarmPerFrame) or 14, 1)
+                local gs = config.perf.loadScale()
+                return math.max((tonumber(config.prewarmBudgetMs) or 6) / 1000 * gs, 0.0005),
+                    math.max(math.floor((tonumber(config.prewarmPerFrame) or 14) * gs + 0.5), 1)
             end
-            local s = lazyTabs.scale
+            local s = config.lazyTabsState.scale * config.perf.loadScale()
             return math.max((tonumber(config.lazyPreloadBudgetMs) or 2) / 1000 * s, 0.0004),
                 math.max(math.floor((tonumber(config.lazyPreloadPerFrame) or 3) * s + 0.5), 1)
         end
+        local function chunking()
+            return entry.prewarm and Gloader.covering() and Gloader.fast == true
+        end
+        local function fastMaxSec()
+            return math.max(tonumber(config.loaderFastYieldSec) or 0.4, 0.1)
+        end
+        local fastWin
+        local function fastYieldSec()
+            if not fastWin then fastWin = fastMaxSec() end
+            return fastWin
+        end
+        local function fastAdapt()
+            local maxW = fastMaxSec()
+            local minW = math.max(tonumber(config.loaderFastMinSec) or 0.03, 0.01)
+            local good = 1 / math.max(tonumber(config.prewarmMinFps) or 30, 10)
+            local dt = hb:Wait()
+            config.lazyTabsState.sample(dt)
+            config.lazyTabsState.strainSample(dt, good)
+            local w = fastWin or maxW
+            if dt > good * 3 then
+                w = math.max(w * 0.4, minW)
+                hb:Wait()
+            elseif dt > good then
+                w = math.max(w * 0.6, minW)
+            else
+                w = math.min(w * 1.25, maxW)
+            end
+            fastWin = w
+        end
         local function breathe(cost, budget)
             if entry.hurry then
-                lazyTabs.adapt(hb:Wait())
+                config.lazyTabsState.adapt(hb:Wait())
             else
-                while lazyTabs.hurrying > 0 and not entry.hurry do hb:Wait() end
+                while config.lazyTabsState.hurrying > 0 and not entry.hurry do hb:Wait() end
                 if pwActive() then
                     local pwDt = 1 / math.max(tonumber(config.prewarmMinFps) or 30, 10)
                     local dt = hb:Wait()
+                    if Gloader.covering() and not Gloader.fast then
+                        config.lazyTabsState.sample(dt)
+                        config.lazyTabsState.adapt(dt)
+                        if config.loadGov ~= false then
+                            local g = 0
+                            while not entry.hurry and g < 10 and not config.perf.idle() and (dt > 1 / config.perf.target() * 1.15 or config.perf.fps < config.perf.target() * 0.8) do
+                                dt = hb:Wait()
+                                config.lazyTabsState.sample(dt)
+                                g = g + 1
+                            end
+                        end
+                    end
                     local guard = 0
                     while not entry.hurry and dt > pwDt and guard < 8 and not Gloader.covering() do
                         dt = hb:Wait()
@@ -20573,48 +27785,67 @@ lazyTabs.run = function(entry, sync)
                     for i = 1, idle do
                         if entry.hurry then break end
                         dt = hb:Wait()
-                        if i == 1 then lazyTabs.adapt(dt) else lazyTabs.sample(dt) end
+                        if i == 1 then config.lazyTabsState.adapt(dt) else config.lazyTabsState.sample(dt) end
                     end
                     local guard = 0
-                    while dt and not entry.hurry and dt > lazyTabs.hitchDt() and guard < 12 do
+                    while dt and not entry.hurry and dt > config.lazyTabsState.hitchDt() and guard < 12 do
                         dt = hb:Wait()
-                        lazyTabs.sample(dt)
+                        config.lazyTabsState.sample(dt)
                         guard = guard + 1
+                    end
+                    if config.preloadGov ~= false then
+                        local g = 0
+                        while not entry.hurry and not config.perf.preloadOk() and g < 900 do
+                            hb:Wait()
+                            g = g + 1
+                        end
                     end
                 end
             end
             count, t0 = 0, os.clock()
         end
-        for _, name in ipairs(lazyTabs.names) do
+        for _, name in ipairs(config.lazyTabsState.names) do
             local gotOrig, orig = pcall(function() return tab[name] end)
             if gotOrig and type(orig) == "function" then
                 local own = rawget(tab, name)
                 local ok = pcall(function()
                     tab[name] = function(...)
                         local mine = coroutine.running() == me
-                        if mine and count > 0 then
+                        local chunked = mine and chunking()
+                        if mine and count > 0 and not chunked then
                             local budget = limits()
                             local spent = os.clock() - t0
-                            if spent + (lazyTabs.cost[name] or 0) > budget then
+                            if spent + (config.lazyTabsState.cost[name] or 0) > budget then
                                 breathe(spent, budget)
                             end
                         end
                         local c0 = os.clock()
                         local res = table.pack(orig(...))
                         if mine then
-                            local c = os.clock() - c0
-                            lazyTabs.cost[name] = math.max(c, (lazyTabs.cost[name] or 0) * 0.85)
                             count = count + 1
-                            if lazyTabs.featureNames[name] then
+                            config.lazyTabsState.tally(entry, name)
+                            if config.lazyTabsState.featureNames[name] then
                                 entry.features = (entry.features or 0) + 1
-                                if entry.prewarm and entry.loaderText and Gloader.covering() then
-                                    Gloader.set(nil, nil, entry.loaderText(entry.features))
-                                end
                             end
-                            local budget, perFrame = limits()
-                            local spent = os.clock() - t0
-                            if count >= perFrame or spent >= budget then
-                                breathe(spent, budget)
+                            if chunked then
+                                if os.clock() - t0 >= fastYieldSec() then
+                                    if entry.loaderText then
+                                        Gloader.set(nil, nil, entry.loaderText(entry.features or 0))
+                                    end
+                                    fastAdapt()
+                                    t0 = os.clock()
+                                end
+                            else
+                                if config.lazyTabsState.featureNames[name] and entry.prewarm and entry.loaderText and Gloader.covering() then
+                                    Gloader.set(nil, nil, entry.loaderText(entry.features or 0))
+                                end
+                                local c = os.clock() - c0
+                                config.lazyTabsState.cost[name] = math.max(c, (config.lazyTabsState.cost[name] or 0) * 0.85)
+                                local budget, perFrame = limits()
+                                local spent = os.clock() - t0
+                                if count >= perFrame or spent >= budget then
+                                    breathe(spent, budget)
+                                end
                             end
                         end
                         return table.unpack(res, 1, res.n)
@@ -20632,11 +27863,20 @@ lazyTabs.run = function(entry, sync)
     end
     entry.running = false
     entry.done = true
+    config.perf.building = math.max((config.perf.building or 1) - 1, 0)
+    config.lazyTabsState.counts[entry.cat].t += 1
+    config.lazyTabsState.doneCount = config.lazyTabsState.doneCount + 1
+    if ok then
+        config.lazyTabsState.okCount = (config.lazyTabsState.okCount or 0) + 1
+    else
+        entry.failed = true
+        config.lazyTabsState.failedCount = (config.lazyTabsState.failedCount or 0) + 1
+    end
     if entry.hurry then
         entry.hurry = false
-        lazyTabs.hurrying = math.max(lazyTabs.hurrying - 1, 0)
+        config.lazyTabsState.hurrying = math.max(config.lazyTabsState.hurrying - 1, 0)
     end
-    lazyTabs.pending = math.max(lazyTabs.pending - 1, 0)
+    config.lazyTabsState.pending = math.max(config.lazyTabsState.pending - 1, 0)
     if entry.conn then
         pcall(function() entry.conn:Disconnect() end)
         entry.conn = nil
@@ -20655,21 +27895,33 @@ local function buildLazyTab(entry, sync)
     end
     entry.claimed = true
     if sync then
-        lazyTabs.run(entry, true)
+        config.lazyTabsState.run(entry, true)
         return
     end
     setHurry(entry)
-    table.insert(lazyTabs.queue, entry)
-    if lazyTabs.working then return end
-    lazyTabs.working = true
+    table.insert(config.lazyTabsState.queue, entry)
+    if config.lazyTabsState.working then return end
+    config.lazyTabsState.working = true
     config.funcs.task_("lazyBuildLoop", function()
-        while #lazyTabs.queue > 0 do
-            local nextEntry = table.remove(lazyTabs.queue, 1)
+        while #config.lazyTabsState.queue > 0 do
+            local nextEntry = table.remove(config.lazyTabsState.queue, 1)
             task.wait((tonumber(config.lazySettleSec) or 0.05) * (config.perf and config.perf.scale or 1))
-            lazyTabs.run(nextEntry, false)
+            config.lazyTabsState.run(nextEntry, false)
         end
-        lazyTabs.working = false
+        config.lazyTabsState.working = false
     end)
+end
+config.funcs.tabReady = function(tab, timeout)
+    for _, e in ipairs(config.lazyTabsState.entries) do
+        if e.tab == tab then
+            if e.done then return true end
+            buildLazyTab(e)
+            local t0 = os.clock()
+            while not e.done and os.clock() - t0 < (timeout or 20) do task.wait(0.05) end
+            return e.done == true
+        end
+    end
+    return true
 end
 local function findTabButton(tab)
     local ok, btn = pcall(function()
@@ -20681,23 +27933,23 @@ local function findTabButton(tab)
     return ok and btn or nil
 end
 local function startLazyWatcher()
-    if lazyTabs.watching then return end
-    lazyTabs.watching = true
+    if config.lazyTabsState.watching then return end
+    config.lazyTabsState.watching = true
     config.funcs.task_("lazyTabLoop", function()
-        while lazyTabs.pending > 0 do
-            for _, entry in ipairs(lazyTabs.entries) do
+        while config.lazyTabsState.pending > 0 do
+            for _, entry in ipairs(config.lazyTabsState.entries) do
                 if not entry.done and entry.tab.Selected == true then
                     buildLazyTab(entry)
                 end
             end
             task.wait(0.15)
         end
-        lazyTabs.watching = false
+        config.lazyTabsState.watching = false
     end)
 end
 local function startLazyPreload()
-    if lazyTabs.preloading or config.lazyPreload == false then return end
-    lazyTabs.preloading = true
+    if config.lazyTabsState.preloading or config.lazyPreload == false then return end
+    config.lazyTabsState.preloading = true
     local hb = excusemesir.RunService.Heartbeat
     config.funcs.task_("lazyPreloadLoop", function()
         task.wait(tonumber(config.lazyPreloadDelaySec) or 8)
@@ -20705,16 +27957,17 @@ local function startLazyPreload()
         local skip = config.lazyPreloadSkip or {}
         local function waitCalm()
             while config.perf and config.perf.level >= 2 do task.wait(1) end
+            while config.preloadGov ~= false and config.perf and not config.perf.preloadOk() and config.lazyTabsState.hurrying == 0 do task.wait(0.5) end
             local calmFrames, tries = 0, 0
             while calmFrames < 3 and tries < 120 do
-                if lazyTabs.hurrying > 0 then
+                if config.lazyTabsState.hurrying > 0 then
                     calmFrames = 0
                     tries = tries + 1
                     task.wait(0.25)
                 else
                     local dt = hb:Wait()
-                    lazyTabs.sample(dt)
-                    if dt <= lazyTabs.hitchDt() then
+                    config.lazyTabsState.sample(dt)
+                    if dt <= config.lazyTabsState.hitchDt() then
                         calmFrames = calmFrames + 1
                     else
                         calmFrames = 0
@@ -20724,67 +27977,85 @@ local function startLazyPreload()
                 end
             end
         end
-        for _, entry in ipairs(lazyTabs.entries) do
+        for _, entry in ipairs(config.lazyTabsState.entries) do
             if not entry.claimed and not skip[entry.name] then
                 waitCalm()
                 if not entry.claimed then
                     entry.claimed = true
                     entry.preloaded = true
-                    lazyTabs.run(entry, false)
+                    config.lazyTabsState.run(entry, false)
                     task.wait((tonumber(config.lazyPreloadGapSec) or 2) * (config.perf and config.perf.scale or 1))
                 end
             end
         end
-        lazyTabs.preloading = false
+        config.lazyTabsState.preloading = false
     end)
 end
-lazyTabs.prewarm = function()
-    if lazyTabs.prewarming or config.lazyTabs == false then return end
+config.lazyTabsState.prewarm = function()
+    if config.lazyTabsState.prewarming or config.lazyTabs == false then return end
     if Gloader.skipped or not Gloader.active then return end
+    if config.prewarm == false then
+        config.funcs.Grint("Tabs", "prewarm is off: not building tabs during the loader")
+        return
+    end
     local covered = Gloader.covering()
     local skip = covered and {} or (config.prewarmSkip or {})
     local todo = {}
-    for _, entry in ipairs(lazyTabs.entries) do
+    for _, entry in ipairs(config.lazyTabsState.entries) do
         if not entry.done and not entry.claimed and not skip[entry.name] then
             todo[#todo + 1] = entry
         end
     end
     if #todo == 0 then return end
-    lazyTabs.prewarming = true
-    lazyTabs.deadline = covered and math.huge or (os.clock() + math.max(tonumber(config.prewarmWindowSec) or 6.5, 0.5))
-    Gloader.onSkip(function() lazyTabs.deadline = 0 end)
+    config.lazyTabsState.prewarming = true
+    config.lazyTabsState.deadline = covered and math.huge or (os.clock() + math.max(tonumber(config.prewarmWindowSec) or 6.5, 0.5))
+    Gloader.onSkip(function() config.lazyTabsState.deadline = 0 end)
     config.funcs.task_("lazyPrewarmLoop", function()
         local built = 0
-        local maxSec = tonumber(config.loaderMaxSec) or 45
-        local totalTabs = math.max(lazyTabs.totalTabs or 0, #lazyTabs.entries)
-        local baseDone = totalTabs - #todo
+        local hb = excusemesir.RunService.Heartbeat
+        local maxSec = math.max(tonumber(config.loaderMaxSec) or 45, config.lazyTabsState.total() * 4)
+        local cutOff
         for n, entry in ipairs(todo) do
-            if os.clock() >= lazyTabs.deadline then break end
-            if Gloader.covering() and os.clock() - Gloader.t0 > maxSec then break end
+            if os.clock() >= config.lazyTabsState.deadline then cutOff = "the prewarm window ended"; break end
+            if Gloader.covering() and os.clock() - Gloader.t0 > maxSec then cutOff = "the loading time cap (" .. maxSec .. "s) was reached"; break end
+            if Gloader.fast and Gloader.covering() and config.lazyTabsState.strain >= math.max(tonumber(config.loaderFastStrain) or 3, 1) then
+                hb:Wait()
+                config.lazyTabsState.strainSample(hb:Wait(), 1 / math.max(tonumber(config.prewarmMinFps) or 30, 10))
+            end
             if not entry.done and not entry.claimed then
                 entry.claimed = true
                 entry.preloaded = true
                 entry.prewarm = true
-                local doneBefore = baseDone + n - 1
                 entry.loaderText = function(f)
-                    return "building tabs " .. doneBefore .. "/" .. totalTabs .. " (" .. entry.name .. ": " .. f .. " feature" .. (f == 1 and "" or "s") .. " loaded)"
+                    return "building tabs " .. config.lazyTabsState.progress() .. " (" .. entry.name .. ": " .. f .. " feature" .. (f == 1 and "" or "s") .. " loaded)"
                 end
                 Gloader.set(0.50 + 0.44 * ((n - 1) / #todo), entry.name .. " tab", entry.loaderText(0))
-                lazyTabs.run(entry, false)
-                Gloader.set(nil, nil, "building tabs " .. (doneBefore + 1) .. "/" .. totalTabs .. " (" .. entry.name .. ": " .. (entry.features or 0) .. " features loaded)")
+                config.lazyTabsState.run(entry, false)
+                Gloader.set(nil, nil, "building tabs " .. config.lazyTabsState.progress() .. " (" .. entry.name .. ": " .. (entry.features or 0) .. " features loaded)")
                 entry.prewarm = false
                 built = built + 1
                 Gloader.set(0.50 + 0.44 * (n / #todo))
             end
         end
-        lazyTabs.prewarming = false
-        config.funcs.Grint("Tabs", "prewarmed " .. built .. "/" .. #todo .. " tabs before the window showed")
+        config.lazyTabsState.prewarming = false
+        local failed, left = {}, {}
+        for _, e in ipairs(config.lazyTabsState.entries) do
+            if e.failed then failed[#failed + 1] = e.name
+            elseif not e.done then left[#left + 1] = e.name end
+        end
+        config.funcs.Grint("Tabs", "prewarmed " .. built .. "/" .. #todo .. " tabs before the window showed (" .. config.lazyTabsState.progress() .. " built overall)")
+        if #failed > 0 then
+            config.funcs.Gerror("Tabs", "these tabs errored while building and may be missing features: " .. table.concat(failed, ", "))
+        end
+        if #left > 0 then
+            config.funcs.Gerror("Tabs", "not prewarmed because " .. tostring(cutOff or "they were skipped") .. ": " .. table.concat(left, ", ") .. " (they still build when opened or in the background)")
+        end
     end)
 end
 config.funcs.awaitPrewarm = function()
-    if not lazyTabs.prewarming then return end
+    if not config.lazyTabsState.prewarming then return end
     local hb = excusemesir.RunService.Heartbeat
-    while lazyTabs.prewarming and os.clock() < lazyTabs.deadline and not Gloader.skipped do
+    while config.lazyTabsState.prewarming and os.clock() < config.lazyTabsState.deadline and not Gloader.skipped do
         hb:Wait()
     end
     if Gloader.skipped then return end
@@ -20792,16 +28063,25 @@ config.funcs.awaitPrewarm = function()
         hb:Wait()
     end
 end
+local function buildNow(name, build, tab)
+    if Gloader.covering() then
+        Gloader.set(nil, nil, "building tabs " .. config.lazyTabsState.progress() .. " (" .. name .. ")")
+    end
+    if tab then config.lazyTabsState.countBuild(tab, build) else build() end
+    config.lazyTabsState.doneCount = config.lazyTabsState.doneCount + 1
+    config.lazyTabsState.okCount = (config.lazyTabsState.okCount or 0) + 1
+end
 local function lazyTab(tab, name, build, eager)
-    lazyTabs.totalTabs = (lazyTabs.totalTabs or 0) + 1
+    config.lazyTabsState.totalTabs = (config.lazyTabsState.totalTabs or 0) + 1
+    config.varibz.tabsByName[string.lower(tostring(name))] = tab
     config.funcs.Ghook(tab, name)
     if eager or config.lazyTabs == false then
-        build()
+        buildNow(name, build, tab)
         return
     end
     local btn = findTabButton(tab)
     if type(tab.Selected) ~= "boolean" and not btn then
-        build()
+        buildNow(name, build, tab)
         return
     end
     local entry = {name = name, build = build, tab = tab}
@@ -20810,8 +28090,8 @@ local function lazyTab(tab, name, build, eager)
             task.defer(buildLazyTab, entry)
         end)
     end
-    table.insert(lazyTabs.entries, entry)
-    lazyTabs.pending = lazyTabs.pending + 1
+    table.insert(config.lazyTabsState.entries, entry)
+    config.lazyTabsState.pending = config.lazyTabsState.pending + 1
     if tab.Selected == true then
         buildLazyTab(entry, true)
     else
@@ -20820,8 +28100,613 @@ local function lazyTab(tab, name, build, eager)
     end
 end
 
+config.varibz.sec = {
+    gravel = config.state.Window:Section({ Title = "Gravel" }),
+    combat = config.state.Window:Section({ Title = "Combat" }),
+    player = config.state.Window:Section({ Title = "Player" }),
+    extras = config.state.Window:Section({ Title = "Extras" }),
+}
+
+--Home Tab
+local HomeTab = config.varibz.sec.gravel:Tab({
+    Title = "Home",
+    Desc = config.funcs.rng3("Home"),
+    Icon = "house",
+    IconColor = config.Gradow.uicolor.lightGray,
+    Default = true
+})
+lazyTab(HomeTab, "Home", function()
+    local build = config.varibz.build
+    if not build then
+        local okb, gb = pcall(function() return getgenv().__gcc_build end)
+        build = (okb and gb) or {47, 47}
+        config.varibz.build = build
+        pcall(function() getgenv().__gcc_build = nil end)
+    end
+    local testing = false
+    pcall(function() testing = getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ == "_C" end)
+
+    HomeTab:Section({ Title = "Gravel.cc", TextSize = 24 })
+    HomeTab:Section({ Title = "[insert tuff edgey description text 4 gravel here.]", TextSize = 14 })
+    HomeTab:Paragraph({
+        Title = "Structure",
+        Desc = "↳  sub-toggle: belongs to the main feature above it\n⇵  linked sub-feature (also a sub-feature): talks to another sub-feature (change one and the other reacts)\n\nexample:  ↳ FeatureName",
+        Color = (config.Gradow.mono and config.Gradow.mono.keepBlack) or config.Gradow.uicolor.Black
+    })
+    HomeTab:Paragraph({
+        Title = "Careful",
+        Desc = "⚠  unsafe, has risks or can bug out in certain conditions\n■  experimental: bugs are expected\n\nthese also show in front of dropdown options (like ⚠ Raycast). a feature with no symbol just isn't labeled yet\n\n(◆ ◇ ❖ = where a feature is saved: explained at the top of the Config tab)",
+        Color = (config.Gradow.mono and config.Gradow.mono.keepBlack) or config.Gradow.uicolor.Black
+    })
+    local asciiEl = HomeTab:Paragraph({
+        Title = " ",
+        Desc = " ",
+        Monospace = true,
+        MonospaceSize = 12,
+    })
+    HomeTab:Space()
+    HomeTab:Section({ Title = "Version", TextSize = 24 })
+    HomeTab:Paragraph({
+        Title = "You're on: " .. (testing and "Testing" or "Release"),
+        Desc = "Build " .. tostring(testing and build[2] or build[1]),
+        Color = testing and config.Gradow.uicolor.Red or config.Gradow.uicolor.lightGreen
+    })
+    HomeTab:Paragraph({
+        Title = "Release",
+        Desc = "Build " .. tostring(build[1]),
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    HomeTab:Paragraph({
+        Title = "Testing",
+        Desc = "Build " .. tostring(build[2]) .. "\nbuggy/untested stuff lives here :p",
+        Color = config.Gradow.uicolor.Red
+    })
+    HomeTab:Space()
+    HomeTab:Section({ Title = "Support", TextSize = 24 })
+    HomeTab:Paragraph({
+        Title = "Support",
+        Desc = "Support grabell & I know u like gravel\neven if its quite buggy\ni know you realllllllly like gravel\nriiight??? :o",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    HomeTab:Paragraph({
+        Title = "Sand.cc !!! (TRYYYY PLZZ)",
+        Desc = "Copy and execute optimization code :3",
+        Buttons = {
+            {
+                Title = "Copy Code",
+                Icon = "copy",
+                Callback = function()
+                    local code = [[
+local SandCC = loadstring(game:HttpGet("https://raw.githubusercontent.com/hm5650/Sand/main/Sand.lua"))({
+    createwindui = true, --true/false     / allow creating Wind UI (set the boolean to 'true' and rejoin if you need to change something or use it's public API found in the README.md)
+    autoload = true, --true/false            / allow autoloading
+    autosave = true, --true/false           / allow autosaving
+    autoflag = false, --true/false        / allow auto rejoining whenever a flag is applied
+})
+--you can put this in your autoexecute folder if you wanna :p
+--also this script is underdevelopment like gravel.cc >_>]]
+                    config.Compat.copy(code)
+                    config.funcs.n({
+                        Title = "Gravel.cc",
+                        Content = "Code copied to clipboard! :3",
+                        Audio = "rbxassetid://17208361335",
+                        Length = 2,
+                        Image = "rbxassetid://4483362458",
+                        BarColor = Color3.fromRGB(0, 170, 255)
+                    })
+                end
+            }
+        }
+    })
+    HomeTab:Button({
+        Title = "YouTube",
+        Locked = config.Compat.locked("clipboard"),
+        LockedTitle = config.Compat.why("clipboard"),
+        Desc = "yt is @gpssickle",
+        Icon = "youtube",
+        Callback = function()
+            config.Compat.copy("https://www.youtube.com/@gpssickle")
+            config.funcs.n({
+                Title = "YAYY :D",
+                Content = "YouTube link copied!1!",
+                Audio = "rbxassetid://12222253",
+                Length = 1,
+                Image = "rbxassetid://10245993691",
+                BarColor = Color3.fromRGB(255, 255, 0)
+            })
+        end
+    })
+    HomeTab:Button({
+        Title = "Join Happy Home :>",
+        Desc = "the dev's social hangout game, u can dono or play it :p",
+        Icon = "gamepad-2",
+        Callback = function()
+            local placeId = 96489792142939
+            WindUI:Popup({
+                Title = "Join Happy Home?",
+                Icon = "gamepad-2",
+                Content = "this teleports u out of the current game to Happy Home (a social hangout game).\nu will leave this server :o",
+                Buttons = {
+                    {
+                        Title = "Join",
+                        Icon = "check",
+                        Callback = function()
+                            local ok, err = pcall(function()
+                                excusemesir.TeleportService:Teleport(placeId, excusemesir.Players.LocalPlayer)
+                            end)
+                            if not ok then
+                                config.funcs.Gerror("Home", "join game failed: " .. tostring(err))
+                                config.funcs.n({ Title = "oof", Content = "couldn't teleport :(", Audio = "rbxassetid://12222253", Length = 2, Image = "rbxassetid://10245993691", BarColor = Color3.fromRGB(255, 80, 80) })
+                            end
+                        end
+                    },
+                    {
+                        Title = "Copy Link",
+                        Icon = "copy",
+                        Callback = function()
+                            config.Compat.copy("https://www.roblox.com/games/" .. placeId .. "/Happy-Home")
+                        end
+                    },
+                    {
+                        Title = "Nope",
+                        Icon = "x",
+                        Callback = function() end
+                    },
+                }
+            })
+        end
+    })
+    HomeTab:Button({
+        Title = "profile :p",
+        Locked = config.Compat.locked("clipboard"),
+        LockedTitle = config.Compat.why("clipboard"),
+        Desc = "follow me or i cry 3:",
+        Icon = "user",
+        Callback = function()
+            config.Compat.copy("https://www.roblox.com/users/8517361356/profile")
+            config.funcs.n({
+                Title = "YIPPEEE >:D",
+                Content = "Profy id copied!1!1!",
+                Audio = "rbxassetid://12222253",
+                Length = 1,
+                Image = "rbxassetid://10246338786",
+                BarColor = Color3.fromRGB(255, 255, 0)
+            })
+        end
+    })
+    HomeTab:Button({
+        Title = "Gallery",
+        Desc = "some art i made :>",
+        Icon = "image",
+        Callback = function()
+            config.funcs.openTabGuide("gallery", "art by gpssickle")
+        end
+    })
+    HomeTab:Space()
+    HomeTab:Section({ Title = "About", TextSize = 24 })
+    HomeTab:Paragraph({
+        Title = "Gravel: About",
+        Desc = "Hi I'm Gravel or HBSS ;D\nIm an monolithic, AIO, semi-universal Combat/FPS/TPS Script\nthat happens to be open source, keyless & free :>\nim not full ban-proof, completely universal nor ''bug-proof''\nthe script is developed by an single independent dev and the script is semi-community-informed\n(also the oldest version of gravel is 'hitblox' insane lore right?)\n\nAlso wonder what does 'HBSS' means it means nothing....\ncould be a sickle cell tho..\n\noh yeah the script also ghost updates\nalot so if you see something new you'll know why :7\n\nI mostly do stuff/work outside the platform I'm losing interest in playing roblox, sorry :c",
+    })
+    config.funcs.task_("homeAsciiLoop", function()
+        local arts, W, H = {}, 0, 0
+        for _, raw in ipairs(config.varibz.homeAscii) do
+            local lines = {}
+            for line in (raw:gsub("\r", "") .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+            while #lines > 0 and lines[1]:match("^%s*$") do table.remove(lines, 1) end
+            while #lines > 0 and lines[#lines]:match("^%s*$") do table.remove(lines) end
+            local common = math.huge
+            for _, l in ipairs(lines) do
+                if l:match("%S") then common = math.min(common, #l:match("^%s*")) end
+            end
+            if common == math.huge then common = 0 end
+            for i, l in ipairs(lines) do
+                lines[i] = (l:sub(common + 1):gsub("%s+$", ""))
+                W = math.max(W, #lines[i])
+            end
+            H = math.max(H, #lines)
+            arts[#arts + 1] = lines
+        end
+        if #arts == 0 then return end
+        for _, lines in ipairs(arts) do
+            for y = 1, H do
+                local l = lines[y] or ""
+                lines[y] = l .. string.rep(" ", W - #l)
+            end
+        end
+        local grid = {}
+        for i, lines in ipairs(arts) do
+            local g = {}
+            for y = 1, H do
+                local row, l = table.create(W), lines[y]
+                for x = 1, W do row[x] = l:sub(x, x) end
+                g[y] = row
+            end
+            grid[i] = g
+        end
+        local edge = { "~", "-", "=", "#" }
+        local ring = { ".", "o", "O", "0" }
+        local glitch = { "#", "%", "@", "&", "/", "\\", "?", "*" }
+        local nEdge, nRing, nGlitch = #edge, #ring, #glitch
+        local floor, ceil, sin, sqrt, abs, random = math.floor, math.ceil, math.sin, math.sqrt, math.abs, math.random
+        local exp, atan2, pi = math.exp, (math.atan2 or math.atan), math.pi
+        local concat = table.concat
+        local function clamp(v, lo, hi) if v < lo then return lo elseif v > hi then return hi end return v end
+        local GAP = 3
+        local blast = { "*", "#", "@", "%", "+" }
+        local front = { "=", "#", "@", "%", "=" }
+        local spin = { "@", "*", "+", ":" }
+        local nBlast, nFront, nSpin = #blast, #front, #spin
+        local function at(G, xx, yy)
+            local gx, gy = floor(xx + 0.5), floor(yy + 0.5)
+            if gx >= 1 and gx <= W and gy >= 1 and gy <= H then return G[gy][gx] end
+            return " "
+        end
+        local function distMap(cx, cy)
+            local dist, mn, mx = table.create(H), table.create(H), table.create(H)
+            for y = 1, H do
+                local r, lo, hi = table.create(W), math.huge, -math.huge
+                local dy = y - cy
+                for x = 1, W do
+                    local dx = (x - cx) * 0.5
+                    local d = sqrt(dx * dx + dy * dy)
+                    r[x] = d
+                    if d < lo then lo = d end
+                    if d > hi then hi = d end
+                end
+                dist[y], mn[y], mx[y] = r, lo, hi
+            end
+            return dist, mn, mx
+        end
+        local function farthest(cx, cy)
+            local fx = math.max(cx - 1, W - cx) * 0.5
+            local fy = math.max(cy - 1, H - cy)
+            return sqrt(fx * fx + fy * fy)
+        end
+        local transitions = {
+            sweep = {
+                dur = 1.8,
+                init = function(st) st.dir = random(0, 1) == 1 and 1 or -1 end,
+                row = function(y, p, A, B, ra, rb, st)
+                    local f = p * (W + 10) - 5 + sin(y * 0.7 + p * 12) * 3
+                    local nb = clamp(floor(f - 2) + 1, 0, W)
+                    local ea = clamp(ceil(f + 1), nb, W)
+                    if st.dir == 1 then
+                        local mid = ""
+                        for xx = nb, ea - 1 do
+                            mid = mid .. edge[clamp(floor((xx - f + 2) / 3 * nEdge) + 1, 1, nEdge)]
+                        end
+                        return rb:sub(1, nb) .. mid .. ra:sub(ea + 1, W)
+                    end
+                    local mid = ""
+                    for xx = ea - 1, nb, -1 do
+                        mid = mid .. edge[clamp(floor((xx - f + 2) / 3 * nEdge) + 1, 1, nEdge)]
+                    end
+                    return ra:sub(1, W - ea) .. mid .. rb:sub(W - nb + 1, W)
+                end,
+            },
+            ripple = {
+                dur = 2.3,
+                init = function(st)
+                    st.cx, st.cy = random(1, W), random(1, H)
+                    local fx = math.max(st.cx - 1, W - st.cx) * 0.5
+                    local fy = math.max(st.cy - 1, H - st.cy)
+                    st.maxR = sqrt(fx * fx + fy * fy) + 9
+                    local dist, mn, mx = table.create(H), table.create(H), table.create(H)
+                    for y = 1, H do
+                        local r, lo, hi = table.create(W), math.huge, -math.huge
+                        local dy = y - st.cy
+                        for x = 1, W do
+                            local dx = (x - st.cx) * 0.5
+                            local d = sqrt(dx * dx + dy * dy)
+                            r[x] = d
+                            if d < lo then lo = d end
+                            if d > hi then hi = d end
+                        end
+                        dist[y], mn[y], mx[y] = r, lo, hi
+                    end
+                    st.dist, st.mn, st.mx = dist, mn, mx
+                end,
+                row = function(y, p, A, B, ra, rb, st, buf)
+                    local R = p * st.maxR
+                    if st.mn[y] - R >= 0.8 then return ra end
+                    if st.mx[y] - R < -7 then return rb end
+                    local Ay, By, dist = A[y], B[y], st.dist[y]
+                    for x = 1, W do
+                        local d = dist[x] - R
+                        local c
+                        if d >= 0.8 then c = Ay[x]
+                        elseif d >= -0.4 then c = ring[clamp(floor((d + 0.4) / 1.2 * nRing) + 1, 1, nRing)]
+                        elseif d > -7 and sin(d * 1.6) < -0.25 then c = Ay[x]
+                        else c = By[x] end
+                        buf[x] = c
+                    end
+                    return concat(buf)
+                end,
+            },
+            suck = {
+                dur = 1.7,
+                init = function(st)
+                    local stag = table.create(W)
+                    for x = 1, W do stag[x] = abs(x - (W + 1) / 2) / (W / 2) * 0.45 end
+                    st.stag, st.shift = stag, table.create(W)
+                end,
+                prep = function(p, st)
+                    local stag, shift = st.stag, st.shift
+                    for x = 1, W do
+                        local c = clamp(p * 1.45 - stag[x], 0, 1)
+                        shift[x] = floor(c * c * (H + GAP) + 0.5)
+                    end
+                end,
+                row = function(y, p, A, B, ra, rb, st, buf)
+                    local shift = st.shift
+                    for x = 1, W do
+                        local idx = y + shift[x]
+                        if idx <= H then buf[x] = A[idx][x]
+                        elseif idx <= H + GAP then buf[x] = " "
+                        else buf[x] = B[idx - H - GAP][x] end
+                    end
+                    return concat(buf)
+                end,
+            },
+            drop = {
+                dur = 1.7,
+                init = function(st)
+                    st.delay, st.shift = table.create(W), table.create(W)
+                    for x = 1, W do st.delay[x] = random() * 0.45 end
+                end,
+                prep = function(p, st)
+                    local delay, shift = st.delay, st.shift
+                    for x = 1, W do
+                        local c = clamp(p * 1.45 - delay[x], 0, 1)
+                        shift[x] = floor(c * c * (H + GAP) + 0.5)
+                    end
+                end,
+                row = function(y, p, A, B, ra, rb, st, buf)
+                    local shift = st.shift
+                    for x = 1, W do
+                        local idx = y - shift[x]
+                        if idx >= 1 then buf[x] = A[idx][x]
+                        elseif idx > -GAP then buf[x] = " "
+                        else buf[x] = B[H + idx + GAP][x] end
+                    end
+                    return concat(buf)
+                end,
+            },
+            slide = {
+                dur = 1.3,
+                init = function(st) st.dir = random(1, 4) end,
+                prep = function(p, st)
+                    local e = p * p * (3 - 2 * p)
+                    st.s = floor(e * (st.dir <= 2 and W or H) + 0.5)
+                end,
+                row = function(y, p, A, B, ra, rb, st)
+                    local s, dir = st.s, st.dir
+                    if dir == 1 then return ra:sub(s + 1, W) .. rb:sub(1, s) end
+                    if dir == 2 then return rb:sub(W - s + 1, W) .. ra:sub(1, W - s) end
+                    if dir == 3 then
+                        local idx = y + s
+                        if idx <= H then return st.ra[idx] end
+                        return st.rb[idx - H]
+                    end
+                    local idx = y - s
+                    if idx >= 1 then return st.ra[idx] end
+                    return st.rb[H + idx]
+                end,
+            },
+            spiral = {
+                dur = 2.4,
+                init = function(st)
+                    local cx, cy = floor((W + 1) / 2) + random(-3, 3), floor((H + 1) / 2) + random(-1, 1)
+                    local ARM = 5
+                    local flip = random(0, 1) == 1 and -1 or 1
+                    local maxV = farthest(cx, cy) + ARM + 2
+                    local inward = random(0, 1) == 1
+                    local th, mn, mx = table.create(H), table.create(H), table.create(H)
+                    for y = 1, H do
+                        local r, lo, hi = table.create(W), math.huge, -math.huge
+                        local dy = y - cy
+                        for x = 1, W do
+                            local dx = (x - cx) * 0.5
+                            local v = sqrt(dx * dx + dy * dy) + (flip * atan2(dy, dx) + pi) / (2 * pi) * ARM
+                            if inward then v = maxV - v end
+                            r[x] = v
+                            if v < lo then lo = v end
+                            if v > hi then hi = v end
+                        end
+                        th[y], mn[y], mx[y] = r, lo, hi
+                    end
+                    st.th, st.mn, st.mx, st.maxV = th, mn, mx, maxV
+                end,
+                prep = function(p, st) st.R = p * (st.maxV + 1.8) end,
+                row = function(y, p, A, B, ra, rb, st, buf)
+                    local R = st.R
+                    if st.mn[y] - R >= 1.8 then return ra end
+                    if st.mx[y] - R < 0 then return rb end
+                    local Ay, By, th = A[y], B[y], st.th[y]
+                    for x = 1, W do
+                        local d = th[x] - R
+                        if d >= 1.8 then buf[x] = Ay[x]
+                        elseif d >= 0 then buf[x] = spin[clamp(floor(d / 1.8 * nSpin) + 1, 1, nSpin)]
+                        else buf[x] = By[x] end
+                    end
+                    return concat(buf)
+                end,
+            },
+            explosion = {
+                dur = 2.2,
+                init = function(st)
+                    local cx = random(floor(W * 0.3) + 1, math.max(floor(W * 0.7), floor(W * 0.3) + 1))
+                    local cy = random(floor(H * 0.3) + 1, math.max(floor(H * 0.7), floor(H * 0.3) + 1))
+                    st.cx, st.cy = cx, cy
+                    st.dist = distMap(cx, cy)
+                    st.noise = {}
+                    for y = 1, H do
+                        local r = table.create(W)
+                        for x = 1, W do r[x] = random() end
+                        st.noise[y] = r
+                    end
+                end,
+                prep = function(p, st)
+                    st.s = 1 + p * p * 6
+                    st.q = clamp((p - 0.12) / 0.7, 0, 1)
+                    st.fr = sin(clamp(p / 0.4, 0, 1) * pi) * H * 0.9
+                end,
+                row = function(y, p, A, B, ra, rb, st, buf)
+                    local dist, noise, s, q, fr, cx, cy = st.dist[y], st.noise[y], st.s, st.q, st.fr, st.cx, st.cy
+                    local By = B[y]
+                    local sy = floor(cy + (y - cy) / s + 0.5)
+                    local Asy = (sy >= 1 and sy <= H) and A[sy] or nil
+                    local debris = p > 0.2
+                    for x = 1, W do
+                        local n = noise[x]
+                        local c
+                        if dist[x] < fr then
+                            c = blast[random(1, nBlast)]
+                        elseif n < q then
+                            c = By[x]
+                        elseif Asy then
+                            local sx = floor(cx + (x - cx) / s + 0.5)
+                            c = (sx >= 1 and sx <= W) and Asy[sx] or " "
+                            if debris and c ~= " " and n > 0.9 then c = glitch[random(1, nGlitch)] end
+                        else
+                            c = " "
+                        end
+                        buf[x] = c
+                    end
+                    return concat(buf)
+                end,
+            },
+            shockwave = {
+                dur = 1.5,
+                init = function(st)
+                    local cx, cy = random(floor(W * 0.2) + 1, ceil(W * 0.8)), random(floor(H * 0.2) + 1, ceil(H * 0.8))
+                    st.dist, st.mn, st.mx = distMap(cx, cy)
+                    st.maxR = farthest(cx, cy) + 8
+                    local ux, uy = table.create(H), table.create(H)
+                    for y = 1, H do
+                        local rx, ry = table.create(W), table.create(W)
+                        for x = 1, W do
+                            local dx, dy = x - cx, y - cy
+                            local len = sqrt(dx * dx + dy * dy)
+                            if len > 0 then rx[x], ry[x] = dx / len, dy / len else rx[x], ry[x] = 0, 0 end
+                        end
+                        ux[y], uy[y] = rx, ry
+                    end
+                    st.ux, st.uy = ux, uy
+                end,
+                prep = function(p, st)
+                    local e = 1 - (1 - p) ^ 2.2
+                    st.R = e * st.maxR
+                end,
+                row = function(y, p, A, B, ra, rb, st, buf)
+                    local R = st.R
+                    if st.mn[y] - R >= 4 then return ra end
+                    if st.mx[y] - R < -7 then return rb end
+                    local Ay, dist, ux, uy = A[y], st.dist[y], st.ux[y], st.uy[y]
+                    for x = 1, W do
+                        local rel = dist[x] - R
+                        local c
+                        if rel >= 4 then
+                            c = Ay[x]
+                        elseif rel >= 0 then
+                            local amp = 3.2 * (1 - rel / 4)
+                            c = at(A, x - ux[x] * amp, y - uy[x] * amp)
+                        elseif rel >= -1.4 then
+                            c = front[random(1, nFront)]
+                        else
+                            local amp = 2.2 * exp(rel / 2.2) * sin(rel * 1.3)
+                            c = at(B, x + ux[x] * amp, y + uy[x] * amp)
+                        end
+                        buf[x] = c
+                    end
+                    return concat(buf)
+                end,
+            },
+            dissolve = {
+                dur = 1.6,
+                init = function(st)
+                    st.noise = {}
+                    for y = 1, H do
+                        local r = table.create(W)
+                        for x = 1, W do r[x] = random() end
+                        st.noise[y] = r
+                    end
+                end,
+                row = function(y, p, A, B, ra, rb, st, buf)
+                    local q = p * 1.16 - 0.08
+                    local lo, hi = q - 0.08, q + 0.08
+                    local Ay, By, nz = A[y], B[y], st.noise[y]
+                    for x = 1, W do
+                        local v = nz[x]
+                        if v < lo then buf[x] = By[x]
+                        elseif v < hi then buf[x] = glitch[random(1, nGlitch)]
+                        else buf[x] = Ay[x] end
+                    end
+                    return concat(buf)
+                end,
+            },
+        }
+        local names = { "sweep", "ripple", "suck", "drop", "dissolve", "slide", "spiral", "explosion", "shockwave" }
+
+        local cur, nxt = 1, (#arts > 1) and 2 or 1
+        local lastShown
+        local function show(text)
+            if text == lastShown then return end
+            lastShown = text
+            pcall(function() asciiEl:SetDesc(text) end)
+        end
+        local function still(i) return concat(arts[i], "\n") end
+        show(still(cur))
+        local STEP = 1 / 12
+        local timer, trans, st, lastName, t = 0, nil, nil, nil, 0
+        local hold = random(30, 90) / 10
+        local buf, out = table.create(W), table.create(H)
+        local cost = 0
+        while true do
+            local active = not config.funcs.subside_I_I_I_I_I_() and config.funcs.inTab("home")
+            if not active then
+                task.wait(0.5)
+            elseif #arts <= 1 then
+                task.wait(1)
+            elseif not trans then
+                local dt = task.wait(clamp(hold - timer, 0.05, 0.5)) or 0.5
+                timer += dt
+                if timer >= hold then
+                    local pick
+                    repeat pick = names[random(1, #names)] until pick ~= lastName
+                    lastName, trans, st, t, timer = pick, transitions[pick], { ra = arts[cur], rb = arts[nxt] }, 0, 0
+                    trans.init(st)
+                end
+            else
+                local step = STEP * (config.perf and config.perf.scale or 1)
+                local ui = config.ui
+                if ui and ui.rate then step = ui.rate(step, 2) end
+                local dt = task.wait(math.max(step, cost * 8)) or step
+                t += dt
+                local p = math.min(t / trans.dur, 1)
+                local c0 = os.clock()
+                local A, B, ra, rb = grid[cur], grid[nxt], arts[cur], arts[nxt]
+                if trans.prep then trans.prep(p, st) end
+                local row = trans.row
+                for y = 1, H do out[y] = row(y, p, A, B, ra[y], rb[y], st, buf) end
+                show(concat(out, "\n"))
+                cost = cost * 0.7 + (os.clock() - c0) * 0.3
+                if p >= 1 then
+                    trans, st = nil, nil
+                    cur = nxt
+                    nxt = nxt % #arts + 1
+                    hold = random(30, 90) / 10
+                    timer = 0
+                    show(still(cur))
+                end
+            end
+        end
+    end)
+end)
+
 --Main Tab
-local MainTab = config.state.Window:Tab({
+local MainTab = config.varibz.sec.gravel:Tab({
     Title = "Main",
     Desc = config.funcs.rng3("Main"),
     Icon = "hammer",
@@ -20844,12 +28729,30 @@ MainTab:Toggle({
     Desc = "go away evil localspirit",
     Locked = config.Compat.locked("antikick"),
     LockedTitle = config.Compat.why("antikick"),
-    Value = config.Compat.ok("antikick") and (config.antikick or true),
+    Value = config.Compat.ok("antikick") and config.antikick == true,
     Bind = function() return config.antikick end,
     Callback = function(v)
         config.funcs.localscripts_are_wayy_too_gullible__(v)
     end
 })
+local antikickStatusEl = MainTab:Paragraph({
+    Title = "↳ Status",
+    Desc = "off",
+})
+config.uiAutoRefresh("antikickStatusLoop", 1, 3, function()
+    local M = config.funcs.hookMgr
+    local desc
+    if not config.antikick then
+        desc = "off"
+    elseif M and M.installed then
+        local upSec = M.installedSince and math.floor(os.clock() - M.installedSince) or 0
+        desc = ("hook active, up %ds\nKicks blocked: %d"):format(upSec, M.kicksBlocked or 0)
+    else
+        desc = "on, but the hook isn't installed (unsupported or it failed)"
+    end
+    pcall(function() antikickStatusEl:SetDesc(desc) end)
+    return true
+end)
     MainTab:Paragraph({
         Title = "Targeting",
         Desc = "who gets targeted and how",
@@ -20942,14 +28845,15 @@ end)
 
     MainTab:Dropdown({
         Title = "TargetType",
-        Desc = "model type shi\n(NPCs are quite unstable)",
-        Values = {"Players", "NPCs", "Both"},
-        Value = config.masterTarget or "Players",
-        Multi = false,
+        Desc = "model type shi",
+        Values = {"Players", "NPCs"},
+        Value = config.funcs.targetTypeList(config.masterTarget or "Players"),
+        Multi = true,
         Callback = function(Option)
-            config.masterTarget = Option
+            config.masterTarget = config.funcs.targetTypeFromList(Option)
             config.funcs.npcScanSync()
             config.funcs.onTargetingChanged(true)
+            if config.funcs.banishSyncLocks then pcall(config.funcs.banishSyncLocks) end
         end
     })
     
@@ -21038,7 +28942,7 @@ local function refreshBlacklistDropdown(force)
 end
 blacklistDropdown = MainTab:Dropdown({
     Title = "Target Blacklist",
-    Desc = "make me ignore that guy and the other guy\n\n(Incomp with S/L)",
+    Desc = "make me ignore that guy and the other guy",
     Values = getBlacklistCandidates(),
     Value = {},
     Multi = true,
@@ -21092,13 +28996,109 @@ end)
     MainTab:Toggle({
         Title = "Ignore Forcefield",
         Desc = "i hate blue bubble",
-        Value = config.ignoreForcefield or true,
+        Value = config.ignoreForcefield ~= false,
         Bind = function() return config.ignoreForcefield end,
         Callback = function(v)
             config.ignoreForcefield = v
             config.funcs.onTargetingChanged()
         end
     })
+    MainTab:Toggle({
+        Title = "Ignore Translucent",
+        Desc = "I hate dat ghost guy",
+        Value = config.ignoreTranslucent or false,
+        Bind = function() return config.ignoreTranslucent end,
+        Callback = function(v)
+            config.ignoreTranslucent = v
+            config.funcs.onTargetingChanged()
+        end
+    })
+    MainTab:Slider({
+        Title = "↳ Transparency Cap",
+        Desc = "how ghostly they need to be so\ni dont hate em :v",
+        IsTextbox = true,
+        Step = 0.05,
+        Value = {
+            Min = 0,
+            Max = 1,
+            Default = config.transparencyCap or 0.5
+        },
+        Callback = function(value)
+            config.transparencyCap = value
+            config.funcs.onTargetingChanged()
+        end
+    })
+    MainTab:Paragraph({
+        Title = "Wallcheck Filter",
+        Desc = "...hmmmm is dat a wall... or is dat not a wall",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    MainTab:Toggle({
+        Title = "Ignore No-Collision",
+        Desc = "is a wall that has backrooms physics... hmmm",
+        Value = config.wallFilter.noCollision == true,
+        Bind = function() return config.wallFilter.noCollision end,
+        Callback = function(v)
+            config.wallFilter.noCollision = v
+            config.funcs.wallFilterApply()
+        end
+    })
+    MainTab:Toggle({
+        Title = "Ignore Unanchored",
+        Desc = "should I like... ignore debris?..",
+        Value = config.wallFilter.unanchored == true,
+        Bind = function() return config.wallFilter.unanchored end,
+        Callback = function(v)
+            config.wallFilter.unanchored = v
+            config.funcs.wallFilterApply()
+        end
+    })
+    MainTab:Toggle({
+        Title = "Ignore Thin",
+        Desc = "are paper thin walls... are even walls? :o",
+        Value = config.wallFilter.thin == true,
+        Bind = function() return config.wallFilter.thin end,
+        Callback = function(v)
+            config.wallFilter.thin = v
+            config.funcs.wallFilterApply()
+        end
+    })
+    MainTab:Slider({
+        Title = "↳ Thickness Cap",
+        Desc = "how *THICK* are deez n-... walls",
+        IsTextbox = true,
+        Step = 0.1,
+        Value = {
+            Min = 0.1,
+            Max = 10,
+            Default = config.wallFilter.thinCap or 1
+        },
+        Callback = function(value)
+            config.wallFilter.thinCap = value
+            config.funcs.wallFilterApply()
+        end
+    })
+    do
+        local matNames = {}
+        for _, item in ipairs(Enum.Material:GetEnumItems()) do
+            if item.Name ~= "Air" then matNames[#matNames + 1] = item.Name end
+        end
+        table.sort(matNames)
+        MainTab:Dropdown({
+            Title = "Ignore Material",
+            Desc = "is this glass... a wall???",
+            Values = matNames,
+            Value = {},
+            Multi = true,
+            AllowNone = true,
+            Callback = function(selected)
+                local list = {}
+                for _, name in ipairs(selected or {}) do list[#list + 1] = name end
+                config.wallFilter.ignoreMaterials = list
+                config.funcs.wallFilterApply()
+            end
+        })
+    end
     MainTab:Paragraph({
         Title = "FOV",
         Desc = "every fov thingamajig moves wit dis",
@@ -21118,7 +29118,7 @@ config.varibz.fovModeDropdown = MainTab:Dropdown({
 
 MainTab:Slider({
     Title = "↳ Fov X-axis",
-    Desc = "moves every fov left/right\n(Fixed mode only)",
+    Desc = "moves every fov left/right",
     IsTextbox = true,
     Step = 1,
     Value = {
@@ -21134,7 +29134,7 @@ MainTab:Slider({
 
 MainTab:Slider({
     Title = "↳ Fov Y-axis",
-    Desc = "moves every fov up/down\n(Fixed mode only)",
+    Desc = "moves every fov up/down",
     IsTextbox = true,
     Step = 1,
     Value = {
@@ -21148,221 +29148,30 @@ MainTab:Slider({
     end
 })
 
+MainTab:Slider({
+    Title = "↳ Calculation Rate",
+    Desc = "calculate the stacked fov... might sway when the slider is low :p",
+    IsTextbox = true,
+    Step = 0.05,
+    Value = {
+        Min = 0.5,
+        Max = 1,
+        Default = tonumber(config.fovCalcRate) or 0.5
+    },
+    Callback = function(value)
+        config.fovCalcRate = value
+    end
+})
+
     MainTab:Button({
-        Title = "↳ Reset Touch FOV",
-        Desc = "put the touch fov circle back in the middle",
+        Title = "↳ Reset FOV Pos",
+        Desc = "vro go back to da center",
         Icon = "rotate-ccw",
         Callback = function()
             config.touchFov.reset()
         end
     })
 
-    MainTab:Paragraph({
-        Title = "Indicator",
-        Desc = "uhhh... cool ui that ''indicates'' you",
-        Color = config.Gradow.uicolor.lightGreen
-    })
-MainTab:Toggle({
-    Title = "Indicator UI",
-    Desc = "uhhh... cool ui that ''indicates'' you",
-    Value = config.indicator.enabled or false,
-    Bind = function() return config.indicator.enabled end,
-    Callback = function(v)
-        config.funcs.enablethecoolindicator(v)
-    end
-})
-
-MainTab:Toggle({
-    Title = "↳ Indicator Draggable",
-    Desc = "move me finger or the weird arrow",
-    Value = config.indicator.draggable or true,
-    Bind = function() return config.indicator.draggable end,
-    Callback = function(v)
-        config.indicator.draggable = v
-    end
-})
-
-MainTab:Toggle({
-    Title = "↳ Indicator Always Visible",
-    Desc = "no hide & seek lever :7",
-    Value = config.indicator.alwaysVisible or false,
-    Bind = function() return config.indicator.alwaysVisible end,
-    Callback = function(v)
-        config.indicator.alwaysVisible = v
-    end
-})
-
-MainTab:Slider({
-    Title = "↳ Indicator Size",
-    Desc = "make it big ;3",
-    Step = 0.05,
-    Value = {
-        Min = 0.5,
-        Max = 3,
-        Default = config.indicator.size or 1
-    },
-    Callback = function(value)
-        config.indicator.size = value
-        if gui.indicator and gui.indicator.UIScale then
-            gui.indicator.UIScale.Scale = value
-        end
-    end
-})
-
-MainTab:Button({
-    Title = "↳ Reset Position",
-    Desc = "put the indicator back where it belongs :3",
-    Icon = "rotate-ccw",
-    Callback = function()
-        config.indicator.position = nil
-        if gui.indicator and gui.indicator.Frame then
-            gui.indicator.Frame.Position = UDim2.new(0, 459, 0, 5)
-        end
-    end
-})
-    MainTab:Paragraph({
-        Title = "Mobile Controls",
-        Desc = "weird mobile gui :p",
-        Color = config.Gradow.uicolor.lightGreen
-    })
-MainTab:Toggle({
-    Title = "Mobile Controls",
-    Desc = "weird mobile gui :p",
-    Value = config.MobileControls or false,
-    Bind = function() return config.MobileControls end,
-    Callback = function(v)
-        config.MobileControls = v
-        if config.MobileGui then config.MobileGui.Enabled = v end
-        pcall(function()
-            excusemesir.GuiService.TouchControlsEnabled = not v
-        end)
-    end
-})
-
-MainTab:Toggle({
-    Title = "↳ Dynamic Mobile Layout",
-    Desc = "stick follows ur finger :o",
-    Value = config.MobileDynamic ~= false,
-    Bind = function() return config.MobileDynamic ~= false end,
-    Callback = function(v)
-        config.MobileDynamic = v
-        if config.MobileLayout then config.MobileLayout() end
-    end
-})
-
-MainTab:Button({
-    Title = "↳ Edit Mobile Controls",
-    Desc = "edit em >:]",
-    Icon = "move",
-    Callback = function()
-        if config.MobileSetDrag then
-            config.MobileSetDrag(true)
-        else
-            config.MobileDrag = true
-        end
-    end
-})
-
-MainTab:Button({
-    Title = "↳ Reset Mobile Positions",
-    Desc = "hurry go bac!!! D:",
-    Icon = "rotate-ccw",
-    Callback = function()
-        config.MobileRingPos = nil
-        config.MobileJumpPos = nil
-        if config.MobileLayout then config.MobileLayout() end
-    end
-})
-    MainTab:Paragraph({
-        Title = "QuickToggles",
-        Desc = "1000x easier for the mobile folks",
-        Color = config.Gradow.uicolor.lightGreen
-    })
-    MainTab:Toggle({
-        Title = "QuickToggles",
-        Desc = "1000x easier for the mobile folks",
-        Value = config.QuickToggles or false,
-        Bind = function() return config.QuickToggles end,
-        Callback = function(v)
-            config.QuickToggles = v
-            if not v then
-                config.funcs.KillQT()
-            end
-        end
-    })
-config.varibz.qtDropdown = MainTab:Dropdown({
-    Title = "↳ QuickToggle Selection",
-    Desc = "show what button now??",
-    Values = config.availableQuickToggles,
-    Value = (function()
-        local sel = {}
-        for _, nm in ipairs(config.availableQuickToggles) do
-            if config.selectedQuickToggles[nm] then table.insert(sel, nm) end
-        end
-        return sel
-    end)(),
-    Multi = true,
-    Callback = function(selected)
-        for name, _ in pairs(config.selectedQuickToggles) do
-            config.selectedQuickToggles[name] = false
-        end
-        for _, name in ipairs(selected) do
-            if config.selectedQuickToggles[name] ~= nil then
-                config.selectedQuickToggles[name] = true
-            end
-        end
-        if gui.mobileGui and gui.mobileGui.UpdateLayout then
-            gui.mobileGui.UpdateLayout()
-        end
-    end
-})
-
-MainTab:Toggle({
-    Title = "↳ QuickToggles Draggable",
-    Desc = "move with ur finger",
-    Value = config.QTDrag or true,
-    Bind = function() return config.QTDrag end,
-    Callback = function(v)
-        config.QTDrag = v
-        if gui.mobileGui and gui.mobileGui.Buttons then
-            for _, buttonData in pairs(gui.mobileGui.Buttons) do
-                if buttonData and buttonData.main then
-                    buttonData.main.Draggable = v
-                end
-            end
-        end
-    end
-})
-
-MainTab:Button({
-    Title = "↳ Reset QuickToggles Position",
-    Desc = "put the buttons back in their grid",
-    Icon = "rotate-ccw",
-    Callback = function()
-        if gui.mobileGui and gui.mobileGui.ResetPositions then
-            gui.mobileGui.ResetPositions()
-        else
-            config.QTPositions = {}
-        end
-    end
-})
-
-MainTab:Slider({
-    Title = "↳ QuickToggles Size",
-    Desc = "turn it to ants or bigger ants",
-    Step = 0.05,
-    Value = {
-        Min = 0.5,
-        Max = 3,
-        Default = config.QTScale or 1
-    },
-    Callback = function(value)
-        config.QTScale = value
-        if gui.mobileGui and gui.mobileGui.UIScale then
-            gui.mobileGui.UIScale.Scale = value
-        end
-    end
-})
     MainTab:Paragraph({
         Title = "Keybinds",
         Desc = "could be useful?? who knows",
@@ -21371,7 +29180,7 @@ MainTab:Slider({
 MainTab:Toggle({
     Title = "Keybinds",
     Desc = "could be useful?? who knows",
-    Value = config.KeybindsEnabled or true,
+    Value = config.KeybindsEnabled ~= false,
     Bind = function() return config.KeybindsEnabled end,
     Callback = function(v)
         config.KeybindsEnabled = v
@@ -21440,12 +29249,12 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "Desync",
-    Desc = "Toggle Desync",
-    Value = config.Keybinds.desync or "J",
-    Bind = function() return config.Keybinds.desync end,
+    Title = "FakNet",
+    Desc = "Toggle FakNet",
+    Value = config.Keybinds.faknet or "J",
+    Bind = function() return config.Keybinds.faknet end,
     Changed = function(key)
-        config.Keybinds.desync = key
+        config.Keybinds.faknet = key
     end
 })
 
@@ -21518,88 +29327,96 @@ MainTab:Keybind({
         config.Keybinds.gunmods = key
     end
 })
-    MainTab:Paragraph({
-        Title = "Wall Check Keybinds",
-        Desc = "wall check toggles",
-        Color = config.Gradow.uicolor.lightGreen
-    })
-MainTab:Keybind({
-    Title = "Aimbot Wall Check",
-    Desc = "Toggle wall check for Aimbot",
-    Value = config.Keybinds.aimbotwallcheck or "H",
-    Bind = function() return config.Keybinds.aimbotwallcheck end,
-    Changed = function(key)
-        config.Keybinds.aimbotwallcheck = key
-    end
-})
-
-MainTab:Keybind({
-    Title = "Silent Aim Wall Check",
-    Desc = "Toggle wall check for Silent Aim",
-    Value = config.Keybinds.silentaimwallcheck or "U",
-    Bind = function() return config.Keybinds.silentaimwallcheck end,
-    Changed = function(key)
-        config.Keybinds.silentaimwallcheck = key
-    end
-})
-MainTab:Keybind({
-    Title = "TriggerBot Wall Check",
-    Desc = "Toggle wall check for TriggerBot",
-    Value = config.Keybinds.tbotwallcheck or "Y",
-    Bind = function() return config.Keybinds.tbotwallcheck end,
-    Changed = function(key)
-        config.Keybinds.tbotwallcheck = key
-    end
-})
-
     
     MainTab:Paragraph({
         Title = "Optimization",
         Desc = "optimize this optimize that",
         Color = config.Gradow.uicolor.lightGreen
     })
-    MainTab:Paragraph({
-        Title = "Sand.cc !!! (TRYYYY PLZZ)",
-        Desc = "Copy and execute optimization code :3",
-        Buttons = {
-            {
-                Title = "Copy Code",
-                Icon = "copy",
-                Callback = function()
-                    local code = [[
-local SandCC = loadstring(game:HttpGet("https://raw.githubusercontent.com/hm5650/Sand/main/Sand.lua"))({
-    createwindui = true, --true/false     / allow creating Wind UI (set the boolean to 'true' and rejoin if you need to change something or use it's public API found in the README.md)
-    autoload = true, --true/false            / allow autoloading
-    autosave = true, --true/false           / allow autosaving
-    autoflag = false, --true/false        / allow auto rejoining whenever a flag is applied
+end)
+do
+local RuntimeTab = config.varibz.sec.gravel:Tab({
+    Title = "Runtime",
+    Desc = config.funcs.rng3("Runtime"),
+    Icon = "cpu",
+    IconColor = config.Gradow.uicolor.lightGray
 })
---you can put this in your autoexecute folder if you wanna :p
---also this script is underdevelopment like gravel.cc >_>]]
-                    config.Compat.copy(code)
-                    config.funcs.n({
-                        Title = "Gravel.cc",
-                        Content = "Code copied to clipboard! :3",
-                        Audio = "rbxassetid://17208361335",
-                        Length = 2,
-                        Image = "rbxassetid://4483362458",
-                        BarColor = Color3.fromRGB(0, 170, 255)
-                    })
-                end
-            }
-        }
+lazyTab(RuntimeTab, "Runtime", function()
+RuntimeTab:Paragraph({
+    Title = "Runtime",
+    Desc = "I uhhhh... make gravel perform better ig... and like eat some of CPU... uhhh you can like change stuff here ig",
+    Color = config.Gradow.uicolor.lightGreen
+})
+local rt = config.runtime
+config.manualEls = {}
+local function lockState(el)
+    pcall(function()
+        el.LockedTitle = "Runtime is Automatic"
+        if config.runtimeMode ~= "Automatic" then el:Unlock() else el:Lock() end
+    end)
+end
+local function rtSlider(title, desc, key, mn, mx, step, suffix)
+    local el = RuntimeTab:Slider({
+        Title = title, Desc = desc, IsTextbox = true, Step = step, Suffix = suffix,
+        Value = { Min = mn, Max = mx, Default = tonumber(config[key]) or rt.defaults[key] },
+        Callback = function(v)
+            config[key] = v
+            if config.runtimeMode ~= "Automatic" and not rt.syncing then rt.touched[key] = true end
+        end
     })
-MainTab:Toggle({
+    config.manualEls[#config.manualEls + 1] = { el = el, key = key }
+    lockState(el)
+    return el
+end
+local function rtToggle(title, desc, key)
+    local el = RuntimeTab:Toggle({
+        Title = title, Desc = desc, Value = config[key] ~= false and config[key] ~= nil,
+        Callback = function(v)
+            config[key] = v and true or false
+            if config.runtimeMode ~= "Automatic" and not rt.syncing then rt.touched[key] = true end
+        end
+    })
+    config.manualEls[#config.manualEls + 1] = { el = el, key = key }
+    lockState(el)
+    return el
+end
+RuntimeTab:Dropdown({
+    Title = "Runtime Profile",
+    Desc = "Automatic: Gravel picks the levels, budgets and loading speed itself :p (default)\n\nManual: you tune everything below :3 ... or just pick both :1",
+    Values = { "Automatic", "Manual" },
+    Multi = true,
+    Value = config.runtimeMode == "Both" and { "Automatic", "Manual" } or { config.runtimeMode == "Manual" and "Manual" or "Automatic" },
+    Callback = function(opt)
+        local auto, man = false, false
+        for _, o in ipairs(type(opt) == "table" and opt or { opt }) do
+            if o == "Automatic" then auto = true elseif o == "Manual" then man = true end
+        end
+        local mode = (auto and man) and "Both" or (man and "Manual" or "Automatic")
+        if mode == config.runtimeMode then return end
+        rt.setMode(mode)
+        rt.syncing = true
+        for _, m in ipairs(config.manualEls) do
+            lockState(m.el)
+            if config.runtimeMode == "Automatic" or (config.runtimeMode == "Both" and not rt.touched[m.key]) then
+                pcall(function() m.el:Set(rt.defaults[m.key]) end)
+            end
+        end
+        rt.syncing = false
+    end
+})
+
+RuntimeTab:Toggle({
     Title = "Perf Monitor",
-    Desc = "auto cuts work when fps drops or spikes, restores when smooth",
+    Desc = "auto cuts work when fps drops or spikes :p",
     Value = config.perfEnabled ~= false,
     Callback = function(v)
         config.perfEnabled = v and true or false
     end
 })
 
-MainTab:Slider({
+RuntimeTab:Slider({
     Title = "↳ Perf Target FPS",
-    Desc = "below this fps the monitor starts reducing work",
+    Desc = "below this fps the monitor starts reducing work!1!",
     IsTextbox = true,
     Step = 5,
     Suffix = " fps",
@@ -21613,15 +29430,140 @@ MainTab:Slider({
     end
 })
 
+RuntimeTab:Toggle({
+    Title = "↳ Perf Uses CPU Metrics",
+    Desc = "reads real cpu frame times (render + heartbeat) not just fps, so gpu/fps-cap/device limits dont fool it :3",
+    Value = config.perfCpu ~= false,
+    Bind = function() return config.perfCpu end,
+    Callback = function(v)
+        config.perfCpu = v and true or false
+    end
+})
+
+RuntimeTab:Toggle({
+    Title = "↳ Adjust Feats",
+    Desc = "lets da monitor also slow down stuff",
+    Value = config.perfAdjustFeats == true,
+    Bind = function() return config.perfAdjustFeats end,
+    Callback = function(v)
+        config.perfAdjustFeats = v and true or false
+        config.varibz._allTargetsMemo = nil
+    end
+})
+
+RuntimeTab:Toggle({
+    Title = "↳ Game Tracing",
+    Desc = "measures how heavy this game is and saves the best performance profile for it :3",
+    Value = config.perfTrace ~= false,
+    Bind = function() return config.perfTrace end,
+    Callback = function(v)
+        config.perfTrace = v and true or false
+    end
+})
+
+do
+    local gtPara = RuntimeTab:Paragraph({
+        Title = "Game Trace",
+        Desc = "tracing...",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    RuntimeTab:Button({
+        Title = "↳ Reset Game Trace",
+        Desc = "forgets what Gravel learned about this game D:",
+        Icon = "rotate-ccw",
+        Callback = function()
+            config.gtrace.reset()
+            pcall(function() gtPara:SetDesc("trace reset, learning this game again") end)
+        end
+    })
+    RuntimeTab:Slider({
+        Title = "↳ Max Games Remembered",
+        Desc = "how many games Game Tracing keeps in memory :p\n0 = inf",
+        IsTextbox = true,
+        Step = 1,
+        Value = {
+            Min = 0,
+            Max = 200,
+            Default = config.gtMaxGames or 24
+        },
+        Callback = function(value)
+            config.gtMaxGames = math.floor(tonumber(value) or 24)
+            if config.gtrace then config.gtrace.dirty = true end
+        end
+    })
+    config.uiAutoRefresh("gameTraceLoop", 3, 12, function()
+        local G = config.gtrace
+        local e = G and G.entry
+        local txt
+        if config.perfTrace == false then
+            txt = "> game tracing is off"
+        elseif not e then
+            txt = "> tracing... (needs a few calm seconds)"
+        else
+            local b = e.best
+            local hrs = (tonumber(e.secs) or 0) / 3600
+            txt = string.format("> %s | weight: %s (%.2f) | parts: %d\n> %s | recommended: level %d\n> visits: %d | time here: %s | favour: %d%%\n> remembering %d/%s games",
+                tostring(e.name or "this game"), tostring(G.label), G.heavy or 0, G.parts or 0,
+                b and string.format("best profile: level %d (%d fps) | base x%.2f", b.level, b.fps or 0, b.base or 1) or "best profile: still learning",
+                G.rec or 0, tonumber(e.visits) or 1,
+                hrs >= 1 and string.format("%.1fh", hrs) or string.format("%dm", math.floor(hrs * 60)),
+                math.floor((G.favour or 0) * 100 + 0.5), G.tracked or 0, G.cap() > 0 and tostring(G.cap()) or "inf")
+        end
+        if e and config.perfTrace ~= false and config.funcs.soul then
+            local extra = {}
+            local s1 = config.funcs.soul("weight", G.label)
+            if s1 then extra[#extra + 1] = "> " .. s1 end
+            local curFps = (config.perf and tonumber(config.perf.fps)) or 60
+            local bestFps = e.best and tonumber(e.best.fps)
+            local s2 = ((bestFps and bestFps <= 0) or curFps < 1) and config.funcs.soul("perf", "zero")
+                or (curFps < 15 and config.funcs.soul("perf", "low")) or nil
+            if s2 then extra[#extra + 1] = "> " .. s2 end
+            if #extra > 0 then txt = txt .. "\n" .. table.concat(extra, "\n") end
+        end
+        pcall(function() gtPara:SetDesc(txt) end)
+        return true
+    end)
+end
+
+RuntimeTab:Toggle({
+    Title = "↳ Perf Memory",
+    Desc = "remembers which load levels didn't hold fps so the monitor stops bouncing up and down :p",
+    Value = config.perfMemory ~= false,
+    Bind = function() return config.perfMemory end,
+    Callback = function(v)
+        config.perfMemory = v and true or false
+    end
+})
+
+RuntimeTab:Toggle({
+    Title = "↳ Loading Listens To FPS",
+    Desc = "tab building slows down when fps drops and speeds back up when it recovers :3",
+    Value = config.loadGov ~= false,
+    Bind = function() return config.loadGov end,
+    Callback = function(v)
+        config.loadGov = v and true or false
+    end
+})
+
+RuntimeTab:Toggle({
+    Title = "↳ Preload Waits For Stable FPS",
+    Desc = "background preloading only runs while fps is steady at target ;3",
+    Value = config.preloadGov ~= false,
+    Bind = function() return config.preloadGov end,
+    Callback = function(v)
+        config.preloadGov = v and true or false
+    end
+})
+
     config.varibz.rangeSliders = config.varibz.rangeSliders or {}
-    MainTab:Paragraph({
+    RuntimeTab:Paragraph({
         Title = "Scanner",
         Desc = "GetDescendants stuff",
         Color = config.Gradow.uicolor.lightGreen
     })
-    MainTab:Slider({
+    RuntimeTab:Slider({
         Title = "GetDescendants Radii",
-        Desc = "how far da scanner looks around ya cam & rootpart :3 also caps players + Target Range sliders\nhigher = lag but more accuracy :p",
+        Desc = "how far da scanner looks around ya :3\nalso caps players + Target Range sliders\n\nhigher = lag but more accuracy :p",
         IsTextbox = true,
         Step = 50,
         Value = {
@@ -21637,7 +29579,7 @@ MainTab:Slider({
             end
         end
     })
-    MainTab:Slider({
+    RuntimeTab:Slider({
         Title = "↳ GetDescendants Interval",
         Desc = "how often da scanner re-sorts stuff\nhigher = less lag but less accurate :p",
         IsTextbox = true,
@@ -21651,70 +29593,845 @@ MainTab:Slider({
             config.gndInterval = value
         end
     })
+    RuntimeTab:Slider({
+        Title = "↳ GetDescendants Keep Warm",
+        Desc = "seconds the scanner stays built\nafter its last use :v",
+        IsTextbox = true,
+        Step = 1,
+        Value = {
+            Min = 3,
+            Max = 120,
+            Default = config.gndKeepWarm or 20
+        },
+        Callback = function(value)
+            config.gndKeepWarm = value
+        end
+    })
     
-    MainTab:Paragraph({
+    RuntimeTab:Paragraph({
         Title = "Updaters",
-        Desc = "the thingies that keep features updated",
+        Desc = "the thingies that keep features updated ig",
         Color = config.Gradow.uicolor.lightGreen
     })
-    MainTab:Toggle({
+    RuntimeTab:Toggle({
         Title = "Updaters",
         Desc = "Stops other Updaters when disabled Increases performance\nCause features to not work D:",
-        Value = config.varibz.patcher or true,
+        Value = config.varibz.patcher ~= false,
         Bind = function() return config.varibz.patcher end,
         Callback = function(v)
             config.varibz.patcher = v
         end
     })
 
-    MainTab:Slider({
+    RuntimeTab:Slider({
         Title = "↳ Updaters speed",
         Desc = "Increase performance when increased costs Accuracy & shi",
         IsTextbox = true,
-        Step = 0.1,
+        Step = 0.05,
         Value = {
-            Min = 0,
+            Min = 0.05,
             Max = 50,
-            Default = config.varibz.patcherwait or 0.5
+            Default = config.varibz.patcherwait or 1
         },
         Callback = function(value)
             config.varibz.patcherwait = value
         end
     })
-    
-    MainTab:Paragraph({
+    RuntimeTab:Slider({
+        Title = "↳ Hitbox Updater Speed",
+        Desc = "hmmmmmmmmm Hitbox redkkkamwmwn9264?#?!@/199\n\nsorry I fell asleep on keyboord",
+        IsTextbox = true,
+        Step = 0.05,
+        Value = {
+            Min = 0.05,
+            Max = 5,
+            Default = config.varibz.hbinterval or 0.75
+        },
+        Callback = function(value)
+            config.varibz.hbinterval = value
+        end
+    })
+    RuntimeTab:Slider({
+        Title = "↳ Paragraph Refresh Rate",
+        Desc = "how often the live stats/lists gets sum refreshments :o",
+        IsTextbox = true,
+        Step = 0.05,
+        Value = {
+            Min = 0.25,
+            Max = 4,
+            Default = config.varibz.paraSpeed or 1
+        },
+        Callback = function(value)
+            config.varibz.paraSpeed = value
+        end
+    })
+
+    RuntimeTab:Paragraph({
         Title = "Cache",
         Desc = "dust brushers",
         Color = config.Gradow.uicolor.lightGreen
     })
-    MainTab:Toggle({
+    RuntimeTab:Toggle({
         Title = "Cache Cleaners",
         Desc = "toggle da dust brusher",
-        Value = config.varibz.patcher or true,
-        Bind = function() return config.varibz.patcher end,
+        Value = config.varibz.lowpatcher ~= false,
+        Bind = function() return config.varibz.lowpatcher end,
         Callback = function(v)
             config.varibz.lowpatcher = v
         end
     })
 
-    MainTab:Slider({
+    RuntimeTab:Slider({
         Title = "↳ Clean Cache Every",
         Desc = "dust brusher seconds",
         IsTextbox = true,
-        Step = 0.01,
+        Step = 0.5,
         Value = {
-            Min = 0,
-            Max = 50,
-            Default = config.varibz.lowpatcherwait or 0.03
+            Min = 0.5,
+            Max = 300,
+            Default = config.varibz.lowpatcherwait or 10
         },
         Callback = function(value)
             config.varibz.lowpatcherwait = value
         end
     })
+    RuntimeTab:Dropdown({
+        Title = "↳ Clean What",
+        Desc = "which caches get brushed",
+        Values = { "Targets", "Friends", "Aim Caches", "Lists & Walls", "Dead Entries" },
+        Value = config.varibz.cleanerScope or {},
+        Multi = true,
+        AllowNone = true,
+        Callback = function(selected)
+            config.varibz.cleanerScope = selected or {}
+        end
+    })
+    RuntimeTab:Slider({
+        Title = "↳ Clean At Memory",
+        Desc = "MB, 0 = off",
+        IsTextbox = true,
+        Step = 10,
+        Value = {
+            Min = 0,
+            Max = 4000,
+            Default = config.varibz.cleanerMemMb or 0
+        },
+        Callback = function(value)
+            config.varibz.cleanerMemMb = value
+        end
+    })
+    RuntimeTab:Slider({
+        Title = "↳ GC Step",
+        Desc = "garbage collection work per cleanup\n0 = prolly none",
+        IsTextbox = true,
+        Step = 1,
+        Value = {
+            Min = 0,
+            Max = 200,
+            Default = config.varibz.cleanerGcSize or 4
+        },
+        Callback = function(value)
+            config.varibz.cleanerGcSize = value
+        end
+    })
+    config.varibz.cleanerStatusEl = RuntimeTab:Paragraph({
+        Title = "Cleaner Status",
+        Desc = config.funcs.cleaner and config.funcs.cleaner.status() or "-",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    RuntimeTab:Button({
+        Title = "↳ Clean Cache Now",
+        Desc = "did you do your chores?... *gubby noises*",
+        Icon = "brush",
+        Callback = function()
+            if config.funcs.cleaner then config.funcs.cleaner.run("manual") end
+        end
+    })
+    config.uiAutoRefresh("cleanerStatusLoop", 2, 8, function()
+        local el, C = config.varibz.cleanerStatusEl, config.funcs.cleaner
+        if not (el and C) then return false end
+        pcall(function() el:SetDesc(C.status()) end)
+        return false
+    end)
+
+RuntimeTab:Paragraph({
+    Title = "Task Manager",
+    Desc = "yea.... it's a... task manager... which manages tasks and do the thingamasilly",
+    Color = config.Gradow.uicolor.lightGreen
+})
+RuntimeTab:Toggle({
+    Title = "↳ Stop Idle Features",
+    Desc = "when task is auto, random tasks whose relative feature aren't turned on will pause :p",
+    Value = config.dynTaskExtended ~= false,
+    Bind = function() return config.dynTaskExtended end,
+    Callback = function(v) config.dynTaskExtended = v and true or false end
+})
+    do
+        local TM = { sel = {}, dd = nil, st = nil, slowEl = nil, stopEl = nil, syncing = false }
+        local hidden = { profilerLoop = true, taskMgrLoop = true }
+        local function names()
+            local t = {}
+            for name in pairs(config.taskReg) do
+                if not hidden[name] then t[#t + 1] = name end
+            end
+            table.sort(t)
+            if #t == 0 then t[1] = "No Tasks Found" end
+            return t
+        end
+        local function selList()
+            local t = {}
+            for name in pairs(TM.sel) do
+                if config.taskReg[name] then t[#t + 1] = name end
+            end
+            table.sort(t)
+            return t
+        end
+        local function status()
+            local lines = {}
+            if config.dynTaskMgr then
+                local auto = {}
+                for name, c in pairs(config.dynTask.ctl) do
+                    local why = config.dynTask.why[name] or "auto"
+                    auto[#auto + 1] = name .. (c.stopped and " (stopped" or (" (1/" .. c.slow)) .. ": " .. why .. ")"
+                end
+                table.sort(auto)
+                if config.runtimeMode == "Both" then
+                    lines[#lines + 1] = "> Runtime is Both: automatic for everything, but tasks you stop or slow yourself win"
+                else
+                    lines[#lines + 1] = "> Runtime is Automatic: the Task Manager is dynamic, it decides what to stop or slow down"
+                end
+                lines[#lines + 1] = #auto > 0 and ("> auto: " .. table.concat(auto, ", ")) or "> nothing needs changing right now, everything runs normally"
+                if config.runtimeMode ~= "Both" then return table.concat(lines, "\n") end
+            end
+            local sel = selList()
+            if #sel == 0 then
+                lines[#lines + 1] = "> pick one or more tasks from the dropdown"
+            else
+                for _, name in ipairs(sel) do
+                    local c = config.taskCtl[name]
+                    lines[#lines + 1] = string.format("> %s (%s): %s | speed %s", name,
+                        config.taskReg[name] == "hb" and "heartbeat task" or "list updater",
+                        (c and c.stopped) and "STOPPED" or "running",
+                        (c and c.slow and c.slow > 1) and ("1/" .. c.slow) or "normal")
+                end
+            end
+            local touched = {}
+            for name, c in pairs(config.taskCtl) do
+                if c.stopped then touched[#touched + 1] = name .. " (stopped)"
+                elseif c.slow and c.slow > 1 then touched[#touched + 1] = name .. " (1/" .. c.slow .. ")" end
+            end
+            table.sort(touched)
+            lines[#lines + 1] = #touched > 0 and ("> tweaked: " .. table.concat(touched, ", ")) or "> nothing tweaked, everything runs normally"
+            return table.concat(lines, "\n")
+        end
+        local function syncControls()
+            local sel = selList()
+            local allStopped, slow = #sel > 0, 1
+            for i, name in ipairs(sel) do
+                local c = config.taskCtl[name]
+                if not (c and c.stopped) then allStopped = false end
+                if i == 1 then slow = (c and c.slow) or 1 end
+            end
+            TM.syncing = true
+            pcall(function()
+                if TM.stopEl and TM.stopEl.Set then TM.stopEl:Set(allStopped) end
+                if TM.slowEl and TM.slowEl.Set then TM.slowEl:Set(slow) end
+            end)
+            TM.syncing = false
+        end
+        local function updStatus()
+            if TM.st then pcall(function() TM.st:SetDesc(status()) end) end
+        end
+        local function ctlFor(name)
+            local c = config.taskCtl[name]
+            if not c then c = { stopped = false, slow = 1 }; config.taskCtl[name] = c end
+            return c
+        end
+        local function tidy(name)
+            local c = config.taskCtl[name]
+            if c and not c.stopped and (not c.slow or c.slow <= 1) then config.taskCtl[name] = nil end
+        end
+        local function applyDyn(v)
+            config.dynTaskMgr = v and true or false
+            for _, el in ipairs({ TM.dd, TM.stopEl, TM.slowEl, TM.resetEl }) do
+                pcall(function()
+                    el.LockedTitle = "Runtime is Automatic"
+                    if v and config.runtimeMode ~= "Both" then el:Lock() else el:Unlock() end
+                end)
+            end
+            if not v or config.runtimeMode == "Both" then syncControls() end
+            config.funcs.Grint("TaskMgr", v and "dynamic task manager on" or "dynamic task manager off")
+            updStatus()
+        end
+        config.funcs.taskMgrApply = applyDyn
+        TM.dd = RuntimeTab:Dropdown({
+            Title = "Task Manager",
+            Desc = "pick sum selected task ig",
+            Values = names(),
+            Value = {},
+            Multi = true,
+            AllowNone = true,
+            Callback = function(v)
+                local set = {}
+                for _, name in ipairs(v or {}) do
+                    if name ~= "No Tasks Found" then set[name] = true end
+                end
+                TM.sel = set
+                syncControls()
+                updStatus()
+            end
+        })
+        TM.stopEl = RuntimeTab:Toggle({
+            Title = "↳ Stop Task",
+            Desc = "freezes every selected task :o",
+            Value = false,
+            Callback = function(v)
+                if TM.syncing then return end
+                local sel = selList()
+                if #sel == 0 then return end
+                for _, name in ipairs(sel) do
+                    ctlFor(name).stopped = v and true or false
+                    tidy(name)
+                end
+                config.funcs.Grint("TaskMgr", (v and "stopped " or "resumed ") .. table.concat(sel, ", "))
+                updStatus()
+            end
+        })
+        TM.slowEl = RuntimeTab:Slider({
+            Title = "↳ Slow Down",
+            Desc = "runs every selected task 1 / N as often :p\n(1 = normal speed)",
+            IsTextbox = true,
+            Step = 1,
+            Value = { Min = 1, Max = 30, Default = 1 },
+            Callback = function(v)
+                if TM.syncing then return end
+                v = math.floor(tonumber(v) or 1)
+                for _, name in ipairs(selList()) do
+                    ctlFor(name).slow = v
+                    tidy(name)
+                end
+                updStatus()
+            end
+        })
+        TM.resetEl = RuntimeTab:Button({
+            Title = "↳ Resume All Tasks",
+            Desc = "puts every stopped or slowed task back to normal :3",
+            Icon = "play",
+            Callback = function()
+                for name in pairs(config.taskCtl) do config.taskCtl[name] = nil end
+                syncControls()
+                config.funcs.Grint("TaskMgr", "all tasks resumed")
+                updStatus()
+            end
+        })
+        TM.st = RuntimeTab:Paragraph({
+            Title = "Task Status",
+            Desc = status(),
+            Color = config.Gradow.uicolor.lightGreen
+        })
+        if config.dynTaskMgr then applyDyn(true) end
+        local lastKey = ""
+        config.uiAutoRefresh("taskMgrLoop", 2, 8, function()
+            local list = names()
+            local key = table.concat(list, ",")
+            if key ~= lastKey then
+                lastKey = key
+                pcall(function() TM.dd:Refresh(list) end)
+                pcall(function()
+                    local keep = selList()
+                    if TM.dd.Select then TM.dd:Select(keep) end
+                end)
+            end
+            updStatus()
+            return true
+        end)
+    end
+
+RuntimeTab:Paragraph({
+    Title = "Performance Monitor Levels",
+    Desc = "uhhh it's a performance monitor.. it uses levels to make gravel perform.. you adjust em ig :p",
+    Color = config.Gradow.uicolor.lightGreen
+})
+local tune = config.perf.tune
+RuntimeTab:Dropdown({
+    Title = "↳ Force Level",
+    Desc = "Auto = the monitor decides or just zestly pin one ;_;",
+    Values = { "Auto", "0", "1", "2", "3" },
+    Value = (tonumber(config.perfForceLevel) or -1) >= 0 and tostring(config.perfForceLevel) or "Auto",
+    Callback = function(opt)
+        if type(opt) == "table" then opt = opt[1] end
+        config.perfForceLevel = (opt == "Auto") and -1 or (tonumber(opt) or -1)
+    end
+})
+for lvl = 1, 3 do
+    local i = lvl + 1
+    local scaleEl = RuntimeTab:Slider({
+        Title = "↳ Level " .. lvl .. " Scale", Desc = "update slowdown multiplier at level " .. lvl,
+        IsTextbox = true, Step = 0.1, Suffix = "x",
+        Value = { Min = 1, Max = 10, Default = tune.scale[i] },
+        Callback = function(v) tune.scale[i] = v end
+    })
+    local distEl = RuntimeTab:Slider({
+        Title = "↳ Level " .. lvl .. " Max Distance", Desc = "furthest studs ESP/targeting may reach at level " .. lvl,
+        IsTextbox = true, Step = 50, Suffix = " studs",
+        Value = { Min = 100, Max = 10000, Default = tune.maxDist[i] },
+        Callback = function(v) tune.maxDist[i] = v end
+    })
+    local radEl = RuntimeTab:Slider({
+        Title = "↳ Level " .. lvl .. " Radius", Desc = "feature radius multiplier at level " .. lvl,
+        IsTextbox = true, Step = 0.05, Suffix = "x",
+        Value = { Min = 0.1, Max = 1, Default = tune.featRadius[i] },
+        Callback = function(v) tune.featRadius[i] = v end
+    })
+    for _, el in ipairs({ scaleEl, distEl, radEl }) do
+        config.manualEls[#config.manualEls + 1] = { el = el, key = nil }
+        lockState(el)
+    end
+end
+
+RuntimeTab:Paragraph({
+    Title = "Loading & Preloading",
+    Desc = "it's basically gravels loading screen and background loading ig ;_;",
+    Color = config.Gradow.uicolor.lightGreen
+})
+RuntimeTab:Toggle({
+    Title = "↳ Auto-skip",
+    Desc = "skips the loading screen.... 4 da impatient ppl",
+    Value = config.loaderAutoSkip == true,
+    Bind = function() return config.loaderAutoSkip end,
+    Callback = function(v) config.loaderAutoSkip = v and true or false end
+})
+RuntimeTab:Toggle({
+    Title = "↳ Preloading", Desc = "I uhh... build tabs in the background",
+    Value = config.lazyPreload ~= false, Bind = function() return config.lazyPreload end,
+    Callback = function(v) config.lazyPreload = v and true or false end
+})
+rtSlider("↳ Preload Delay", "seconds before preloading starts", "lazyPreloadDelaySec", 0, 60, 1, " s")
+rtSlider("↳ Preload Gap", "seconds between preloaded tabs", "lazyPreloadGapSec", 0, 20, 0.5, " s")
+rtSlider("↳ Preload Slice", "ms of work per frame while preloading", "lazyPreloadBudgetMs", 0.2, 16, 0.2, " ms")
+rtSlider("↳ Preload Items", "elements per frame while preloading", "lazyPreloadPerFrame", 1, 60, 1)
+rtSlider("↳ Open Tab Slice", "ms of work per frame when you open an unbuilt tab", "lazyBuildBudgetMs", 1, 33, 1, " ms")
+rtSlider("↳ Open Tab Items", "elements per frame when you open an unbuilt tab", "lazyBuildPerFrame", 1, 200, 1)
+RuntimeTab:Toggle({
+    Title = "↳ Prewarm", Desc = "builds tabs before the window shows... or basically da loading screen",
+    Value = config.prewarm ~= false, Bind = function() return config.prewarm end,
+    Callback = function(v) config.prewarm = v and true or false end
+})
+rtSlider("↳ Prewarm Slice", "ms of work per frame while prewarming", "prewarmBudgetMs", 1, 33, 1, " ms")
+rtSlider("↳ Prewarm Items", "elements per frame while prewarming", "prewarmPerFrame", 1, 200, 1)
+rtSlider("↳ Normal Load Slice", "ms of work per frame, normal loading screen", "loaderNormalBudgetMs", 1, 33, 1, " ms")
+rtSlider("↳ Normal Load Items", "elements per frame, normal loading screen", "loaderNormalPerFrame", 1, 200, 1)
+rtSlider("↳ Fast Load Chunk", "ms of work per chunk, fast loading ([ load fast ])", "loaderBuildBudgetMs", 5, 200, 1, " ms")
+rtSlider("↳ Fast Load Items", "elements per chunk, fast loading", "loaderBuildPerFrame", 20, 1000, 10)
 end)
+end
+
+--HUD Tab
+do
+local HUDTab = config.varibz.sec.gravel:Tab({
+    Title = "HUD",
+    Desc = config.funcs.rng3("HUD"),
+    Icon = "layout-dashboard",
+    IconColor = config.Gradow.uicolor.lightGray
+})
+lazyTab(HUDTab, "HUD", function()
+    HUDTab:Paragraph({
+        Title = "HUDTab Settings",
+        Desc = "UI customization up top, then Gravel's on-screen stuff (Indicator, Mobile Controls, QuickToggles) :3",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+HUDTab:Space()
+HUDTab:Paragraph({
+    Title = "Theme",
+    Desc = "Customize the UI appearance",
+    Color = config.Gradow.uicolor.lightGreen
+})
+
+local function getthemez()
+    local themes = {}
+    for themeName, _ in pairs(WindUI.Themes) do
+        table.insert(themes, themeName)
+    end
+    return themes
+end
+local __AG6Gc2ZuWEts = config.SaveUI.CurrentTheme or (WindUI.Theme and WindUI.Theme.Name) or "Monochrome"
+if WindUI.Theme and WindUI.Theme.Name ~= __AG6Gc2ZuWEts then pcall(function() WindUI:SetTheme(__AG6Gc2ZuWEts) end) end
+config.varibz.hudRef = {}
+config.varibz.hudRef.theme = HUDTab:Dropdown({
+    Title = "UI Theme",
+    Desc = "make the ui pretty",
+    Values = getthemez(),
+    Value = __AG6Gc2ZuWEts,
+    Multi = false,
+    Callback = function(selectedTheme)
+        local success, err = pcall(function()
+            WindUI:SetTheme(selectedTheme)
+            config.SaveUI:setTheme(selectedTheme)
+        end)
+        if not success then
+            config.funcs.Gerror("WindUI", "blame windui: " .. tostring(err))
+        end
+    end
+})
+
+config.initAnims = {}
+for _, n in ipairs(config.Gradow.animOrder) do
+    if config.Gradow.anims[n] then config.initAnims[#config.initAnims + 1] = n end
+end
+config.Gradow.animDropdown = HUDTab:Dropdown({
+    Title = "UI Animation",
+    Desc = "uhhhh pick a backdrop or smth idk",
+    Values = {"Stroke", "Plasma", "Matrix", "Stars", "Radar", "Binary", "Snow"},
+    Value = config.initAnims,
+    Multi = true,
+    AllowNone = true,
+    Callback = function(v)
+        if config.Gradow.animSyncing then return end
+        config.Gradow.setAnimMode(type(v) == "table" and v or {v})
+    end
+})
+
+config.Gradow.strengthSlider = HUDTab:Slider({
+    Title = "Music Reaction Strength",
+    Desc = "how hard the backdrops/stroke\nreacts 2 music",
+    IsTextbox = true,
+    Step = 0.1,
+    Value = {
+        Min = 0,
+        Max = 2,
+        Default = config.Gradow.ascii.musicStrength or 1
+    },
+    Callback = function(value)
+        config.Gradow.ascii.musicStrength = value
+        if config.BMGLib.setMusicStrength then
+            config.BMGLib:setMusicStrength(value, true)
+        else
+            config.BMGLib.MusicStrength = value
+        end
+    end
+})
+if config.BMGLib.setStrengthRef then
+    config.BMGLib:setStrengthRef(config.Gradow.strengthSlider)
+end
+
+HUDTab:Slider({
+    Title = "Backdrop FPS",
+    Desc = "how smooth the ASCII backdrops animate\n\nhigher can cause hitches or lag spikes.. especially with many backdrops or in heavy games but can make the backdrop smoother ig :p",
+    IsTextbox = true,
+    Step = 1,
+    Value = {
+        Min = 5,
+        Max = 30,
+        Default = config.Gradow.ascii.fps
+    },
+    Callback = function(value)
+        config.Gradow.ascii.fps = math.clamp(tonumber(value) or 15, 5, 30)
+    end
+})
+
+config.Gradow.reactionDropdown = HUDTab:Dropdown({
+    Title = "Reaction Method",
+    Desc = "how the ui reads ur music\n\nSpectrum: bass / mid / treble (new)\n\nLoudness: only how loud it is (old)",
+    Values = {"Spectrum", "Loudness"},
+    Value = config.Gradow.ascii.reactionMethod or "Spectrum",
+    Multi = false,
+    Callback = function(v)
+        if type(v) == "table" then v = v[1] end
+        if config.Gradow.reactionSyncing then return end
+        config.Gradow.setReactionMethod(v)
+    end
+})
+
+config.varibz.hudRef.trans = HUDTab:Slider({
+    Title = "Transparency Value",
+    Desc = "make the ui ghosty",
+    IsTextbox = true,
+    Step = 0.05,
+    Value = {
+        Min = 0,
+        Max = 1,
+        Default = 0.15
+    },
+    Callback = function(value)
+        WindUI.TransparencyValue = value
+        config.SaveUI:setTransparency(value)
+        if WindUI.Transparent then
+            WindUI.Window:ToggleTransparency(true)
+        end
+    end
+})
+
+config.varibz.hudRef.notif = HUDTab:Toggle({
+    Title = "Notifications",
+    Desc = "Show or hide notifications :3",
+    Value = config.notif ~= false,
+    Bind = function() return config.notif ~= false end,
+    Callback = function(v)
+        config.notif = v
+        config.SaveUI:setNotif(v)
+        config.funcs.n({
+            Title = "Gravel.cc",
+            Content = "Notifications: " .. (v and "Enabled" or "Disabled"),
+            Audio = "rbxassetid://17208361335",
+            Length = 1,
+            Image = "rbxassetid://4483362458",
+            BarColor = v and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+        }, true)
+    end
+})
+config.varibz.hudRef.cur1 = HUDTab:Input({
+    Title = "Tag's TextCursor",
+    Desc = "bro... who even needs ts 💔",
+    Placeholder = "_",
+    Value = "_",
+    ClearTextOnFocus = true,
+    Callback = function(hahahaaha)
+        config.Gradow.textcursor = hahahaaha
+        config.SaveUI:setTextCursor1(hahahaaha)
+    end
+})
+
+config.varibz.hudRef.cur2 = HUDTab:Input({
+    Title = "Tag's TextCursor2",
+    Desc = "alr vro ??",
+    Placeholder = "  ",
+    Value = "  ",
+    ClearTextOnFocus = true,
+    Callback = function(lollllll)
+        config.Gradow.textcursor2 = lollllll
+        config.SaveUI:setTextCursor2(lollllll)
+    end
+})
+
+HUDTab:Button({
+    Title = "Reset UI Theme",
+    Locked = config.Compat.locked("file_write"),
+    LockedTitle = config.Compat.why("file_write"),
+    Desc = "if you want to go back... ig vro",
+    Icon = "rotate-ccw",
+    Callback = function()
+        config.funcs.resetUIDefaults()
+        WindUI:Notify({
+            Title = "WindUI",
+            Content = "UI Reset (autosaves to config.cfg) :p",
+            Icon = "check",
+            Duration = 5
+        })
+    end
+})
+
+HUDTab:Space()
+    HUDTab:Paragraph({
+        Title = "Indicator",
+        Desc = "uhhh... cool ui that ''indicates'' you",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+HUDTab:Toggle({
+    Title = "Indicator UI",
+    Desc = "uhhh... cool ui that ''indicates'' you",
+    Value = config.indicator.enabled or false,
+    Bind = function() return config.indicator.enabled end,
+    Callback = function(v)
+        config.funcs.enablethecoolindicator(v)
+    end
+})
+
+HUDTab:Toggle({
+    Title = "↳ Indicator Draggable",
+    Desc = "move me finger or the weird arrow",
+    Value = config.indicator.draggable ~= false,
+    Bind = function() return config.indicator.draggable end,
+    Callback = function(v)
+        config.indicator.draggable = v
+    end
+})
+
+HUDTab:Toggle({
+    Title = "↳ Indicator Always Visible",
+    Desc = "no hide & seek lever :7",
+    Value = config.indicator.alwaysVisible or false,
+    Bind = function() return config.indicator.alwaysVisible end,
+    Callback = function(v)
+        config.indicator.alwaysVisible = v
+    end
+})
+
+HUDTab:Slider({
+    Title = "↳ Indicator Size",
+    Desc = "make it big ;3",
+    Step = 0.05,
+    Value = {
+        Min = 0.5,
+        Max = 3,
+        Default = config.indicator.size or 1
+    },
+    Callback = function(value)
+        config.indicator.size = value
+        if gui.indicator and gui.indicator.UIScale then
+            gui.indicator.UIScale.Scale = value
+        end
+    end
+})
+
+HUDTab:Button({
+    Title = "↳ Reset Position",
+    Desc = "put the indicator back where it belongs :3",
+    Icon = "rotate-ccw",
+    Callback = function()
+        config.indicator.position = nil
+        if gui.indicator and gui.indicator.Frame then
+            gui.indicator.Frame.Position = UDim2.new(0, 459, 0, 5)
+        end
+    end
+})
+    HUDTab:Paragraph({
+        Title = "Mobile Controls",
+        Desc = "weird mobile gui :p",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+HUDTab:Toggle({
+    Title = "Mobile Controls",
+    Desc = "weird mobile gui :p",
+    Value = config.MobileControls or false,
+    Bind = function() return config.MobileControls end,
+    Callback = function(v)
+        config.MobileControls = v
+        if config.MobileGui then config.MobileGui.Enabled = v end
+        pcall(function()
+            excusemesir.GuiService.TouchControlsEnabled = not v
+        end)
+    end
+})
+
+HUDTab:Toggle({
+    Title = "↳ Dynamic Mobile Layout",
+    Desc = "stick follows ur finger :o",
+    Value = config.MobileDynamic ~= false,
+    Bind = function() return config.MobileDynamic ~= false end,
+    Callback = function(v)
+        config.MobileDynamic = v
+        if config.MobileLayout then config.MobileLayout() end
+    end
+})
+
+HUDTab:Button({
+    Title = "↳ Edit Mobile Controls",
+    Desc = "edit em >:]",
+    Icon = "move",
+    Callback = function()
+        if config.MobileSetDrag then
+            config.MobileSetDrag(true)
+        else
+            config.MobileDrag = true
+        end
+    end
+})
+
+HUDTab:Button({
+    Title = "↳ Reset Mobile Positions",
+    Desc = "hurry go bac!!! D:",
+    Icon = "rotate-ccw",
+    Callback = function()
+        config.MobileRingPos = nil
+        config.MobileJumpPos = nil
+        if config.MobileLayout then config.MobileLayout() end
+    end
+})
+    HUDTab:Paragraph({
+        Title = "QuickToggles",
+        Desc = "1000x easier for the mobile folks",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    HUDTab:Toggle({
+        Title = "QuickToggles",
+        Desc = "1000x easier for the mobile folks",
+        Value = config.QuickToggles or false,
+        Bind = function() return config.QuickToggles end,
+        Callback = function(v)
+            config.QuickToggles = v
+            if not v then
+                config.funcs.KillQT()
+            end
+        end
+    })
+config.varibz.qtDropdown = HUDTab:Dropdown({
+    Title = "↳ QuickToggle Selection",
+    Desc = "show what button now??",
+    Values = config.availableQuickToggles,
+    Value = (function()
+        local sel = {}
+        for _, nm in ipairs(config.availableQuickToggles) do
+            if config.selectedQuickToggles[nm] then table.insert(sel, nm) end
+        end
+        return sel
+    end)(),
+    Multi = true,
+    Callback = function(selected)
+        for name, _ in pairs(config.selectedQuickToggles) do
+            config.selectedQuickToggles[name] = false
+        end
+        for _, name in ipairs(selected) do
+            if config.selectedQuickToggles[name] ~= nil then
+                config.selectedQuickToggles[name] = true
+            end
+        end
+        if gui.mobileGui and gui.mobileGui.UpdateLayout then
+            gui.mobileGui.UpdateLayout()
+        end
+    end
+})
+
+HUDTab:Toggle({
+    Title = "↳ QuickToggles Draggable",
+    Desc = "move with ur finger",
+    Value = config.QTDrag ~= false,
+    Bind = function() return config.QTDrag end,
+    Callback = function(v)
+        config.QTDrag = v
+        if gui.mobileGui and gui.mobileGui.Buttons then
+            for _, buttonData in pairs(gui.mobileGui.Buttons) do
+                if buttonData and buttonData.main then
+                    buttonData.main.Draggable = false
+                end
+            end
+        end
+    end
+})
+
+HUDTab:Button({
+    Title = "↳ Reset QuickToggles Position",
+    Desc = "put the buttons back in their grid",
+    Icon = "rotate-ccw",
+    Callback = function()
+        if gui.mobileGui and gui.mobileGui.ResetPositions then
+            gui.mobileGui.ResetPositions()
+        else
+            config.QTPositions = {}
+        end
+    end
+})
+
+HUDTab:Slider({
+    Title = "↳ QuickToggles Size",
+    Desc = "turn it to ants or bigger ants",
+    Step = 0.05,
+    Value = {
+        Min = 0.5,
+        Max = 3,
+        Default = config.QTScale or 1
+    },
+    Callback = function(value)
+        config.QTScale = value
+        if gui.mobileGui and gui.mobileGui.UIScale then
+            gui.mobileGui.UIScale.Scale = value
+        end
+    end
+})
+end, true)
+end
 
 --Config Tab
-local ConfigTab = config.state.Window:Tab({
+local ConfigTab = config.varibz.sec.gravel:Tab({
     Title = "Config",
     Desc = config.funcs.rng3("Config"),
     Icon = "save",
@@ -21723,202 +30440,658 @@ local ConfigTab = config.state.Window:Tab({
 lazyTab(ConfigTab, "Config", function()
 ConfigTab:Paragraph({
     Title = "Save/Load",
-    Desc = "Save and load your configuration settings\n\nalso if you see a ''(Incomp with S/L)'' it means;\n''it's not compatible with save/load'' ;p\n\nbtw because this script updates, your old configs may not load properly... and i'm sorry if it happens :c",
+    Desc = "me wants 2 remember ur cool configs ig\n\nwhere a feature is saved (the symbol in front of it):\n◆  saved in the global config (config.cfg): the same in every game\n◇  saved in the local config: the per-game saves in this tab\n❖  can't be saved or loaded (global or per-game), or can't be stored in a file. that does NOT mean it's broken or unstable\n\nbtw because this script updates, your old configs may not load properly... and i'm sorry if it happens :c",
     Color = config.Gradow.uicolor.lightGreen
 })
 
-local saveInputValue = ""
+local saveInputValue, autoGameValue, jsonDecodeValue = "", "", ""
+local selectedSave, selectedAutoGames = nil, {}
+local PH_SAVE, PH_AUTO = "imasavename", "No Autoloads"
+local saveDD, infoPara, autoDD
+local lastListKey, lastAutoKey, lastInfo
+config.autoMap = {}
+local function say(msg, ok, len)
+    config.funcs.n({
+        Title = "Gravel.cc", Content = msg, Audio = "rbxassetid://17208361335", Length = len or 2,
+        Image = "rbxassetid://4483362458", BarColor = ok and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+    })
+end
+local function fmtT(t) return t and os.date("%Y-%m-%d %H:%M", t) or "unknown" end
+local function curSave()
+    if selectedSave and config.funcs.saveExists(selectedSave) then return selectedSave end
+    return nil
+end
+local function needSave()
+    local n = curSave()
+    if not n then say("pick a save in Save Selector first bru", false) end
+    return n
+end
+local function setDD(dd, want)
+    pcall(function()
+        if dd.Select then dd:Select(want) elseif dd.SetValue then dd:SetValue(want) end
+    end)
+end
+local function buildInfo(sel, entries)
+    if not sel then return "no save selected\nmake one with New Save, or pick one in Save Selector" end
+    local m = config.funcs.saveMeta(sel)
+    local lines = { sel, "created: " .. fmtT(m.created) }
+    if m.updated and m.created and m.updated > m.created then
+        lines[#lines + 1] = "overwritten/updated: " .. fmtT(m.updated)
+    else
+        lines[#lines + 1] = "never overwritten"
+    end
+    if #entries == 0 then
+        lines[#lines + 1] = "autoloads on: nowhere"
+    else
+        local g = {}
+        for _, e in ipairs(entries) do g[#g + 1] = e.gameName .. " (" .. e.gameId .. ")" end
+        lines[#lines + 1] = "autoloads on: " .. table.concat(g, ", ")
+    end
+    return table.concat(lines, "\n")
+end
+local function refreshAll(force)
+    local names = config.funcs.saveNames()
+    local sel = curSave()
+    if not sel and #names > 0 then
+        local cs = getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.CurrentSave
+        sel = (cs and config.funcs.saveExists(cs)) and cs or names[1]
+    end
+    if selectedSave ~= sel then selectedSave = sel; selectedAutoGames = {} end
+    local vals = #names > 0 and names or { PH_SAVE }
+    local key = table.concat(vals, "\n") .. "|" .. tostring(sel)
+    if saveDD and (force or key ~= lastListKey) then
+        lastListKey = key
+        pcall(function() saveDD:Refresh(vals) end)
+        setDD(saveDD, sel or PH_SAVE)
+    end
+    local entries = sel and config.funcs.autoloadsOf(sel) or {}
+    local labels = {}
+    config.autoMap = {}
+    for _, e in ipairs(entries) do
+        local l = e.gameName .. " (" .. e.gameId .. ")" .. (e.gameId == tostring(game.PlaceId) and " [this game]" or "")
+        config.autoMap[l] = e.gameId
+        labels[#labels + 1] = l
+    end
+    local akey = tostring(sel) .. "|" .. table.concat(labels, "\n")
+    if autoDD and (force or akey ~= lastAutoKey) then
+        lastAutoKey = akey
+        local keep, keepIds = {}, {}
+        for l, id in pairs(config.autoMap) do
+            for _, old in ipairs(selectedAutoGames) do if old == id then keep[#keep + 1] = l; keepIds[#keepIds + 1] = id end end
+        end
+        selectedAutoGames = keepIds
+        pcall(function() autoDD:Refresh(#labels > 0 and labels or { PH_AUTO }) end)
+        setDD(autoDD, keep)
+    end
+    local info = buildInfo(sel, entries)
+    if infoPara and (force or info ~= lastInfo) then
+        lastInfo = info
+        pcall(function() infoPara:SetDesc(info) end)
+    end
+end
+config.varibz.savesParagraph = { SetDesc = function() task.defer(refreshAll, true) end }
+config.varibz.autoloadParagraph = config.varibz.savesParagraph
+config.varibz.cfgUIRefresh = refreshAll
+
 ConfigTab:Input({
     Title = "Save Name",
-    Desc = "Enter a name for your save or select a save like blahblahagaha",
+    Desc = "name for a new save, blank = ''XXXX'' made from the game name :3",
     Placeholder = "put words here!11",
     Value = "",
     ClearTextOnFocus = true,
-    Callback = function(text)
-        saveInputValue = text
+    Callback = function(text) saveInputValue = text or "" end
+})
+saveDD = ConfigTab:Dropdown({
+    Title = "Save Selector",
+    Desc = "I want to select dat save",
+    Values = (function() local n = config.funcs.saveNames() return #n > 0 and n or { PH_SAVE } end)(),
+    Value = PH_SAVE,
+    Multi = false,
+    Callback = function(opt)
+        if type(opt) == "table" then opt = opt[1] end
+        local want = (opt ~= PH_SAVE and config.funcs.saveExists(opt)) and opt or nil
+        if want ~= selectedSave then selectedSave = want; selectedAutoGames = {} end
+        refreshAll(false)
     end
 })
-
+infoPara = ConfigTab:Paragraph({ Title = "Save Info", Desc = "..." })
 ConfigTab:Button({
     Title = "New Save",
     Locked = config.Compat.locked("file_write"),
     LockedTitle = config.Compat.why("file_write"),
-    Desc = "Save New/Overwrite\nblank = ''XXXX'' based on game name :3",
+    Desc = "creates a save from your current settings :p",
     Icon = "save",
     Callback = function()
-        local name = saveInputValue or ""
-        config.funcs.saveConfig(name)
+        local name = tostring(saveInputValue or ""):gsub('[\\/:*?"<>|]', ""):match("^%s*(.-)%s*$")
+        if name == "" then
+            name = config.funcs.autoSaveName()
+        else
+            for _, existing in ipairs(config.funcs.saveNames()) do
+                if existing:lower() == name:lower() then name = existing break end
+            end
+        end
+        if config.funcs.saveConfig(name) then selectedSave = name; selectedAutoGames = {}; refreshAll(true) end
     end
 })
-
 ConfigTab:Button({
-    Title = "Load Save",
+    Title = "Load",
     Locked = config.Compat.locked("save_load"),
     LockedTitle = config.Compat.why("save_load"),
-    Desc = "Load that one",
+    Desc = "loads the selected save.... pretty self-explanatory",
     Icon = "download",
     Callback = function()
-        local name = saveInputValue or ""
-        if name == "" then
-            config.funcs.n({
-                Title = "Gravel.cc",
-                Content = "enter a save name bru",
-                Audio = "rbxassetid://17208361335",
-                Length = 2,
-                Image = "rbxassetid://4483362458",
-                BarColor = Color3.fromRGB(255, 0, 0)
-            })
-            return
-        end
-        config.funcs.loadSave(name)
+        local n = needSave()
+        if n then config.funcs.loadSave(n) end
     end
 })
-
 ConfigTab:Button({
-    Title = "Delete Save",
+    Title = "Overwrite",
+    Locked = config.Compat.locked("file_write"),
+    LockedTitle = config.Compat.why("file_write"),
+    Desc = "overwrites the selected save with your current settings :p",
+    Icon = "save",
+    Callback = function()
+        local n = needSave()
+        if n and config.funcs.saveConfig(n) then refreshAll(true) end
+    end
+})
+ConfigTab:Button({
+    Title = "Delete",
     Locked = config.Compat.locked("save_delete"),
     LockedTitle = config.Compat.why("save_delete"),
-    Desc = "Delete that one but only if the match is solid\n(Restore Files can undo it for 60s)",
+    Desc = "deletes the selected save D:",
     Icon = "trash",
     Callback = function()
-        local name = saveInputValue or ""
-        if name == "" then
-            config.funcs.n({
-                Title = "Gravel.cc",
-                Content = "enter a save name bru",
-                Audio = "rbxassetid://17208361335",
-                Length = 2,
-                Image = "rbxassetid://4483362458",
-                BarColor = Color3.fromRGB(255, 0, 0)
-            })
-            return
-        end
-        config.funcs.deleteSave(name)
+        local n = needSave()
+        if not n then return end
+        config.funcs.confirmPopup({
+            title = "delete '" .. n .. "'?",
+            content = "This deletes the save '" .. n .. "'.\nRestore Files can bring it back for 60s.",
+            onYes = function() config.funcs.deleteSave(n); selectedSave = nil; refreshAll(true) end
+        })
     end
 })
-
 ConfigTab:Button({
     Title = "Delete All Saves",
     Locked = config.Compat.locked("save_delete"),
     LockedTitle = config.Compat.why("save_delete"),
-    Desc = "Delete ALL save files D:\n(Restore Files can undo it for 60s)",
+    Desc = "DELETE EVERY SAVE DD:",
     Icon = "delete",
-    Callback = function()
-        config.funcs.deleteAllSaves()
-    end
+    Callback = function() config.funcs.deleteAllSaves() end
 })
-
 ConfigTab:Button({
     Title = "Restore Files",
     Locked = config.Compat.locked("save_restore"),
     LockedTitle = config.Compat.why("save_restore"),
-    Desc = "Brings back every deleted save from G_bin\n(deleted saves only stay there for 60s!)",
+    Desc = "save reviver... so tuff\n\ni can only save da saves if 60s wasn't up",
     Icon = "rotate-ccw",
-    Callback = function()
-        config.funcs.restoreFiles()
-    end
+    Callback = function() config.funcs.restoreFiles() end
 })
 
+ConfigTab:Paragraph({
+    Title = "Autoload",
+    Desc = "I uhhh... autoload ur saves.. per-game theres no limit on how many games you can make 1 save load for 50 other games :p",
+    Color = config.Gradow.uicolor.lightGreen
+})
 ConfigTab:Button({
-    Title = "Autoload on Game",
+    Title = "Autoload On This Game",
     Locked = config.Compat.locked("save_autoload"),
     LockedTitle = config.Compat.why("save_autoload"),
-    Desc = "too lazy to click on load save",
+    Desc = "autoload selected save here RNNN",
     Icon = "play",
     Callback = function()
-        local name = saveInputValue or ""
-        if name == "" then
-            config.funcs.n({
-                Title = "Gravel.cc",
-                Content = "enter a save name bru",
-                Audio = "rbxassetid://17208361335",
-                Length = 2,
-                Image = "rbxassetid://4483362458",
-                BarColor = Color3.fromRGB(255, 0, 0)
-            })
-            return
-        end
-        config.funcs.SETDAAUTOLAOD_(name)
+        local n = needSave()
+        if not n then return end
+        local ok, prev = config.funcs.addAutoload(n, game.PlaceId)
+        say(ok and ("'" .. n .. "' autoloads on this game" .. (prev and (" (replaced '" .. prev .. "')") or "")) or tostring(prev), ok)
+        refreshAll(true)
     end
 })
-
+ConfigTab:Input({
+    Title = "Autoload Game",
+    Desc = "a game id (place id) for the autoload\nlowk ts one kinda boring",
+    Placeholder = "1234567890",
+    Value = "",
+    ClearTextOnFocus = true,
+    Callback = function(text) autoGameValue = text or "" end
+})
 ConfigTab:Button({
-    Title = "Remove Autoload",
+    Title = "Add Autoload",
     Locked = config.Compat.locked("save_autoload"),
     LockedTitle = config.Compat.why("save_autoload"),
-    Desc = "Remove autoload for this game",
-    Icon = "x",
+    Desc = "adds the game id from Autoload Game to the selected save.. and yea",
+    Icon = "plus",
     Callback = function()
-        config.funcs.nullifymahfilez_()
+        local n = needSave()
+        if not n then return end
+        local ok, prev = config.funcs.addAutoload(n, autoGameValue)
+        say(ok and ("added autoload for '" .. n .. "'" .. (prev and (" (replaced '" .. prev .. "')") or "")) or tostring(prev), ok)
+        refreshAll(true)
     end
 })
+autoDD = ConfigTab:Dropdown({
+    Title = "Autoloads Selector",
+    Desc = "show all da autoloads on dis selected save :o",
+    Values = { PH_AUTO },
+    Value = {},
+    Multi = true,
+    AllowNone = true,
+    Callback = function(sel)
+        local ids = {}
+        for _, l in ipairs(sel or {}) do if config.autoMap[l] then ids[#ids + 1] = config.autoMap[l] end end
+        selectedAutoGames = ids
+    end
+})
+ConfigTab:Button({
+    Title = "Delete Autoloads",
+    Locked = config.Compat.locked("save_autoload"),
+    LockedTitle = config.Compat.why("save_autoload"),
+    Desc = "removes the selected autoloads D:",
+    Icon = "x",
+    Callback = function()
+        local n = needSave()
+        if not n then return end
+        local ids = table.clone(selectedAutoGames)
+        if #ids == 0 then return say("select autoloads in Autoloads Selector first", false) end
+        config.funcs.confirmPopup({
+            steps = #ids >= 4 and 3 or 1,
+            title = "remove autoloads?",
+            content = "Removes " .. #ids .. " autoload" .. (#ids == 1 and "" or "s") .. " from '" .. n .. "'.",
+            onYes = function()
+                say("removed " .. config.funcs.removeAutoloads(n, ids) .. " autoload(s)", true)
+                selectedAutoGames = {}
+                refreshAll(true)
+            end
+        })
+    end
+})
+ConfigTab:Button({
+    Title = "Delete All Autoloads",
+    Locked = config.Compat.locked("save_autoload"),
+    LockedTitle = config.Compat.why("save_autoload"),
+    Desc = "REMOVES EVERY AUTOLOAD DD:",
+    Icon = "delete",
+    Callback = function()
+        local n = needSave()
+        if not n then return end
+        local ids = {}
+        for _, e in ipairs(config.funcs.autoloadsOf(n)) do ids[#ids + 1] = e.gameId end
+        if #ids == 0 then return say("'" .. n .. "' has no autoloads", false) end
+        config.funcs.confirmPopup({
+            steps = 3,
+            content = "Removes ALL " .. #ids .. " autoload(s) of '" .. n .. "'.",
+            onYes = function()
+                say("removed " .. config.funcs.removeAutoloads(n, ids) .. " autoload(s)", true)
+                selectedAutoGames = {}
+                refreshAll(true)
+            end
+        })
+    end
+})
+config.uiAutoRefresh("saveSelectorLoop", 2, 10, function() refreshAll(false) return true end)
+task.defer(refreshAll, true)
 
 ConfigTab:Paragraph({
     Title = "Import/Export",
     Desc = "share yer configs as text!!1! >;D",
     Color = config.Gradow.uicolor.lightGreen
 })
-
-local jsonDecodeValue = ""
 ConfigTab:Button({
     Title = "Export Config",
     Locked = config.Compat.locked("clipboard"),
     LockedTitle = config.Compat.why("clipboard"),
     Desc = "Copies ur current config as JSON :D",
     Icon = "copy",
-    Callback = function()
-        config.funcs.exportConfig()
-    end
+    Callback = function() config.funcs.exportConfig() end
 })
-
 ConfigTab:Input({
     Title = "JSON Decode",
     Desc = "paste the config JSON here :p",
-    Placeholder = "{\"config\":{...}}",
+    Placeholder = "{\"iamgravel\":{...}}",
     Value = "",
     ClearTextOnFocus = true,
-    Callback = function(text)
-        jsonDecodeValue = text or ""
-    end
+    Callback = function(text) jsonDecodeValue = text or "" end
 })
-
 ConfigTab:Button({
     Title = "Import Config",
     Locked = config.Compat.locked("file_write"),
     LockedTitle = config.Compat.why("file_write"),
     Desc = "Saves the JSON as a config named in Save Name :1",
     Icon = "download",
-    Callback = function()
-        config.funcs.importConfig(jsonDecodeValue, saveInputValue)
-    end
+    Callback = function() config.funcs.importConfig(jsonDecodeValue, saveInputValue) end
 })
 
-config.varibz.savesParagraph = ConfigTab:Paragraph({
-    Title = "Saves List",
-    Desc = config.funcs.savePara() .. "\nBLLEHH >:P",
+do
+    local GC = config.GCfg
+    ConfigTab:Paragraph({
+        Title = "Global Config",
+        Desc = "i uhh store ur user preferences dat autoloads on every game.. does that make me a user profile.. idk",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    local gcPara = ConfigTab:Paragraph({ Title = "Config Status", Desc = "..." })
+    config.varibz.gcfgPara = gcPara
+    local function say(text, ok)
+        config.funcs.n({
+            Title = "Gravel.cc", Content = text,
+            Audio = "rbxassetid://17208361335", Length = 2, Image = "rbxassetid://4483362458",
+            BarColor = ok and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+        })
+    end
+    local lastStatus
+    local function status()
+        local n = #config.GSave.list
+        local when = GC.lastSaveAt and (os.time() - GC.lastSaveAt) or nil
+        local t = string.format("> %s | %d settings\n> autosave: %s | saved %d time(s) this session%s",
+            GC.path, n, GC.autosave and "on" or "off", GC.saves or 0,
+            when and string.format(" | last save %ds ago", when) or "")
+        if not GC.canIO() then t = t .. "\n> file access is unavailable here (nothing can be saved)" end
+        return t
+    end
+    gcPara:SetDesc(status())
+    config.varibz.gcAutosaveEl = ConfigTab:Toggle({
+        Title = "Autosave",
+        Desc = "keeps config.cfg up to date by itself. turn it off and Gravel saves ONCE (so 'autosave off' is remembered) and then stops saving until it is turned on again. the Save button still works",
+        Value = GC.autosave ~= false,
+        Bind = function() return GC.autosave ~= false end,
+        Callback = function(v)
+            v = v and true or false
+            if (GC.autosave ~= false) == v then return end
+            GC.autosave = v
+            local ok = GC.write(true)
+            if ok then GC.lastSaveAt = os.time() end
+            say(v and "autosave on :3" or (ok and "autosave off (saved once so it stays off)" or "autosave off, but couldn't save that :("), ok)
+        end
+    })
+    config.uiAutoRefresh("gcfgStatusLoop", 2, 8, function()
+        local t = status()
+        if t == lastStatus then return false end
+        lastStatus = t
+        gcPara:SetDesc(t)
+        return true
+    end)
+    ConfigTab:Button({
+        Title = "Save",
+        Desc = "SAVE RNNNN!!1!!1",
+        Icon = "save",
+        Callback = function()
+            local ok = GC.write(true)
+            if ok then GC.lastSaveAt = os.time() end
+            say(ok and "config.cfg saved :3" or "couldn't save config.cfg :(", ok)
+        end
+    })
+    ConfigTab:Button({
+        Title = "Reload",
+        Desc = "reloads the current and ye",
+        Icon = "refresh-cw",
+        Callback = function()
+            if not GC.read() then
+                say("config.cfg is empty or missing, nothing to reload", false)
+                return
+            end
+            config.GSave.restoreDefaults()
+            config.GSave.reapplyFile()
+            pcall(function() if WindUI.RefreshAll then WindUI:RefreshAll() end end)
+            say("config.cfg reloaded", true)
+        end
+    })
+    ConfigTab:Button({
+        Title = "Restart",
+        Desc = "resets EVERYTHING 2 DEFAULT D:",
+        Icon = "rotate-ccw",
+        Callback = function()
+            local function doRestart()
+                config.GSave.restoreDefaults()
+                pcall(config.funcs.resetUIDefaults)
+                pcall(function() if WindUI.RefreshAll then WindUI:RefreshAll() end end)
+                local ok = GC.write(true)
+                if ok then GC.lastSaveAt = os.time() end
+                say("config.cfg restarted (back to defaults)", ok)
+            end
+            local c3 = config.varibz.dzConfirm3
+            if not c3 then doRestart() return end
+            c3("restart",
+                { "u sure bout dat??", "fr fr?", "RESTART ARC??", "EVERYTHING GOES BACK??", "SURE SURELY SUREY??" },
+                { "Yes", "Yessir", "RESTART IT!!", "IM FR", "IM SO SURE THAT IM SURE!!" },
+                "This puts EVERY global setting (config.cfg: keybinds, UI theme & animation, BGM, performance, Runtime...) back to its default and saves that.\nYour per-game saves are not touched.",
+                doRestart,
+                { icon = "rotate-ccw", cancelText = "cancelled, nothing was reset :3" })
+        end
+    })
+    config.funcs.task_("gcfgAutosave", function()
+        while true do
+            task.wait(2.5)
+            if GC.autosave and not (config.state and config.state.dzWiping) then
+                local before = GC.saves
+                GC.write(false)
+                if GC.saves ~= before then GC.lastSaveAt = os.time() end
+            end
+        end
+    end, { restart = 5 })
+end
+
+for _ = 1, 10 do ConfigTab:Space() end
+ConfigTab:Paragraph({
+    Title = "Danger Zone",
+    Desc = "stuff in here deletes things for real D:",
+    Color = config.Gradow.uicolor.Red
 })
-config.uiAutoRefresh("saveListLoop", 1, 8, function()
-    if not config.varibz.savesParagraph then return false end
-    local newDesc = config.funcs.savePara() .. "\nBLLEHH >:P"
-    if newDesc == config.varibz.lastSavesDesc then return false end
-    config.varibz.lastSavesDesc = newDesc
-    config.varibz.savesParagraph:SetDesc(newDesc)
-    return true
-end)
-config.varibz.autoloadParagraph = ConfigTab:Paragraph({
-    Title = "Autoload List",
-    Desc = "Loading...",
-})
-config.uiAutoRefresh("autoloadListLoop", 2, 10, function()
-    if not config.varibz.autoloadParagraph then return false end
-    local before = config.varibz.lastAutoloadText
-    config.funcs.autolaodpara()
-    return config.varibz.lastAutoloadText ~= before
-end)
+do
+    local dz = { root = "Gravel_Saves", assets = "Gravel_Saves/assets", busy = false, asking = false }
+    local OPTIONS = {
+        "Saved Configs", "Global Config (config.cfg)", "Memory (autoload, tracing, rng)",
+        "Downloaded Assets (imgs, sounds)", "G_bin (deleted saves)", "Build Count",
+    }
+    dz.keepSel = { OPTIONS[1], OPTIONS[2], OPTIONS[3] }
+    local function listOf(path)
+        local ok, l = pcall(listfiles, path)
+        return (ok and type(l) == "table") and l or {}
+    end
+    local function isDir(p) local ok, r = pcall(isfolder, p); return ok and r and true or false end
+    local function isFil(p) local ok, r = pcall(isfile, p); return ok and r and true or false end
+    local function leaf(p) return (string.match(string.gsub(tostring(p), "\\", "/"), "([^/]+)/?$")) or "" end
+    local function nuke(path)
+        if isDir(path) then
+            if delfolder then pcall(delfolder, path) end
+            if isDir(path) then
+                for _, f in ipairs(listOf(path)) do nuke(f) end
+                if delfolder then pcall(delfolder, path) end
+            end
+        elseif isFil(path) then
+            pcall(delfile, path)
+        end
+    end
+    local function rule(inRoot, name, folder)
+        if inRoot then
+            if not folder and string.match(string.lower(name), "%.json$") then return OPTIONS[1] end
+            return nil
+        end
+        local n = string.lower(name)
+        if n == "savedui.json" or n == "savedbmg.json" or n == "storedassetids.json" then return nil end
+        if n == "memory.json" then return OPTIONS[3] end
+        if folder and n == "g_bin" then return OPTIONS[5] end
+        return OPTIONS[4]
+    end
+    local function wipe(keep)
+        keep = keep or {}
+        local function sweep(inRoot, path)
+            for _, f in ipairs(listOf(path)) do
+                local name, folder = leaf(f), isDir(f)
+                if inRoot and not folder and string.lower(name) == "config.cfg" then
+                    if not keep[OPTIONS[2]] then pcall(writefile, f, "") end
+                elseif inRoot and folder and string.lower(name) == "assets" then
+                    sweep(false, f)
+                    if #listOf(f) == 0 then nuke(f) end
+                else
+                    local opt = rule(inRoot, name, folder)
+                    if not (opt and keep[opt]) then nuke(f) end
+                end
+            end
+        end
+        if isDir(dz.root) then
+            sweep(true, dz.root)
+            if #listOf(dz.root) == 0 then nuke(dz.root) end
+        end
+        if not keep[OPTIONS[6]] then
+            nuke("Index.grvl")
+            nuke("Index.tstgrvl")
+        end
+    end
+    local function say(text, color)
+        config.funcs.n({
+            Title = "Gravel.cc",
+            Content = text,
+            Audio = "rbxassetid://17208361335",
+            Length = 3,
+            Image = "rbxassetid://4483362458",
+            BarColor = color or Color3.fromRGB(255, 0, 0)
+        }, true)
+    end
+    dz.noes = { "Nah", "Pass", "HECK NAH", "WHAT R U DOING USER???", "NOOO", "OH NOES", "NO I LIKE MAH FILES" }
+    local function confirm3(id, titles, yes, body, onYes, opts)
+        opts = opts or {}
+        if dz.asking or dz.busy then return end
+        dz.asking = true
+        local n = 0
+        local function ask()
+            local yesText = config.rngmem.pick("dz_yes_" .. id, yes)
+            local noText = config.rngmem.pick("dz_no", dz.noes)
+            WindUI:Popup({
+                Title = config.rngmem.pick("dz_title_" .. id, titles),
+                Icon = opts.icon or "trash",
+                Content = body .. string.format("\n\nConfirmation %d/3 - click '%s' to continue", n + 1, yesText),
+                Buttons = {
+                    {
+                        Title = yesText,
+                        Icon = "check",
+                        Variant = "Danger",
+                        Callback = function()
+                            n = n + 1
+                            if n >= 3 then
+                                dz.asking = false
+                                task.spawn(onYes)
+                            else
+                                ask()
+                            end
+                        end
+                    },
+                    {
+                        Title = noText,
+                        Icon = "x",
+                        Variant = "Secondary",
+                        Callback = function()
+                            dz.asking = false
+                            say(opts.cancelText or "cancelled, nothing was deleted :3", Color3.fromRGB(0, 170, 255))
+                        end
+                    }
+                }
+            })
+        end
+        ask()
+    end
+    config.varibz.dzConfirm3 = confirm3
+    local function unloadAll()
+        config.state.dzWiping = true
+        config.state.silentUnload = true
+        pcall(config.funcs.buhbyegravellllllll________)
+        pcall(function() config.state.Window:Destroy() end)
+    end
+    function dz.destroy()
+        dz.busy = true
+        unloadAll()
+        task.wait(1.5)
+        nuke(dz.root)
+        nuke("Index.grvl")
+        nuke("Index.tstgrvl")
+        task.delay(1.5, function() nuke(dz.root); nuke("Index.grvl"); nuke("Index.tstgrvl") end)
+        task.delay(5, function() nuke(dz.root); nuke("Index.grvl"); nuke("Index.tstgrvl") end)
+        print("Gravel.cc destroyed\n.⁠·⁠´⁠¯⁠`⁠(⁠>⁠▂⁠<⁠)⁠´⁠¯⁠`⁠·⁠.")
+    end
+    function dz.rebuild()
+        local s = tostring(getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ or "")
+        local url = "https://raw.githubusercontent.com/hm5650/HBSS" .. s .. "/refs/heads/main/HBSS" .. s .. ".lua"
+        local code = getgist_(url, 3, 1)
+        if type(code) ~= "string" or #code < 200 then
+            say("couldn't download the latest Gravel, so nothing was deleted. try again later :(")
+            return
+        end
+        local keep = {}
+        for _, name in ipairs(dz.keepSel) do keep[name] = true end
+        dz.busy = true
+        unloadAll()
+        task.wait(1.5)
+        wipe(keep)
+        task.wait(1)
+        wipe(keep)
+        config.state.dzWiping = false
+        getgenv().Graaaaaaaaaaaaaaaaaaaaaaavel_ = nil
+        local fn, err = loadstring(code)
+        if fn then
+            task.spawn(fn)
+        else
+            warn("[Gravel]: rebuild couldn't compile the new Gravel: " .. tostring(err))
+        end
+    end
+
+    ConfigTab:Button({
+        Title = "Destroy Me",
+        Locked = config.Compat.locked("save_delete"),
+        LockedTitle = config.Compat.why("save_delete"),
+        Desc = "unloads Gravel completely and deletes the whole Gravel_Saves folder\n(saves, UI/BGM settings, memory, downloaded assets, G_bin) files/folders\nthis can NOT be undone 3:",
+        Icon = "trash",
+        Callback = function()
+            confirm3("destroy",
+                { "u sure bout dat??", "fr fr?", "ARE U RLY SUPER DUPER SURE???", "THINK ABOUT THE SAVES FAMILY", "YOU 1E60 SURE???" },
+                { "Yes", "Yessir", "DESTROY ME!!", "IM FR", "IM SO SURE THAT IM SURE!!" },
+                "This unloads Gravel and DELETES the whole Gravel_Saves folder:\nsaves, UI & BGM settings, memory, downloaded files, G_bin and the build count.\nThere is no Restore Files for this one.",
+                dz.destroy)
+        end
+    })
+
+    ConfigTab:Dropdown({
+        Title = "Rebuild Whitelist",
+        Desc = "what Rebuild KEEPS other stuff gets deleted :c",
+        Values = OPTIONS,
+        Value = dz.keepSel,
+        Multi = true,
+        AllowNone = true,
+        Callback = function(selected)
+            dz.keepSel = (type(selected) == "table") and selected or { selected }
+        end
+    })
+
+    ConfigTab:Button({
+        Title = "Rebuild",
+        Locked = config.Compat.locked("save_delete"),
+        LockedTitle = config.Compat.why("save_delete"),
+        Desc = "downloads the newest Gravel, unloads this one, forgets everything except the whitelist, then loads Gravel again :p",
+        Icon = "rotate-ccw",
+        Callback = function()
+            local kept = (#dz.keepSel > 0) and table.concat(dz.keepSel, ", ") or "nothing"
+            confirm3("rebuild",
+                { "u sure bout dat??", "fr fr?", "REBUILD ARC??", "NO TAKEBACKS??", "SURE SURELY SUREY??" },
+                { "Yes", "Yessir", "REBUILD IT!!", "IM FR", "IM SO SURE THAT IM SURE!!" },
+                "This unloads Gravel, deletes everything NOT on the whitelist and loads the newest Gravel again.\nKept: " .. kept,
+                dz.rebuild)
+        end
+    })
+end
 end)
 
 --Visuals Tab
-local VisualsTab = config.state.Window:Tab({
+do
+    local names = {}
+    for _, item in ipairs(Enum.Material:GetEnumItems()) do
+        if item.Name ~= "Air" then
+            config.materials[item.Name] = item
+            names[#names + 1] = item.Name
+        end
+    end
+    table.sort(names)
+    config.materialNames = names
+end
+
+
+local VisualsTab = config.varibz.sec.combat:Tab({
     Title = "Visuals",
     Desc = config.funcs.rng3("Visuals"),
     Icon = "eye",
@@ -21977,7 +31150,7 @@ VisualsTab:Slider({
 
 VisualsTab:Slider({
     Title = "↳ ESP Max Distance",
-    Desc = "skips esp on far targets (0 = unlimited). big servers = way less lag",
+    Desc = "me don't want esp renda dat far",
     IsTextbox = true,
     Step = 50,
     Suffix = " studs",
@@ -22035,8 +31208,8 @@ VisualsTab:Dropdown({
 
 VisualsTab:Dropdown({
     Title = "↳ Target",
-    Desc = "who gets esp'd\nEnemies/Teams\nBlacklisted = ppl in Target Blacklist\nForcefields needs Ignore Forcefield on\nFriends needs Ignore Friends on\nNon-Humanoids = the Scoper stuff",
-    Values = {"Enemies", "Teams", "Non-Humanoids", "Forcefields", "Friends", "Blacklisted"},
+    Desc = "who gets esp'd\nEnemies/Teams\nBlacklisted = ppl in Target Blacklist\nForcefields needs Ignore Forcefield on\nTranslucent needs Ignore Translucent on\nFriends needs Ignore Friends on\nNon-Humanoids = the Scoper stuff",
+    Values = {"Enemies", "Teams", "Non-Humanoids", "Forcefields", "Translucent", "Friends", "Blacklisted"},
     Value = config.espTargets or {"Enemies", "Non-Humanoids"},
     Multi = true,
     Callback = function(selected)
@@ -22103,13 +31276,34 @@ VisualsTab:Dropdown({
 
     VisualsTab:Toggle({
         Title = "↳ Distance Check",
-        Desc = "shows studs away on Text ESP\nand Offscreen Arrows",
+        Desc = "shows studs away on text and arrow esp :p",
         Value = config.prefDistanceESP or false,
         Bind = function() return config.prefDistanceESP end,
         Callback = function(v)
             config.prefDistanceESP = v
         end
     })
+
+VisualsTab:Toggle({
+    Title = "ESP Outline Tracks Type & Team",
+    Desc = "box outline uses Players/NPCs colors + the target's team color",
+    Value = config.espOutlineTrack or false,
+    Bind = function() return config.espOutlineTrack end,
+    Callback = function(v)
+        config.espOutlineTrack = v
+        if config.espMgr then config.espMgr.invalidate() end
+    end
+})
+VisualsTab:Toggle({
+    Title = "↳ Use Team Color",
+    Desc = "team color wins over Players/NPCs color when they have a team",
+    Value = config.espOutlineTeamColor ~= false,
+    Bind = function() return config.espOutlineTeamColor end,
+    Callback = function(v)
+        config.espOutlineTeamColor = v
+        if config.espMgr then config.espMgr.invalidate() end
+    end
+})
     
     VisualsTab:Toggle({
         Title = "↳ ESP Colour Based On Health",
@@ -22155,6 +31349,7 @@ VisualsTab:Dropdown({
         Title = "↳ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
+        LockedOptions = config.Compat.drawingLocks(),
         Value = (config.espMethodText == "Drawing.New") and "Drawing.New" or "CoreGui",
         Multi = false,
         Callback = function(Option)
@@ -22180,6 +31375,7 @@ VisualsTab:Dropdown({
         Title = "↳ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
+        LockedOptions = config.Compat.drawingLocks(),
         Value = (config.espMethodBox == "Drawing.New") and "Drawing.New" or "CoreGui",
         Multi = false,
         Callback = function(Option)
@@ -22205,6 +31401,7 @@ VisualsTab:Dropdown({
         Title = "↳ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
+        LockedOptions = config.Compat.drawingLocks(),
         Value = (config.espMethodHealth == "Drawing.New") and "Drawing.New" or "CoreGui",
         Multi = false,
         Callback = function(Option)
@@ -22238,6 +31435,7 @@ VisualsTab:Dropdown({
         Title = "↳ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
+        LockedOptions = config.Compat.drawingLocks(),
         Value = (config.espMethodDot == "Drawing.New") and "Drawing.New" or "CoreGui",
         Multi = false,
         Callback = function(Option)
@@ -22251,12 +31449,25 @@ VisualsTab:Dropdown({
     VisualsTab:Toggle({
         Title = "Toggle Skeleton ESP",
         Desc = "bone lines... spooky scary",
-        Locked = config.Compat.locked("skeleton"),
-        LockedTitle = config.Compat.why("skeleton"),
-        Value = (config.Compat.ok("skeleton") and config.prefSkeletonESP) or false,
+        Value = config.prefSkeletonESP or false,
         Bind = function() return config.prefSkeletonESP end,
         Callback = function(v)
             config.espMgr.setSkeleton(v)
+        end
+    })
+
+    VisualsTab:Dropdown({
+        Title = "↳ ESP Method",
+        Desc = "CoreGui (default) or Drawing.New",
+        Values = {"CoreGui", "Drawing.New"},
+        LockedOptions = config.Compat.drawingLocks(),
+        Value = (config.espMethodSkeleton == "Drawing.New") and "Drawing.New" or "CoreGui",
+        Multi = false,
+        Callback = function(Option)
+            if type(Option) == "table" then Option = Option[1] end
+            if Option ~= "CoreGui" and Option ~= "Drawing.New" then return end
+            config.espMethodSkeleton = Option
+            config.espMgr.refresh()
         end
     })
 
@@ -22273,9 +31484,7 @@ VisualsTab:Dropdown({
     VisualsTab:Toggle({
         Title = "Toggle Tracer ESP",
         Desc = "weird lines",
-        Locked = config.Compat.locked("tracer"),
-        LockedTitle = config.Compat.why("tracer"),
-        Value = (config.Compat.ok("tracer") and config.lineESPEnabled) or false,
+        Value = config.lineESPEnabled or false,
         Bind = function() return config.lineESPEnabled end,
         Callback = function(v)
             config.lineESPEnabled = v
@@ -22285,6 +31494,21 @@ VisualsTab:Dropdown({
                 end
             end
             config.funcs.espRefresher()
+        end
+    })
+
+    VisualsTab:Dropdown({
+        Title = "↳ ESP Method",
+        Desc = "CoreGui (default) or Drawing.New",
+        Values = {"CoreGui", "Drawing.New"},
+        LockedOptions = config.Compat.drawingLocks(),
+        Value = (config.espMethodTracer == "Drawing.New") and "Drawing.New" or "CoreGui",
+        Multi = false,
+        Callback = function(Option)
+            if type(Option) == "table" then Option = Option[1] end
+            if Option ~= "CoreGui" and Option ~= "Drawing.New" then return end
+            config.espMethodTracer = Option
+            config.espMgr.refresh()
         end
     })
    
@@ -22335,7 +31559,7 @@ VisualsTab:Slider({
     end
 })
 
-VisualsTab:Input({
+config.varibz.skyboxInput = VisualsTab:Input({
     Title = "Skybox Changer",
     Desc = "put ur skybox asset id here...\ndon't add ''rbxassetid://'' or u get stitches",
     Placeholder = "0",
@@ -22451,6 +31675,29 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
+    Title = "ESP Outline Players Color",
+    Desc = "outline for real players (no team)",
+    Default = config.espOutlinePlayerC or Color3.fromRGB(255, 80, 80),
+    Locked = false,
+    LockedTitle = "Locked message",
+    Callback = function(color)
+        config.espOutlinePlayerC = color
+        if config.espMgr then config.espMgr.invalidate() end
+    end
+})
+VisualsTab:Colorpicker({
+    Title = "ESP Outline NPCs Color",
+    Desc = "outline for NPCs (no team)",
+    Default = config.espOutlineNpcC or Color3.fromRGB(255, 170, 60),
+    Locked = false,
+    LockedTitle = "Locked message",
+    Callback = function(color)
+        config.espOutlineNpcC = color
+        if config.espMgr then config.espMgr.invalidate() end
+    end
+})
+
+VisualsTab:Colorpicker({
     Title = "ESP Forcefield Color",
     Desc = "the blue bubble ppl",
     Default = config.espffc or Color3.fromRGB(88, 28, 135),
@@ -22460,6 +31707,20 @@ VisualsTab:Colorpicker({
     Callback = function(color, transparency)
         config.espffc = color
         config.espffcT = transparency or 0
+        updateESPColors()
+    end
+})
+
+VisualsTab:Colorpicker({
+    Title = "ESP Translucent Color",
+    Desc = "the ghostly ppl",
+    Default = config.esptransc or Color3.fromRGB(255, 255, 255),
+    Transparency = config.esptranscT or 0,
+    Locked = false,
+    LockedTitle = "Locked message",
+    Callback = function(color, transparency)
+        config.esptransc = color
+        config.esptranscT = transparency or 0
         updateESPColors()
     end
 })
@@ -22535,7 +31796,7 @@ VisualsTab:Paragraph({
 VisualsTab:Colorpicker({
     Title = "Aimbot FOV Color",
     Desc = "make the fov ring pretty",
-    Default = config.aimbotFOVColor or Color3.fromRGB(255, 0, 0),
+    Default = config.aimbotFOVColor or Color3.new(0, 0, 0),
     Transparency = config.aimbotFOVTrans or 0.3,
     Locked = false,
     LockedTitle = "Locked message",
@@ -22578,7 +31839,7 @@ VisualsTab:Paragraph({
 VisualsTab:Colorpicker({
     Title = "TriggerBot FOV Color",
     Desc = "make the fov ring pretty",
-    Default = config.tbot.fovColor or Color3.fromRGB(180, 210, 228),
+    Default = config.tbot.fovColor or Color3.new(0, 0, 0),
     Transparency = 1 - (config.tbot.fovTransparency or 0.7),
     Locked = false,
     LockedTitle = "Locked message",
@@ -22611,13 +31872,13 @@ VisualsTab:Colorpicker({
 
 VisualsTab:Space()
 VisualsTab:Paragraph({
-    Title = "Hitbox Colors/Alpha",
+    Title = "Visualizers Colors/Alpha",
     Desc = "that weird box, make it pretty",
     Color = config.Gradow.uicolor.lightGreen
 })
 
 VisualsTab:Colorpicker({
-    Title = "Visualizer Color",
+    Title = "Hitbox Visualizer Color",
     Desc = "make the weird shape pretty",
     Default = config.hitboxVisualizer.color or Color3.fromRGB(255, 0, 0),
     Transparency = config.hitboxVisualizer.transparency or 0.5,
@@ -22642,11 +31903,71 @@ VisualsTab:Colorpicker({
         end
     end
 })
-VisualsTab:Space()
-VisualsTab:Paragraph({
-    Title = "Reach Colors/Alpha",
-    Desc = "weird thing on ur tool, make it pretty",
-    Color = config.Gradow.uicolor.lightGreen
+
+VisualsTab:Dropdown({
+    Title = "↳ Hitbox Visualizer Shape",
+    Desc = "Shape of the proxy hitbox\n(who needs ts)",
+    Values = {"Block", "Sphere"},
+    Value = config.hitboxVisualizer.shape or "Block",
+    Multi = false,
+    Callback = function(Option)
+        config.hitboxVisualizer.shape = Option
+        if config.hitboxVisualizer.enabled then
+            for player, proxy in pairs(config.proxyHitboxes) do
+                if proxy and proxy.Parent then
+                    if Option == "Sphere" then
+                        proxy.Shape = Enum.PartType.Ball
+                    else
+                        proxy.Shape = Enum.PartType.Block
+                    end
+                end
+            end
+        end
+    end
+})
+
+VisualsTab:Dropdown({
+    Title = "↳ Hitbox Visualizer Material",
+    Desc = "the material of the hitbox visualizer",
+    Values = config.materialNames,
+    Value = config.hitboxVisualizer.material or "Neon",
+    Multi = false,
+    Callback = function(Option)
+        config.hitboxVisualizer.material = Option
+        if config.hitboxVisualizer.enabled then
+            for player, proxy in pairs(config.proxyHitboxes) do
+                if proxy and proxy.Parent then
+                    proxy.Material = config.materials[Option] or Enum.Material.Neon
+                end
+            end
+        end
+    end
+})
+
+VisualsTab:Colorpicker({
+    Title = "Network Visualizer Color",
+    Desc = "make my network pretty",
+    Default = config.netVis.color or Color3.fromRGB(0, 170, 255),
+    Transparency = config.netVis.transparency or 0.5,
+    Locked = false,
+    LockedTitle = "Locked message",
+    Callback = function(color, transparency)
+        config.netVis.color = color
+        config.netVis.transparency = transparency or 0
+        if config.funcs.netVisStyle then config.funcs.netVisStyle() end
+    end
+})
+
+VisualsTab:Dropdown({
+    Title = "↳ Network Visualizer Material",
+    Desc = "the material of the network ghost",
+    Values = config.materialNames,
+    Value = config.netVis.material or "Neon",
+    Multi = false,
+    Callback = function(Option)
+        config.netVis.material = Option
+        if config.funcs.netVisStyle then config.funcs.netVisStyle() end
+    end
 })
 
 VisualsTab:Colorpicker({
@@ -22664,11 +31985,20 @@ VisualsTab:Colorpicker({
         end
     end
 })
-VisualsTab:Space()
-VisualsTab:Paragraph({
-    Title = "Interaction Aura Colors/Alpha",
-    Desc = "that thing that activates other things, make it pretty",
-    Color = config.Gradow.uicolor.lightGreen
+
+VisualsTab:Dropdown({
+    Title = "↳ Reach Visualizer Material",
+    Desc = "the material of the reach visualizer",
+    Values = config.materialNames,
+    Value = config.visualizer.material or "ForceField",
+    Multi = false,
+    Callback = function(Option)
+        config.visualizer.material = Option
+        local vp = config.reach.visualizerPart
+        if vp and vp.Parent then
+            vp.Material = config.materials[Option] or Enum.Material.ForceField
+        end
+    end
 })
 
 VisualsTab:Colorpicker({
@@ -22689,177 +32019,45 @@ VisualsTab:Colorpicker({
         end
     end
 })
-VisualsTab:Space()
-VisualsTab:Paragraph({
-    Title = "Theme",
-    Desc = "Customize the UI appearance",
-    Color = config.Gradow.uicolor.lightGreen
-})
 
-local function getthemez()
-    local themes = {}
-    for themeName, _ in pairs(WindUI.Themes) do
-        table.insert(themes, themeName)
-    end
-    return themes
-end
-local __AG6Gc2ZuWEts = WindUI.Theme and WindUI.Theme.Name or "Dark"
 VisualsTab:Dropdown({
-    Title = "UI Theme",
-    Desc = "make the ui pretty",
-    Values = getthemez(),
-    Value = __AG6Gc2ZuWEts,
+    Title = "↳ Aura Visualizer Shape",
+    Desc = "(self explanatory)",
+    Values = {"Block", "Sphere"},
+    Value = config.interactionAuraVisualizerShape or "Sphere",
     Multi = false,
-    Callback = function(selectedTheme)
-        local success, err = pcall(function()
-            WindUI:SetTheme(selectedTheme)
-            SaveUI:setTheme(selectedTheme)
-        end)
-        if not success then
-            config.funcs.Gerror("WindUI", "blame windui: " .. tostring(err))
+    Callback = function(Option)
+        config.interactionAuraVisualizerShape = Option
+        if config.interactionAuraVisualizerPart and config.interactionAuraVisualizerPart.Parent then
+            if Option == "Sphere" then
+                config.interactionAuraVisualizerPart.Shape = Enum.PartType.Ball
+            else
+                config.interactionAuraVisualizerPart.Shape = Enum.PartType.Block
+            end
         end
+        __PM9vzuvouRTm()
     end
 })
 
-config.Gradow.animDropdown = VisualsTab:Dropdown({
-    Title = "UI Animation",
-    Desc = "animmmmmksksj",
-    Values = {"ASCII", "Stroke", "Off"},
-    Value = config.Gradow.animMode,
+VisualsTab:Dropdown({
+    Title = "↳ Aura Visualizer Material",
+    Desc = "the material of the aura visualizer",
+    Values = config.materialNames,
+    Value = config.interactionAuraVisualizerMaterial or "ForceField",
     Multi = false,
-    Callback = function(v)
-        if type(v) == "table" then v = v[1] end
-        if config.Gradow.animSyncing then return end
-        config.Gradow.setAnimMode(v)
-    end
-})
-
-config.Gradow.strengthSlider = VisualsTab:Slider({
-    Title = "Music Reaction Strength",
-    Desc = "how hard the ascii/stroke\nreacts 2 music",
-    IsTextbox = true,
-    Step = 0.1,
-    Value = {
-        Min = 0,
-        Max = 2,
-        Default = config.Gradow.ascii.musicStrength or 1
-    },
-    Callback = function(value)
-        config.Gradow.ascii.musicStrength = value
-        if BMG.setMusicStrength then
-            BMG:setMusicStrength(value, true)
-        else
-            BMG.MusicStrength = value
+    Callback = function(Option)
+        config.interactionAuraVisualizerMaterial = Option
+        if config.interactionAuraVisualizerPart and config.interactionAuraVisualizerPart.Parent then
+            config.interactionAuraVisualizerPart.Material = config.materials[Option] or Enum.Material.ForceField
         end
-    end
-})
-if BMG.setStrengthRef then
-    BMG:setStrengthRef(config.Gradow.strengthSlider)
-end
-
-VisualsTab:Slider({
-    Title = "Transparency Value",
-    Desc = "make the ui ghosty",
-    IsTextbox = true,
-    Step = 0.05,
-    Value = {
-        Min = 0,
-        Max = 1,
-        Default = 0.15
-    },
-    Callback = function(value)
-        WindUI.TransparencyValue = value
-        SaveUI:setTransparency(value)
-        if WindUI.Transparent then
-            WindUI.Window:ToggleTransparency(true)
-        end
+        __PM9vzuvouRTm()
     end
 })
 
-VisualsTab:Toggle({
-    Title = "Notifications",
-    Desc = "Show or hide notifications :3",
-    Value = config.notif ~= false,
-    Bind = function() return config.notif ~= false end,
-    Callback = function(v)
-        config.notif = v
-        SaveUI:setNotif(v)
-        config.funcs.n({
-            Title = "Gravel.cc",
-            Content = "Notifications: " .. (v and "Enabled" or "Disabled"),
-            Audio = "rbxassetid://17208361335",
-            Length = 1,
-            Image = "rbxassetid://4483362458",
-            BarColor = v and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
-        }, true)
-    end
-})
-VisualsTab:Input({
-    Title = "Tag's TextCursor",
-    Desc = "bro... who even needs ts 💔",
-    Placeholder = "_",
-    Value = "_",
-    ClearTextOnFocus = true,
-    Callback = function(hahahaaha)
-        config.Gradow.textcursor = hahahaaha
-        SaveUI:setTextCursor1(hahahaaha)
-    end
-})
-
-VisualsTab:Input({
-    Title = "Tag's TextCursor2",
-    Desc = "alr vro ??",
-    Placeholder = "  ",
-    Value = "  ",
-    ClearTextOnFocus = true,
-    Callback = function(lollllll)
-        config.Gradow.textcursor2 = lollllll
-        SaveUI:setTextCursor2(lollllll)
-    end
-})
-
-VisualsTab:Button({
-    Title = "Save UI Settings",
-    Locked = config.Compat.locked("file_write"),
-    LockedTitle = config.Compat.why("file_write"),
-    Desc = "Save current theme, trans, notifications & textcursors :]",
-    Icon = "save",
-    Callback = function()
-        local currentTheme = WindUI.Theme and WindUI.Theme.Name or "Dark"
-        local currentTransparency = WindUI.TransparencyValue or 0.15
-        SaveUI:save(currentTheme, currentTransparency)
-    end
-})
-
-VisualsTab:Button({
-    Title = "Reload UI Settings",
-    Locked = config.Compat.locked("file_read"),
-    LockedTitle = config.Compat.why("file_read"),
-    Desc = "Reload da UI settings\n(btw the savedui file can autoload)",
-    Icon = "download",
-    Callback = function()
-        local success = SaveUI:load()
-        if success then
-            WindUI:Notify({
-                Title = "WindUI!",
-                Content = "Theme & transparency loaded :7",
-                Icon = "check",
-                Duration = 2
-            })
-        else
-            WindUI:Notify({
-                Title = "WindUI",
-                Content = "No saved UI settings found! :[",
-                Icon = "x",
-                Duration = 2
-            })
-        end
-    end
-})
 end)
 
 --AntiAim Tab
-local AntiAimTab = config.state.Window:Tab({
+local AntiAimTab = config.varibz.sec.combat:Tab({
     Title = "AntiAim",
     Desc = config.funcs.rng3("AntiAim"),
     Icon = "shield",
@@ -23107,6 +32305,7 @@ AntiAimTab:Toggle({
                 config.varibz.spinbotConnection:Disconnect()
                 config.varibz.spinbotConnection = nil
             end
+            config.funcs.restoreAutoRotate()
             if localPlayer.Character then
                 local rootPart = localPlayer.Character:FindFirstChild("HumanoidRootPart")
                 if rootPart then
@@ -23141,47 +32340,10 @@ AntiAimTab:Slider({
     end
 })
 
-AntiAimTab:Toggle({
-    Title = "Desync ('J')",
-    Desc = "it's not raknet desync it's uhhh smth-smth that still desyncs u",
-    Value = config.desync or false,
-    Bind = function() return config.desync end,
-    Callback = function(v)
-        config.desync = v
-        config.funcs.n({
-            Title = "Gravel.cc",
-            Content = "Desync: " .. (v and "Enabled" or "Disabled"),
-            Audio = "rbxassetid://17208361335",
-            Length = 8,
-            Image = "rbxassetid://4483362458",
-            BarColor = v and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
-        })
-    end
-})
-AntiAimTab:Slider({
-    Title = "↳ Desync Transparency",
-    Desc = "make desync look pretty",
-    Step = 0.05,
-    Value = {
-        Min = 0,
-        Max = 1,
-        Default = 0.5
-    },
-    Callback = function(value)
-        config.desyncTransparency = value
-        if config.desyncActive and localPlayer.Character then
-            for _, part in pairs(localPlayer.Character:GetDescendants()) do
-                if part:IsA("BasePart") or part:IsA("Decal") then
-                    pcall(function() part.Transparency = value end)
-                end
-            end
-        end
-    end
-})
 end)
 
 --Aimbot Tab
-local AimbotTab = config.state.Window:Tab({
+local AimbotTab = config.varibz.sec.combat:Tab({
     Title = "Aimbot",
     Desc = config.funcs.rng3("Aimbot"),
     Icon = "crosshair",
@@ -23243,25 +32405,12 @@ lazyTab(AimbotTab, "Aimbot", function()
         end
     })
 
-AimbotTab:Toggle({
-    Title = "↳ AutoRotate",
-    Desc = "Rotates your character to aim instead of the camera",
-    Value = config.aimbotAutoRotate or false,
-    Bind = function() return config.aimbotAutoRotate end,
-    Callback = function(v)
-        config.aimbotAutoRotate = v
-        if not v then
-            config.funcs.restoreAutoRotate()
-        end
-    end
-})
-    
     config.varibz.partDD.aimbot = {
         get = function() return config.aimbotTargetPart end,
         default = "Head",
         el = AimbotTab:Dropdown({
             Title = "↳ Target Part",
-            Desc = "wat part\n\nselect 2+ parts = random part\nNeck = the neck joint (Motor6D)",
+            Desc = "wat part",
             Values = config.varibz.bodyPartNames,
             Value = config.funcs.normParts(config.aimbotTargetPart),
             Multi = true,
@@ -23288,11 +32437,14 @@ AimbotTab:Toggle({
 AimbotTab:Dropdown({
     Title = "↳ Aim Method",
     Desc = "how should da aimbot aim??",
-    Values = config.Compat.aimMethods({"CFrame", "MouseMoveRel", "Camera", "MouseMove", "Teleport"}),
+    Values = config.Compat.aimMethods({"CFrame", "MouseMoveRel", "MouseMove", "AutoRotate"}),
+    LockedOptions = config.Compat.aimMethodLocks(),
     Value = config.aimbotAimMethod or "CFrame",
     Multi = false,
     Callback = function(Option)
         config.aimbotAimMethod = Option
+        config.aimbotAutoRotate = (Option == "AutoRotate")
+        if Option ~= "AutoRotate" then config.funcs.restoreAutoRotate() end
     end
 })
     AimbotTab:Slider({
@@ -23356,7 +32508,7 @@ AimbotTab:Slider({
     })
     config.varibz.rangeSliders[1] = AimbotTab:Slider({
         Title = "↳ Target Range",
-        Desc = "eyesight² (capped by GetDescendants Radii)",
+        Desc = "eyesight²",
         IsTextbox = true,
         Step = 10,
         Value = {
@@ -23371,7 +32523,7 @@ AimbotTab:Slider({
 end)
 
 --TBot Tab
-local TBotTab = config.state.Window:Tab({
+local TBotTab = config.varibz.sec.combat:Tab({
     Title = "Triggerbot",
     Desc = config.funcs.rng3("Triggerbot"),
     Icon = "mouse-pointer-click",
@@ -23396,8 +32548,8 @@ lazyTab(TBotTab, "TBot", function()
     })
 
     TBotTab:Toggle({
-        Title = "TriggerBot ('X')",
-        Desc = "Toggle triggerbot on/off",
+        Title = "Toggle TriggerBot ('X')",
+        Desc = "Enable/Disable TriggerBot",
         Value = config.tbot.enabled or false,
         Bind = function() return config.tbot.enabled end,
         Callback = function(v)
@@ -23447,7 +32599,7 @@ lazyTab(TBotTab, "TBot", function()
         default = "Head",
         el = TBotTab:Dropdown({
             Title = "↳ Target Part",
-            Desc = "wat part\n\nselect 2+ parts = random part\nNeck = the neck joint (Motor6D)",
+            Desc = "wat part",
             Values = config.varibz.bodyPartNames,
             Value = config.funcs.normParts(config.tbot.targetPart),
             Multi = true,
@@ -23465,7 +32617,7 @@ lazyTab(TBotTab, "TBot", function()
         Value = {
             Min = 10,
             Max = 500,
-            Default = config.tbot.fovRadius or 150
+            Default = config.tbot.fovRadius or 10
         },
         Callback = function(value)
             config.tbot.fovRadius = value
@@ -23475,7 +32627,7 @@ lazyTab(TBotTab, "TBot", function()
 
 config.varibz.rangeSliders[2] = TBotTab:Slider({
     Title = "↳ Target Range",
-    Desc = "eyesight² (capped by GetDescendants Radii)",
+    Desc = "eyesight²",
     IsTextbox = true,
     Step = 10,
     Value = {
@@ -23505,7 +32657,7 @@ config.varibz.rangeSliders[2] = TBotTab:Slider({
 
     TBotTab:Slider({
         Title = "↳ Reaction Time",
-        Desc = "how long it waits after a target shows up before shooting\n(+-15% random so it feels human)\n\n0 = instant",
+        Desc = "gotta react fast :o ... also 0 is instant",
         Step = 10,
         Suffix = "ms",
         Value = {
@@ -23552,7 +32704,7 @@ config.varibz.rangeSliders[2] = TBotTab:Slider({
 end)
 
 --SilentAim Tab
-local SilentAimTab = config.state.Window:Tab({
+local SilentAimTab = config.varibz.sec.combat:Tab({
     Title = "SilentAim",
     Desc = config.funcs.rng3("SilentAim"),
     Icon = "target",
@@ -23724,7 +32876,7 @@ sa2BulletEl = SilentAimTab:Toggle({
         default = "Head",
         el = SilentAimTab:Dropdown({
             Title = "↳ Target Part",
-            Desc = "what part should i find???\n\nselect 2+ parts = random part\nNeck acts as Head for the Hitbox method (cant resize a Motor6D)",
+            Desc = "what part should i find???",
             Values = config.varibz.bodyPartNames,
             Value = config.funcs.normParts(config.SA2_TargetPart),
             Multi = true,
@@ -23746,6 +32898,7 @@ SilentAimTab:Dropdown({
     Title = "↳ Aim Methods",
     Desc = "where's my raycat, remote, mousey & hitbox\n\nbtw mouse.hit might crash/freeze in certain games D:",
     Values = {"Raycast", "FireServer", "InvokeServer", "Mouse.Hit", "CFrameCam", "Hitbox"},
+    LockedOptions = config.Compat.hookMethodLocks(),
     Value = config.SA2_AimMethods or {"Raycast"},
     Multi = true,
     Callback = function(choices)
@@ -23899,7 +33052,7 @@ SilentAimTab:Slider({
     
     SilentAimTab:Slider({
         Title = "↳ FOV Radius",
-        Desc = "eyesight\n(Hitbox sizes the hitbox to this circle)",
+        Desc = "eyesight\n\n''Hitbox'' Aim Method sizes the hitbox to this radius",
         IsTextbox = true,
         Step = 10,
         Value = {
@@ -23913,7 +33066,7 @@ SilentAimTab:Slider({
     })
     config.varibz.rangeSliders[3] = SilentAimTab:Slider({
         Title = "↳ Target Range",
-        Desc = "eyesight² (capped by GetDescendants Radii)",
+        Desc = "eyesight²",
         IsTextbox = true,
         Step = 10,
         Value = {
@@ -23933,17 +33086,20 @@ SilentAimTab:Space()
     })
 config.varibz.remotesInput = SilentAimTab:Input({
     Title = "Remote Gestalt",
-    Desc = "remotes 2 Intercept :p\nblank = Auto (hit, bullet, projectile, hitscan)",
-    Placeholder = "auto",
-    Value = table.concat(config.customRemoteNames or {"hit", "bullet", "projectile", "hitscan"}, ", "),
+    Desc = "remotes 2 Intercept :p\na remote gets intercepted if its name has one of these words in it, split by commas or new lines\n\nblank = back to the big default list",
+    Placeholder = "hit, bullet, projectile, hitscan",
+    Value = table.concat(config.customRemoteNames or config.defaultRemoteNames, ", "),
+    Type = "Textarea",
+    Multiline = true,
     ClearTextOnFocus = false,
     Callback = function(text)
-        local newNames = {}
-        for name in tostring(text or ""):gmatch("[^,]+") do
-            local trimmed = name:gsub("^%s+", ""):gsub("%s+$", "")
-            if trimmed ~= "" then
-                table.insert(newNames, trimmed:lower())
-            end
+        local newNames = config.funcs.parseNames(text)
+        if #newNames == 0 then
+            newNames = table.clone(config.defaultRemoteNames)
+            task.defer(function()
+                local inp = config.varibz.remotesInput
+                if inp then pcall(function() inp:Set(table.concat(newNames, ", ")) end) end
+            end)
         end
         config.customRemoteNames = newNames
         __XEyy3zqmviYL()
@@ -24021,8 +33177,11 @@ do
         strongN = 0,
         lastGc = -1e9,
         listKey = "",
+        gunTables = {},
+        gunTableOrder = {},
     }
     OWN[GM] = true
+    OWN[GM.guns] = true
     OWN[GM.quick] = true
     OWN[GM.overrides] = true
     OWN[GM.deep] = true
@@ -24030,10 +33189,9 @@ do
     OWN[S.reg] = true
     OWN[S.ui] = true
     OWN[API] = true
-    table.insert(S.conns, config.funcs.HB("gunDeepScan", 0, function(dt)
-        S.lastDt = dt
-        S.hbAcc = S.hbAcc + dt
-        if S.hbAcc < 0.1 then return end
+    table.insert(S.conns, config.funcs.HB("gunDeepScan", 0.1, function(dt)
+        local pf = config.perf and config.perf.fps
+        S.lastDt = (pf and pf > 0) and (1 / pf) or dt
         S.hbAcc = 0
         local okc, closed = pcall(config.funcs.subside_I_I_I_I_I_)
         closed = (okc and closed) and true or false
@@ -24047,12 +33205,16 @@ do
     end
     function S.budget()
         local b = math.max(GM.deep.budgetMs, 1) / 1000
-        if S.lastDt > 0.034 or not S.calm() then b = math.min(b, 0.001) end
+        if not S.calm() then
+            b = math.min(b, 0.001)
+        elseif S.lastDt > 0.05 then
+            b = math.min(b, 0.002)
+        end
         return b
     end
     function S.pause()
         task.wait()
-        if S.lastDt > 0.034 then task.wait(0.05) end
+        if S.lastDt > 0.05 then task.wait(0.05) end
         local guard = 0
         while not S.calm() and guard < 30 do
             guard = guard + 1
@@ -24177,6 +33339,214 @@ do
         "HeatDissipation", "HeatGeneration", "OverheatTime", "CooldownRate", "ChargeTimeValue",
         "ChargeRateValue", "MaxChargeValue", "HeatValue", "CoolRateValue", "CooldownValue",
         "KnockbackValue", "StunDuration", "StunChance", "HitChance", "HitChanceValue",
+        --more fire rate bs
+        "ShootSpeed", "ShootInterval", "ShootTime", "ShotTime", "ShotDelayTime", "FireTimer", "FireRatePerSecond",
+        "FireRatePerMinute", "RoundsPerSecond", "RPS", "ShotsPerMinute", "SPM", "FireDebounce", "ShootDebounce",
+        "Debounce", "Cooldown", "FireCooldownTime", "ShootDelayTime", "TriggerDelay", "TriggerTime", "TriggerPull",
+        "WeaponDelay", "WeaponCooldown", "WeaponFireRate", "ActionDelay", "ActionCooldown", "UseDelay", "UseCooldown",
+        "SwingDelay", "SwingCooldown", "SwingSpeed", "SwingTime", "SwingRate", "StabDelay", "SlashDelay",
+        "BetweenShots", "DelayBetweenShots", "WaitBetweenShots", "ShotWait", "FireGap", "ShootGap", "Firerate_",
+        "BurstFireRate", "BurstCooldown", "BurstDelayTime", "BurstShotDelay", "BurstFireDelay", "AutoFireDelay",
+        "SemiAutoDelay", "MinFireDelay", "MaxFireRate", "MinFireRate", "FireRateBase", "BaseFireRate", "FireRateDelay",
+        "TimePerShot", "SecondsPerShot", "ShotsPerSec", "RateOfFireValue", "FireTick", "ShootTick", "AttackTick",
+        --more damage bs
+        "DamageAmount", "DamageToPlayer", "DamageToHumanoid", "PlayerDamage", "HumanoidDamage", "NPCDamage", "ZombieDamage",
+        "StructureDamage", "VehicleDamage", "BuildingDamage", "ObjectDamage", "BaseDmg", "DmgValue", "DmgMultiplier",
+        "DmgMult", "DmgScale", "HeadDmg", "BodyDmg", "TorsoDmg", "LimbDmg", "ArmDmg", "LegDmg", "HandDmg", "FootDmg",
+        "UpperTorsoDamage", "LowerTorsoDamage", "RightArmDamage", "LeftArmDamage", "RightLegDamage", "LeftLegDamage",
+        "ChestDamage", "StomachDamage", "NeckDamage", "FaceDamage", "GroinDamage", "HeadshotDmg", "HeadshotBonus",
+        "HeadshotScale", "HeadshotModifier", "BodyshotDamage", "BodyshotMultiplier", "LegshotMultiplier",
+        "ArmshotMultiplier", "TorsoMultiplier", "BodyMultiplier", "LimbMultiplier", "ArmMultiplier", "LegMultiplier",
+        "CritDamageMultiplier", "CritBonus", "BackstabDamage", "BackstabMultiplier", "BonusDamage", "ExtraDamage",
+        "MeleeDamage", "SwingDamage", "StabDamage", "SlashDamage", "ChargedDamage", "MaxChargeDamage", "MinChargeDamage",
+        "DamageDropoff", "DamageDropoffStart", "DamageDropoffEnd", "DropoffStart", "DropoffEnd", "DropoffRate",
+        "DamageDecay", "DamageDecayRate", "DamageRangeMin", "DamageRangeMax", "MinDamageDistance", "MaxDamageDistance",
+        "FullDamageRange", "FullDamageDistance", "ZeroDamageRange", "ArmorPenetration", "ArmorDamage", "ArmorPierce",
+        "ShieldDamage", "ShieldPenetration", "DamageType", "DamageTick", "TickDamage", "BurnDamage", "PoisonDamage",
+        "FireDamage", "ExplosiveDamage", "ExplosionDamageMax", "ExplosionDamageMin", "BlastDamage", "SplashDamageMax",
+        "DirectDamage", "DirectHitDamage", "IndirectDamage", "KillDamage", "OneShot", "InstaKill", "InstantKill",
+        --more recoil bs
+        "RecoilAngle", "RecoilAngleMin", "RecoilAngleMax", "RecoilPitch", "RecoilYaw", "RecoilRoll", "RecoilZ",
+        "RecoilKickback", "RecoilPunch", "RecoilBack", "RecoilShake", "RecoilBounce", "RecoilSnap", "RecoilStep",
+        "RecoilResetTime", "RecoilResetDelay", "RecoilRecoverySpeed", "RecoilRecoveryTime", "RecoilReturnSpeed",
+        "RecoilDamping", "RecoilDamp", "RecoilStiffness", "RecoilSpring", "RecoilTension", "RecoilSpringSpeed",
+        "RecoilMinX", "RecoilMaxX", "RecoilMinY", "RecoilMaxY", "RecoilXMin", "RecoilXMax", "RecoilYMin", "RecoilYMax",
+        "MinRecoil", "MaxRecoil", "MinRecoilPower", "MaxRecoilPower", "RecoilPowerStepAmount", "RecoilStepAmount",
+        "RecoilPerShot", "RecoilGain", "RecoilBuildup", "RecoilBuildUp", "RecoilAccumulation", "RecoilLimit",
+        "RecoilCap", "ADSRecoil", "AimRecoil", "HipRecoil", "HipfireRecoil", "CrouchRecoil", "ProneRecoil",
+        "AimRecoilMultiplier", "ADSRecoilMultiplier", "HipRecoilMultiplier", "CrouchRecoilMultiplier",
+        "GunRecoil", "WeaponRecoil", "CameraRecoilAmount", "CameraRecoilX", "CameraRecoilY", "CameraRecoilZ",
+        "CamRecoil", "CamRecoilAmount", "CamRecoilMultiplier", "CameraKickAmount", "CameraKickback", "CameraPunch",
+        "CameraShakeAmount", "CameraShakeMagnitude", "CameraShakeRoughness", "CameraShakeDuration", "CamShakeMagnitude",
+        "CamShakeRoughness", "CamShakeDuration", "ShakeMagnitude", "ShakeRoughness", "ShakeDuration", "ShakeIntensity",
+        "ShakeStrength", "ShakePower", "ShakeX", "ShakeY", "ViewKick", "ViewPunch", "ViewPunchAmount", "ViewModelKick",
+        "ViewmodelRecoil", "ViewmodelKick", "ViewmodelSway", "PunchRecover", "PunchRecovery", "PunchAmount",
+        "PunchStrength", "PunchSpeed", "AngleKick", "AnglePunch", "AimPunch", "AimKick", "KickUp", "KickSide",
+        "KickBackAmount", "KickBackForce", "KickBackSpeed", "KickMin", "KickMax", "KickMultiplier", "KickAmount",
+        "KickPower", "KickForce", "KickX", "KickY", "KickZ", "KickRecovery", "KickRecoverySpeed", "KickReturn",
+        "Climb", "ClimbAmount", "ClimbSpeed", "MuzzleRise", "MuzzleJump", "MuzzleFlip", "Flinch", "FlinchAmount",
+        "FlinchRecovery", "WeaponKick", "WeaponShake", "GunKick", "GunShake", "GunSway", "GunBob", "Jolt", "Jitter",
+        --more spread bs
+        "SpreadMin", "SpreadMax", "SpreadBase", "SpreadStart", "SpreadLimit", "SpreadCap", "SpreadSpeed",
+        "SpreadRate", "SpreadPerBullet", "SpreadStep", "SpreadStepAmount", "SpreadAddition", "SpreadAdd",
+        "SpreadReduction", "SpreadResetTime", "SpreadResetDelay", "SpreadRecoverTime", "SpreadRecoveryTime",
+        "SpreadCooldown", "SpreadWhileMoving", "SpreadWhileJumping", "SpreadWhileCrouching", "SpreadWhileAiming",
+        "SpreadWhileFiring", "SpreadStanding", "SpreadWalking", "SpreadRunning", "SpreadSprinting", "SpreadCrouching",
+        "SpreadProne", "SpreadJumping", "SpreadFalling", "SpreadADS", "SpreadHip", "SpreadHipfire", "SpreadAim",
+        "ADSSpreadMultiplier", "HipSpreadMultiplier", "MoveSpreadMultiplier", "WalkSpread", "RunSpread", "SprintSpread",
+        "StandSpread", "StandingSpread", "ProneSpread", "ProneAccuracy", "StandAccuracy", "WalkAccuracy", "RunAccuracy",
+        "SprintAccuracy", "CrouchAccuracy", "JumpAccuracy", "MoveAccuracy", "MovementAccuracy", "ADSAccuracy",
+        "FirstShotAccuracy", "FirstShotSpread", "FirstBulletSpread", "FirstShotRecoil", "FirstShotInaccuracy",
+        "AimInaccuracy", "AimInaccuracyDecrease", "AimInaccuracyStepAmount", "MaxAimInaccuracy", "MinAimInaccuracy",
+        "HipInaccuracy", "InaccuracyAmount", "InaccuracyMax", "InaccuracyMin", "InaccuracyBase", "InaccuracyStep",
+        "InaccuracyDecay", "InaccuracyRecovery", "InaccuracyMultiplier", "BaseAccuracy", "MaxAccuracy", "MinAccuracy",
+        "BulletInaccuracy", "BulletScatter", "BulletBloom", "BulletSpreadAngle", "ShotSpread", "ShotInaccuracy",
+        "ShotScatter", "ShotDeviation", "ShotAccuracy", "PelletSpread", "PelletScatter", "PelletInaccuracy",
+        "ScatterAmount", "ScatterAngle", "ScatterRadius", "ScatterMultiplier", "DeviationAmount", "DeviationAngle",
+        "ConeAngle", "ConeOfFire", "ConeSize", "FireCone", "SpreadCone", "SpreadRadius", "SpreadSize", "SpreadDegrees",
+        "SpreadDeg", "SpreadRad", "AccuracyBase", "AccuracyMax", "AccuracyMin", "Precision", "Steadiness", "Stability",
+        "Crosshair", "CrosshairSpread", "CrosshairSize", "CrosshairGap", "CrosshairBloom", "CrosshairExpansion",
+        --more ammo bs
+        "AmmoInMag", "AmmoInClip", "AmmoLoaded", "AmmoLeft", "AmmoRemaining", "AmmoStock", "AmmoStorage", "AmmoPool",
+        "AmmoBank", "AmmoBackpack", "AmmoPouch", "AmmoSupply", "AmmoStart", "AmmoInitial", "AmmoDefault", "AmmoBase",
+        "AmmoCost", "AmmoConsumption", "AmmoUse", "AmmoDrain", "AmmoCap", "AmmoMaxReserve", "AmmoMaxStored",
+        "AmmoMaxTotal", "AmmoMaxMag", "AmmoMagMax", "AmmoClipMax", "ClipAmmo", "MagAmmo", "MagCount", "MagsLeft",
+        "MagsRemaining", "MagazinesLeft", "Mags", "Clips", "ClipCount", "ClipsLeft", "MaxMags", "MaxClips",
+        "MaxMagazines", "StartMags", "StartMagazines", "ExtraMags", "ExtraClips", "SpareMags", "SpareAmmo",
+        "SpareClips", "Spare", "Reserve", "ReserveSize", "ReserveCapacity", "ReserveStart", "ReserveInitial",
+        "ClipMax", "ClipMaxSize", "ClipStart", "ClipCurrent", "ClipRemaining", "MagMax", "MagStart", "MagCurrent",
+        "MagRemaining", "MagLeft", "MagazineMax", "MagazineStart", "MagazineCurrent", "MagazineAmmo", "MagazineCount",
+        "Rounds", "RoundsLeft", "RoundsInMag", "RoundsInClip", "RoundCount", "MaxRounds", "StartRounds", "Shells",
+        "ShellCount", "ShellsLeft", "MaxShells", "ShellsPerReload", "Bullets", "BulletsLeft", "BulletsInMag",
+        "BulletsRemaining", "BulletAmount", "BulletsMax", "MaxBullets", "StartBullets", "Cartridges", "Cells",
+        "EnergyAmmo", "Energy", "MaxEnergy", "EnergyPerShot", "EnergyCost", "EnergyUse", "EnergyDrain", "EnergyRegen",
+        "EnergyRegenRate", "EnergyRecharge", "RechargeRate", "RechargeTime", "RechargeDelay", "RechargeSpeed",
+        "Battery", "MaxBattery", "BatteryDrain", "Fuel", "MaxFuel", "FuelPerShot", "FuelUse", "FuelDrain", "Mana",
+        "MaxMana", "ManaCost", "ManaPerShot", "Stamina", "StaminaCost", "StaminaPerShot", "Charges", "MaxCharges",
+        "ChargeCount", "ChargesLeft", "Uses", "MaxUses", "UsesLeft", "Durability", "MaxDurability", "DurabilityLoss",
+        --more reload bs
+        "ReloadTimeEmpty", "ReloadTimeFull", "ReloadTimeTactical", "ReloadTimeAmmo", "ReloadTimeShell", "ReloadTimeStart",
+        "ReloadTimeEnd", "ReloadStartTime", "ReloadEndTime", "ReloadFinishTime", "ReloadStart", "ReloadEnd",
+        "ReloadFinish", "ReloadStep", "ReloadTick", "ReloadLoop", "ReloadSpeedBase", "ReloadBase", "ReloadMax",
+        "ReloadMin", "ReloadAnimationSpeed", "ReloadAnimLength", "ReloadAnimationLength", "ReloadAnimationTime",
+        "ReloadAnimDuration", "ReloadAnimationDuration", "ReloadTimeInSeconds", "ReloadSeconds", "ReloadWaitTime",
+        "ReloadDelayTime", "ReloadFireDelay", "ReloadCancel", "ReloadCancelTime", "CanCancelReload", "ReloadWhileMoving",
+        "ReloadWhileSprinting", "ReloadWhileAiming", "ReloadPerShell", "ReloadShellTime", "ReloadInsertTime",
+        "ShellReloadTime", "ShellInsertTime", "ShellLoadTime", "ReloadBoltTime", "BoltTime", "BoltDelay", "BoltSpeed",
+        "BoltCycleTime", "PumpTime", "PumpDelay", "PumpSpeed", "CockTime", "CockDelay", "ChargeUpTime", "SpoolUpTime",
+        "SpoolUp", "SpoolTime", "SpinUpTime", "SpinUp", "SpinDownTime", "WindUpTime", "WindUp", "WindDownTime",
+        "FullReload", "QuickReloadTime", "FastReloadTime", "InstantReload", "NoReload", "SkipReload", "MagSwapTime",
+        "MagChangeTime", "ClipSwapTime", "ClipChangeTime", "MagazineSwapTime", "MagInsertTime", "MagRemoveTime",
+        --more bullet bs
+        "BulletSpeedStuds", "BulletVelocityStuds", "BulletSpeedPerSecond", "BulletTravelSpeed", "BulletFlightTime",
+        "BulletTravelTime", "BulletMaxDistance", "BulletMaxRange", "BulletMaxLifetime", "BulletLifeTime", "BulletDuration",
+        "BulletTime", "BulletTimeout", "BulletDespawn", "BulletDespawnTime", "BulletRadius", "BulletDiameter",
+        "BulletLength", "BulletHeight", "BulletThickness", "BulletScale", "BulletHitbox", "BulletHitboxSize",
+        "BulletMaxBounces", "BulletBounces", "BulletBounceCount", "BulletBounce", "BulletRicochet", "BulletPierce",
+        "BulletPenetrationPower", "BulletPenetrationDepth", "BulletPenetrationCount", "BulletPenetrationMax",
+        "BulletWeight", "BulletForce", "BulletImpulse", "BulletKnockback", "BulletHomingStrength", "BulletHoming",
+        "BulletHomingRange", "BulletHomingAngle", "BulletAcceleration", "BulletDecel", "BulletDeceleration",
+        "BulletFriction", "BulletAirResistance", "BulletDragCoefficient", "BulletLift", "BulletWind", "BulletWindDrift",
+        "BulletGravityMultiplier", "BulletGravityValue", "BulletFallOff", "BulletFalloff", "BulletFalloffStart",
+        "BulletFalloffEnd", "BulletFalloffRate", "BulletTracer", "BulletTracerSpeed", "BulletTracerLength",
+        "BulletTrailTime", "BulletTrailLength", "Gravity", "GravityScale", "GravityMultiplier", "ProjectileDrop",
+        "ProjectileDropRate", "ProjectileLifetime", "ProjectileLife", "ProjectileDuration", "ProjectileTime",
+        "ProjectileRange", "ProjectileMaxRange", "ProjectileMaxDistance", "ProjectileSize", "ProjectileRadius",
+        "ProjectileWidth", "ProjectileLength", "ProjectileScale", "ProjectileMass", "ProjectileDrag",
+        "ProjectileAcceleration", "ProjectileFriction", "ProjectileBounce", "ProjectileBounces", "ProjectileForce",
+        "ProjectileImpulse", "ProjectileHoming", "ProjectileHomingStrength", "ProjectileHomingRange", "ProjectileSpread",
+        "ProjectilePierce", "ProjectilePenetration", "ProjectileGravityScale", "ProjectileGravityMultiplier",
+        "ProjectileSpeedStuds", "ProjectileVelocityStuds", "ProjectileTravelSpeed", "ProjectileFlightTime",
+        "ProjectileSplashRadius", "ProjectileExplosionRadius", "ProjectileExplosionDamage", "ProjectileKnockback",
+        "ShotVelocity", "ShotRange", "ShotDistance", "ShotMaxDistance", "ShotLifetime", "ShotGravity", "ShotDrop",
+        "ShotSize", "ShotRadius", "ShotWidth", "ShotLength", "ShotForce", "ShotPower", "ShotKnockback", "ShotPierce",
+        "ShotPenetration", "ShotDamageMultiplier", "ShotsPerShot", "ShotsPerClick", "ShotsPerTrigger", "ShotsPerFire",
+        "PelletsPerShot", "PelletsPerBlast", "PelletsPerFire", "PelletRange", "PelletSpeed", "PelletVelocity",
+        "PelletLifetime", "PelletGravity", "PelletSize", "PelletDamageMultiplier", "RaysPerShot", "RayCount",
+        "NumRays", "NumberOfRays", "RayLength", "RayDistance", "RayRange", "RayMaxDistance", "RayDamage", "RaySpread",
+        "RayPenetration", "RayWidth", "RayRadius", "RayThickness", "RaycastRange", "RaycastDistance", "RaycastLength",
+        "RaycastDamage", "RaycastSpread", "RaycastPenetration", "RaycastCount", "RaycastMaxDistance", "Hitscan",
+        "IsHitscan", "HitscanRange", "HitscanDamage", "HitscanDistance", "HitscanSpread", "HitscanPenetration",
+        "HitscanSpeed", "MaxHitscanDistance", "LaserRange", "LaserDamage", "LaserLength", "LaserWidth", "LaserSpeed",
+        "BeamRange", "BeamDamage", "BeamLength", "BeamWidth", "BeamSpeed", "BeamDuration", "BeamTick", "BeamDelay",
+        "MaxBeamLength", "MaxLaserLength", "ArrowSpeed", "ArrowDamage", "ArrowGravity", "ArrowDrop", "ArrowRange",
+        "ArrowLifetime", "ArrowVelocity", "ArrowSpread", "ArrowCount", "ArrowPierce", "ArrowPenetration",
+        "RocketSpeed", "RocketDamage", "RocketRadius", "RocketVelocity", "RocketGravity", "RocketRange", "RocketLifetime",
+        "RocketAcceleration", "RocketHoming", "RocketHomingStrength", "MissileSpeed", "MissileDamage", "MissileRadius",
+        "MissileVelocity", "MissileGravity", "MissileRange", "MissileLifetime", "MissileAcceleration",
+        "GrenadeSpeed", "GrenadeDamage", "GrenadeRadius", "GrenadeVelocity", "GrenadeFuse", "GrenadeFuseTime",
+        "GrenadeBounce", "GrenadeThrowForce", "GrenadeThrowSpeed", "FuseTime", "Fuse", "FuseLength", "FuseDelay",
+        "ThrowForce", "ThrowSpeed", "ThrowPower", "ThrowDistance", "ThrowRange", "ThrowDelay", "ThrowCooldown",
+        "ThrowVelocity", "LaunchSpeed", "LaunchForce", "LaunchPower", "LaunchVelocity", "LaunchAngle", "LaunchDelay",
+        --more range bs
+        "Range", "RangeMax", "RangeMin", "RangeStuds", "MaxRangeStuds", "MaxShootDistance", "MaxFireDistance",
+        "MaxShotDistance", "MaxHitDistance", "MaxHitRange", "HitRange", "HitDistance", "HitRadius", "HitSize",
+        "HitboxSize", "HitboxRange", "HitboxRadius", "HitboxScale", "HitboxMultiplier", "HeadHitbox", "HeadHitboxSize",
+        "HeadSize", "HeadScale", "HeadRadius", "AimAssist", "AimAssistStrength", "AimAssistRange", "AimAssistAngle",
+        "AimAssistSpeed", "AimAssistFOV", "AimAssistPower", "AimAssistSnap", "AimAssistSmoothing", "AutoAim",
+        "AutoAimStrength", "AutoAimRange", "AutoAimAngle", "AutoAimSpeed", "AutoAimFOV", "AutoAimPower", "AutoAimSnap",
+        "AutoAimSmoothing", "AutoAimAssist", "LockOn", "LockOnRange", "LockOnSpeed", "LockOnAngle", "LockOnTime",
+        "LockOnStrength", "Magnetism", "MagnetismRange", "MagnetismStrength", "Stickiness", "StickyAim", "AimSticky",
+        "BulletMagnetism", "BulletMagnetismRange", "BulletMagnetismStrength", "BulletCurve", "BulletCurveAmount",
+        "BulletHoming", "Homing", "HomingStrength", "HomingRange", "HomingAngle", "HomingSpeed", "HomingTurnSpeed",
+        "HomingTurnRate", "TurnSpeed", "TurnRate", "TurnRadius", "TrackingSpeed", "TrackingRange", "TrackingAngle",
+        "TrackingStrength", "TargetRange", "TargetAngle", "TargetFOV", "TargetSpeed", "TargetLockTime",
+        --more fire bs
+        "FireModes", "FireModeIndex", "FireModeDefault", "DefaultFireMode", "CurrentFireMode", "SelectiveFire",
+        "CanSwitchFireMode", "CanChangeFireMode", "AllowFullAuto", "AllowAuto", "AllowBurst", "AllowSemi", "AllowSingle",
+        "HasFullAuto", "HasAuto", "HasBurst", "HasSemi", "Automatic", "IsSingleShot", "SingleShot", "SemiAutomatic",
+        "BurstFire", "BurstShots", "BurstAmount", "ShotsInBurst", "BurstLength", "BurstTime", "BurstCooldown",
+        "BurstPause", "BurstResetTime", "FullAutoEnabled", "AutoEnabled", "AutomaticFire", "ContinuousFire",
+        "HoldFire", "HoldToShoot", "CanHoldFire", "CanHoldToFire", "RapidFire", "RapidFireRate", "RapidFireDelay",
+        "FireOnRelease", "ChargeToFire", "ChargeShot", "ChargedShot", "CanCharge", "NeedsCharge", "RequiresCharge",
+        "WalkSpeed", "RunSpeed", "SprintSpeed", "CrouchSpeed", "ProneSpeed", "MoveSpeed", "MovementSpeed", "MoveSpeedAim",
+        "AimWalkSpeedMultiplier", "AimMoveSpeed", "ADSMoveSpeed", "ADSWalkSpeed", "WalkSpeedADS", "WalkSpeedAim",
+        "WalkSpeedValue", "WalkMultiplier", "RunMultiplier", "SprintMultiplier", "SpeedMultiplier", "SpeedModifier",
+        "SpeedPenalty", "SpeedBonus", "MovePenalty", "MoveBonus", "WeightPenalty", "WeightSpeed", "WeightMultiplier",
+        "WeaponSpeed", "WeaponMobility", "WeaponHandling", "WeaponErgonomics", "WeaponStability", "WeaponWeightValue",
+        "SprintToFireTime", "SprintToFire", "SprintOutTime", "SprintInTime", "SprintRecovery", "SprintDelay",
+        "JumpPower", "JumpHeight", "JumpMultiplier", "JumpPenalty", "SlideSpeed", "SlideTime", "SlideDuration",
+        "ADSInTime", "ADSOutTime", "ADSInSpeed", "ADSOutSpeed", "ADSDelay", "ADSDuration", "ADSLength", "ADSZoom",
+        "ADSZoomAmount", "ADSZoomSpeed", "ADSCameraFOV", "ADSFieldOfView", "AimInTime", "AimOutTime", "AimInSpeed",
+        "AimOutSpeed", "AimDelay", "AimDuration", "AimZoom", "AimZoomAmount", "AimZoomSpeed", "AimFieldOfView",
+        "AimCameraFOV", "ZoomFieldOfView", "ZoomFOVValue", "ZoomMultiplier", "ZoomLevel", "ZoomLevels", "ZoomIn",
+        "ZoomOut", "ZoomMin", "ZoomMax", "ZoomTime", "ZoomDuration", "ZoomDelay", "ScopeZoom", "ScopeSpeed",
+        "ScopeTime", "ScopeSway", "ScopeSwayAmount", "ScopeSwaySpeed", "ScopeMagnification", "Magnification",
+        "FOV", "FieldOfView", "CameraFOV", "BaseFOV", "DefaultFOV", "SwayMultiplier", "SwayScale", "SwayDamping",
+        "SwayRecovery", "SwayReduction", "SwayX", "SwayY", "SwayZ", "SwayIntensity", "SwayStrength", "BreathSway",
+        "BreathAmount", "BreathSpeed", "BreathHold", "BreathHoldTime", "HoldBreath", "HoldBreathTime", "BreathDuration",
+        "BreathingSway", "IdleSway", "WalkSway", "RunSway", "BobMultiplier", "BobIntensity", "BobStrength",
+        "WalkBob", "RunBob", "IdleBob", "ViewBob", "HeadBob", "WeaponBob", "WeaponSway", "ViewmodelBob",
+        "EquipDuration", "EquipAnimSpeed", "EquipAnimTime", "EquipCooldown", "EquipWait", "UnequipSpeed",
+        "UnequipDelay", "UnequipDuration", "UnequipAnimSpeed", "HolsterDelay", "HolsterDuration", "HolsterAnimSpeed",
+        "DrawDuration", "DrawAnimSpeed", "DeployDelay", "DeployDuration", "DeployAnimSpeed", "SwitchTime",
+        "SwitchSpeed", "SwitchDelay", "SwapTime", "SwapSpeed", "SwapDelay", "WeaponSwitchTime", "WeaponSwapTime",
+        --more melee bs
+        "SwingRange", "SwingDistance", "SwingAngle", "SwingArc", "SwingRadius", "SwingSize", "SwingForce",
+        "SwingKnockback", "SwingDuration", "SwingWindup", "SwingRecovery", "SwingLength", "SwingCombo", "ComboTime",
+        "ComboWindow", "ComboLength", "ComboDelay", "ComboCooldown", "ComboMax", "ComboCount", "MaxCombo",
+        "LungeSpeed", "LungeForce", "LungeDistance", "LungeDelay", "LungeCooldown", "LungeDamage", "LungeRange",
+        "SlashRange", "SlashSpeed", "SlashCooldown", "SlashRadius", "SlashAngle", "StabRange", "StabSpeed",
+        "StabCooldown", "StabRadius", "StabAngle", "MeleeRange", "MeleeSpeed", "MeleeCooldown", "MeleeDelay",
+        "MeleeRadius", "MeleeAngle", "MeleeKnockback", "MeleeForce", "AttackRange", "AttackDistance", "AttackRadius",
+        "AttackAngle", "AttackArc", "AttackSize", "AttackDuration", "AttackWindup", "AttackRecovery", "AttackLength",
+        "AttackKnockback", "AttackForce", "AttackPower", "AttackDamage", "AttackSpeedBase", "AttackRateBase",
+        "AttackTime", "AttackWait", "AttackGap", "AttackDelayTime", "AttackCooldownTime", "HitCooldown", "HitDelay",
+        "HitInterval", "HitTime", "HitWindow", "HitDuration", "HitStun", "HitStunTime", "HitStop", "HitStopTime",
+        "KnockbackAmount", "KnockbackPower", "KnockbackStrength", "KnockbackDistance", "KnockbackSpeed",
+        "KnockbackDuration", "KnockbackMultiplier", "KnockbackUp", "KnockbackUpward", "KnockbackForward",
+        "StunLength", "StunAmount", "StunMultiplier", "SlowAmount", "SlowDuration", "SlowTime", "SlowPercent",
+        "SlowMultiplier", "FreezeTime", "FreezeDuration", "BurnTime", "BurnDuration", "BurnTick", "BurnChance",
+        "PoisonTime", "PoisonDuration", "PoisonTick", "PoisonChance", "BleedTime", "BleedDuration", "BleedDamage",
+        "BleedChance", "BleedTick", "Lifesteal", "LifeSteal", "LifestealPercent", "LifestealAmount", "Vampirism",
+        "HealAmount", "HealPerHit", "HealPerShot", "HealPerKill", "HealRate", "HealSpeed", "HealRange",
+        "HealCooldown", "HealDelay", "Healing", "HealthPerHit", "HealthPerKill", "HealthRegen", "RegenRate",
+        "CritRate", "CritPower", "CritScale", "CritFactor", "CritRange", "CritZone", "CriticalDamage",
+        "CriticalRate", "CriticalPower", "CriticalScale", "CriticalFactor", "CriticalHitChance", "CriticalHitDamage",
+        "CriticalHitMultiplier", "CritHitChance", "CritHitDamage", "CritHitMultiplier", "Luck", "LuckMultiplier",
+        "ProcChance", "ProcRate", "ProcDamage", "ProcCooldown", "ProcMultiplier", "Chance", "Multiplier",
+        "Modifier", "Scale", "Amount", "Power", "Strength", "Intensity", "Force", "Speed", "Rate", "Interval",
+        "Delay", "Duration", "Lifetime", "Radius", "Distance", "Length", "Size", "Count", "Limit",
     }
     local typestuffer = {}
 
@@ -24404,6 +33774,53 @@ do
         end
         return (pcall(function() r.i.Value = v end))
     end
+    local SAVE_MAX_GUNS, SAVE_MAX_KEYS = 80, 300
+    local CACHE_MAX_GUNS, CACHE_MAX_TABLES = 40, 60
+    local function countKeys(t)
+        local n = 0
+        for k in next, t do
+            if k ~= "__gm" then n = n + 1 end
+        end
+        return n
+    end
+    function S.knownParam(gun, key)
+        local g = gun and GM.guns[gun]
+        return g ~= nil and g[key] == true
+    end
+    function S.remember(gun, key)
+        if not gun or gun == "__gm" or type(key) ~= "string" then return end
+        local g = GM.guns[gun]
+        if not g then
+            if countKeys(GM.guns) >= SAVE_MAX_GUNS then return end
+            g = {}
+            GM.guns[gun] = g
+        end
+        if g[key] == true then return end
+        if countKeys(g) >= SAVE_MAX_KEYS then return end
+        g[key] = true
+    end
+    function S.cacheTbl(gun, t, src, mode)
+        local list = S.gunTables[gun]
+        if not list then
+            if #S.gunTableOrder >= CACHE_MAX_GUNS then return end
+            list = {}
+            S.gunTables[gun] = list
+            S.gunTableOrder[#S.gunTableOrder + 1] = gun
+        end
+        if #list >= CACHE_MAX_TABLES then return end
+        for i = 1, #list do
+            if list[i].t == t then return end
+        end
+        list[#list + 1] = {t = t, src = src, mode = mode}
+    end
+    function S.clearSavedGuns()
+        for k in next, GM.guns do
+            if k ~= "__gm" then GM.guns[k] = nil end
+        end
+        table.clear(S.gunTables)
+        table.clear(S.gunTableOrder)
+    end
+
     local function scanTable(t, src, depth, mode, prefix, gun)
         if S.seenTbl[t] then return 0 end
         S.seenTbl[t] = true
@@ -24417,9 +33834,11 @@ do
                 if type(k) == "string" then
                     local tv = type(v)
                     if (tv == "number" and v == v and v > -1e15 and v < 1e15) or tv == "boolean" then
-                        if mode == "tool" or S.strong(k) then
+                        local strong = S.strong(k)
+                        if mode == "tool" or strong or S.knownParam(gun, k) then
                             addRef(prefix .. k, v, newTblRef(t, k), src, gun)
                             added = added + 1
+                            if gun then S.remember(gun, k) end
                         end
                     elseif tv == "table" and depth < 2 and not OWN[v] and (mode == "tool" or matchLevel(k) >= 2) then
                         nested = nested or {}
@@ -24433,7 +33852,18 @@ do
                 added = added + scanTable(p[2], src, depth + 1, mode, prefix .. p[1] .. ".", gun)
             end
         end
+        if gun and added > 0 and depth == 0 and prefix == "" then
+            S.cacheTbl(gun, t, src, mode)
+        end
         return added
+    end
+    function S.restoreGun(name)
+        local list = S.gunTables[name]
+        if not list then return end
+        for i = 1, #list do
+            local e = list[i]
+            pcall(scanTable, e.t, e.src, 0, e.mode, "", name)
+        end
     end
 
     local VALUE_CLASSES = {NumberValue = true, IntValue = true, BoolValue = true}
@@ -24484,8 +33914,20 @@ do
             end
         end
     end
+    local function hasWork()
+        if not GM.enabled then return false end
+        local q = GM.quick
+        if q.fireRate ~= 1 or q.damage ~= 1 or q.range ~= 1 or q.bulletSpeed ~= 1 then return true end
+        if q.noRecoil or q.noSpread or q.noDrop or q.infAmmo or q.instantReload or q.fullAuto then return true end
+        for k in pairs(GM.overrides) do
+            if k ~= "__gm" then return true end
+        end
+        return false
+    end
+    S.hasWork = hasWork
 
     local function rescanTools()
+        if not hasWork() then return end
         task.spawn(function()
             local char = lp.Character
             if char then
@@ -24508,6 +33950,8 @@ do
     local function queueToolScan(tool)
         task.spawn(function()
             task.wait(0.15)
+            if not hasWork() then return end
+            pcall(S.restoreGun, tool.Name)
             pcall(scanTool, tool)
             S.deepPending = true
         end)
@@ -24668,11 +34112,13 @@ do
 
     local function deepScan(manual)
         if S.scanning then return end
-        if not manual and not GM.enabled then
-            S.status = "idle - GunMods is disabled, skipping deepscan"
+        if not manual and not hasWork() then
+            S.status = GM.enabled and "idle - no mods set, not scanning" or "idle - GunMods is disabled, skipping deepscan"
             return
         end
         S.scanning = true
+        S.scanThread = coroutine.running()
+        S.lastDeep = os.clock()
         ownBudget = 0
         markOwn(config, 0)
         local ok, err = pcall(function()
@@ -24682,12 +34128,10 @@ do
             local found, tables = foundF, 0
             local gcGap = os.clock() - S.lastGc
             if mode == "Everything" then
-                if manual or gcGap >= 30 then
-                    S.lastGc = os.clock()
-                    local f2, t2 = S.gcScan(0)
-                    found, tables = found + f2, t2
-                end
-            elseif (not supported or foundF == 0) and S.refTotal == 0 and (manual or gcGap >= 30) then
+                S.lastGc = os.clock()
+                local f2, t2 = S.gcScan(0)
+                found, tables = found + f2, t2
+            elseif manual and (not supported or foundF == 0) and S.refTotal == 0 and gcGap >= 0 then
                 S.lastGc = os.clock()
                 local f2, t2 = S.gcScan(1)
                 found, tables = found + f2, t2
@@ -24698,7 +34142,8 @@ do
             if manual then notify("deepscan done: " .. found .. " gun tables", true) end
         end)
         S.scanning = false
-        S.lastDeep = os.clock()
+        S.scanThread = nil
+        S.lastDeepEnd = os.clock()
         if not ok then
             S.status = "scan hiccup, will retry"
             config.funcs.Gerror("GunMods", "deepscan: " .. tostring(err))
@@ -24830,18 +34275,24 @@ do
         table.clear(S.seenInst)
         table.clear(S.seenAttr)
         S.refTotal = 0
+        table.clear(S.gunTables)
+        table.clear(S.gunTableOrder)
         S.regVersion = S.regVersion + 1
         S.nameKey = "\0"
     end
 
     config.funcs.task_("gunModsLoop", function()
         local lastRescan = os.clock()
+        local hadWork = false
         while true do
-            task.wait(math.max(GM.interval, 0.03))
-            if os.clock() - lastRescan > 6 then
+            task.wait(math.max(config.perf.feat(GM.interval), 0.03))
+            local work = hasWork()
+            if work and (not hadWork or os.clock() - lastRescan > config.perf.rate(6)) then
                 lastRescan = os.clock()
                 rescanTools()
+                if not hadWork then S.deepPending = true end
             end
+            hadWork = work
             if GM.enabled then
                 S.needRestore = true
                 applyAll()
@@ -24854,20 +34305,41 @@ do
 
     config.funcs.task_("gunDeepScanLoop", function()
         while true do
-            task.wait(1)
-            if GM.deep.auto and GM.enabled and not S.scanning and S.calm() then
-                local since = os.clock() - S.lastDeep
-                local quick = (GM.deep.mode == "Everything") and 8 or 2
-                local minGap = (GM.deep.mode == "Everything") and 30 or 2
-                local gap = math.max(GM.deep.interval, minGap)
-                if since >= gap or (S.deepPending and since >= quick) then
+            task.wait(0.25)
+            local okT, errT = pcall(function()
+                if S.scanning and S.scanThread and coroutine.status(S.scanThread) == "dead" then
+                    S.scanning = false
+                    S.scanThread = nil
+                    S.lastDeepEnd = os.clock()
+                    S.status = "idle - previous scan was interrupted"
+                end
+                if not hasWork() then
+                    S.deepPending = false
+                    if string.sub(S.status or "", 1, 4) == "idle" and GM.enabled then
+                        S.status = "idle - no mods set, not scanning"
+                    end
+                    return
+                end
+                if not GM.deep.auto or S.scanning then return end
+                local quick = 2
+                local minGap = 2
+                local gap = math.max(tonumber(GM.deep.interval) or 5, minGap)
+                local now = os.clock()
+                local since = now - (S.lastDeep or 0)
+                if S.calm() and (now - (S.lastDeepEnd or 0)) >= 1
+                    and (since >= gap or (S.deepPending and since >= quick)) then
                     S.deepPending = false
                     deepScan(false)
+                elseif string.sub(S.status or "", 1, 4) == "idle" and (S.lastDeep or 0) > 0 then
+                    S.status = string.format("idle - last scan: %d gun tables | next auto scan in %ds",
+                        S.lastFound or 0, math.max(0, math.ceil(gap - since)))
                 end
-            else
-                if not GM.enabled then
-                    S.deepPending = false
-                end
+            end)
+            if not okT then
+                S.scanning = false
+                S.scanThread = nil
+                config.funcs.Gerror("GunMods", "deepscan loop: " .. tostring(errT))
+                task.wait(1)
             end
         end
     end)
@@ -24972,8 +34444,13 @@ do
         ov.__gm = true
         local d = table.clone(GM.deep)
         d.__gm = true
+        local gs = {__gm = true}
+        for gun, names in next, GM.guns do
+            if gun ~= "__gm" and type(names) == "table" then gs[gun] = table.clone(names) end
+        end
         return {
             __gm = true,
+            guns = gs,
             enabled = GM.enabled,
             interval = GM.interval,
             requireModules = GM.requireModules,
@@ -24998,7 +34475,7 @@ do
         end
     end
     --GunMods Tab
-    local GunModsTab = config.state.Window:Tab({
+    local GunModsTab = config.varibz.sec.combat:Tab({
         Title = "GunMods",
         Desc = config.funcs.rng3("GunMods"),
         Icon = "wrench",
@@ -25098,7 +34575,7 @@ do
 
         local paramDropdown = GunModsTab:Dropdown({
             Title = "Detected Params",
-            Desc = "auto refreshes, equip a gun (or run a deepscan) to fill it",
+            Desc = "auto refreshes, equip a gun (or run a deepscan) to fill it :b",
             Values = {"(nothing detected yet)"},
             Multi = false,
             Callback = function(selected)
@@ -25117,7 +34594,7 @@ do
 
         GunModsTab:Input({
             Title = "Param Value",
-            Desc = "number or true/false (press enter before applying)",
+            Desc = "number or true/false :v",
             Placeholder = "0.05",
             Value = "",
             ClearTextOnFocus = false,
@@ -25128,7 +34605,7 @@ do
 
         GunModsTab:Button({
             Title = "↳ Apply Value",
-            Desc = "sets the selected param on every gun that has it",
+            Desc = "sets the selected param on every gun that haz it",
             Icon = "check",
             Callback = function()
                 local name = S.selected
@@ -25156,7 +34633,7 @@ do
 
         GunModsTab:Button({
             Title = "Reset Param",
-            Desc = "removes the override of the selected param",
+            Desc = "removes the override of the selected param :q",
             Icon = "rotate-ccw",
             Callback = function()
                 local name = S.selected
@@ -25174,7 +34651,7 @@ do
 
         GunModsTab:Button({
             Title = "Reset All Overrides",
-            Desc = "clears every custom param value",
+            Desc = "clears every custom param value :/",
             Icon = "trash",
             Callback = function()
                 table.clear(GM.overrides)
@@ -25258,7 +34735,7 @@ do
             Title = "↳ Deep Scan Now",
             Locked = config.Compat.locked("deepscan"),
             LockedTitle = config.Compat.why("deepscan"),
-            Desc = "one scan right now",
+            Desc = "one scan right NOW!!1!1!",
             Icon = "scan-search",
             Callback = function()
                 if S.scanning then
@@ -25272,8 +34749,18 @@ do
         })
 
         GunModsTab:Button({
+            Title = "↳ Forget Saved Guns",
+            Desc = "deletes the guns gravel remembered (saved in ur config), they get found again next scan :1",
+            Icon = "trash-2",
+            Callback = function()
+                S.clearSavedGuns()
+                notify("forgot all saved guns", true)
+            end
+        })
+
+        GunModsTab:Button({
             Title = "↳ Clear Detected",
-            Desc = "restores values and forgets everything detected",
+            Desc = "restores values and forgets everything detected :/",
             Icon = "eraser",
             Callback = function()
                 clearDetected()
@@ -25284,19 +34771,19 @@ do
 
         S.ui.d_interval = GunModsTab:Slider({
             Title = "↳ Auto Scan Interval",
-            Desc = "seconds between auto deepscans (min 2s, Everything mode min 30s)",
+            Desc = "seconds between auto deepscans :3\n(min 2s, works in Everything mode too)",
             IsTextbox = true,
             Step = 0.5,
             Suffix = "s",
             Value = {Min = 2, Max = 300, Default = math.max(GM.deep.interval or 5, 2)},
             Callback = function(value)
-                GM.deep.interval = value
+                GM.deep.interval = math.max(tonumber(value) or GM.deep.interval or 5, 2)
             end
         })
 
         S.ui.d_budgetMs = GunModsTab:Slider({
             Title = "Slice Budget",
-            Desc = "ms of work per frame while scanning (lower = smoother but slower)",
+            Desc = "ms of work per frame while scanning :0\n(lower = smoother but slower)",
             IsTextbox = true,
             Step = 1,
             Suffix = "ms",
@@ -25308,7 +34795,7 @@ do
 
         S.ui.d_maxKeys = GunModsTab:Slider({
             Title = "Max Keys Per Table",
-            Desc = "skips tables bigger than this (huge tables are never gun configs)",
+            Desc = "skipd big tables 3:",
             IsTextbox = true,
             Step = 10,
             Value = {Min = 30, Max = 500, Default = GM.deep.maxKeys or 120},
@@ -25319,7 +34806,7 @@ do
 
         S.ui.d_minScore = GunModsTab:Slider({
             Title = "Min Match Score",
-            Desc = "higher = stricter gun detection (fewer false hits)",
+            Desc = "make it high make it stricter >:3",
             IsTextbox = true,
             Step = 1,
             Value = {Min = 1, Max = 8, Default = GM.deep.minScore or 3},
@@ -25337,7 +34824,7 @@ do
 
         S.ui.requireModules = GunModsTab:Toggle({
             Title = "Read Tool ModuleScripts",
-            Desc = "requires the gun's ModuleScripts to edit their cached settings (most guns store stats there)",
+            Desc = "edits guns stats in module scripts :o",
             Value = GM.requireModules ~= false,
             Callback = function(v)
                 GM.requireModules = v
@@ -25346,8 +34833,8 @@ do
 
         S.ui.scanBackpack = GunModsTab:Toggle({
             Title = "Scan Backpack Guns",
-            Desc = "also detect guns that are not equipped yet",
-            Value = GM.scanBackpack or true,
+            Desc = "scab guns dat r in ur inven",
+            Value = GM.scanBackpack ~= false,
             Callback = function(v)
                 GM.scanBackpack = v
                 if v then rescanTools() end
@@ -25356,7 +34843,7 @@ do
 
         S.ui.interval = GunModsTab:Slider({
             Title = "Apply Interval",
-            Desc = "how often the mods get re-applied",
+            Desc = "how often dis gets applied",
             IsTextbox = true,
             Step = 0.05,
             Suffix = "s",
@@ -25414,7 +34901,7 @@ do
 end
 
 --Hitbox Tab
-local HitboxTab = config.state.Window:Tab({
+local HitboxTab = config.varibz.sec.combat:Tab({
     Title = "Hitbox",
     Desc = config.funcs.rng3("Hitbox"),
     Icon = "box",
@@ -25507,12 +34994,13 @@ config.varibz.partDD.hitbox = {
     default = "HumanoidRootPart",
     el = HitboxTab:Dropdown({
         Title = "↳ Target Part",
-        Desc = "wat part gets big (default HumanoidRootPart)\n\nselect 2+ parts = random part\nNeck resizes the Head (cant resize a Motor6D)",
+        Desc = "wat part gets big",
         Values = config.varibz.bodyPartNames,
         Value = config.funcs.normParts(config.hitboxTargetPart, "HumanoidRootPart"),
         Multi = true,
         Callback = function(choices)
-            config.hitboxTargetPart = choices
+            config.hitboxTargetPart = (type(choices) == "table") and table.clone(choices) or choices
+            config.varibz.hbSelVer = (config.varibz.hbSelVer or 0) + 1
             config.funcs.refreshHeadLocks()
             if config.hitboxEnabled then pcall(config.funcs.applyhb) end
         end
@@ -25520,7 +35008,7 @@ config.varibz.partDD.hitbox = {
 }
 HitboxTab:Slider({
     Title = "↳ Hit Chance",
-    Desc = "how often the part is actually expanded\n(rerolls every ~0.5s)",
+    Desc = "how often the part is big",
     Step = 1,
     Suffix = "%",
     Value = {
@@ -25553,7 +35041,7 @@ config.varibz.headLocks.hitbox = {
 }
 HitboxTab:Paragraph({
     Title = "Hitbox Visualizer",
-    Desc = "make za Hitbox visible and eye pleasing type shi also h8s rthro shi\nor just a... proxy hitbox if u could say <_<",
+    Desc = "make za Hitbox visible and eye pleasing type shi also h8s rthro shi\nall the customization is all in the VisualsTab 🥀 ;_;",
     Color = config.Gradow.uicolor.lightGreen
 })
 
@@ -25580,50 +35068,10 @@ HitboxTab:Toggle({
         end
     end
 })
-
-HitboxTab:Dropdown({
-    Title = "↳ Visualizer Shape",
-    Desc = "Shape of the proxy hitbox\n(who needs ts)",
-    Values = {"Block", "Sphere"},
-    Value = config.hitboxVisualizer.shape or "Block",
-    Multi = false,
-    Callback = function(Option)
-        config.hitboxVisualizer.shape = Option
-        if config.hitboxVisualizer.enabled then
-            for player, proxy in pairs(config.proxyHitboxes) do
-                if proxy and proxy.Parent then
-                    if Option == "Sphere" then
-                        proxy.Shape = Enum.PartType.Ball
-                    else
-                        proxy.Shape = Enum.PartType.Block
-                    end
-                end
-            end
-        end
-    end
-})
-
-HitboxTab:Dropdown({
-    Title = "↳ Visualizer Material",
-    Desc = "Material changer bs",
-    Values = {"ForceField", "Plastic", "Glass", "Neon", "SmoothPlastic", "Metal", "DiamondPlate"},
-    Value = config.hitboxVisualizer.material or "Neon",
-    Multi = false,
-    Callback = function(Option)
-        config.hitboxVisualizer.material = Option
-        if config.hitboxVisualizer.enabled then
-            for player, proxy in pairs(config.proxyHitboxes) do
-                if proxy and proxy.Parent then
-                    proxy.Material = config.materials[Option] or Enum.Material.Neon
-                end
-            end
-        end
-    end
-})
 end)
 
 --Reach Tab
-local ReachTab = config.state.Window:Tab({
+local ReachTab = config.varibz.sec.combat:Tab({
     Title = "Reach",
     Desc = config.funcs.rng3("Reach"),
     Icon = "sword",
@@ -25715,14 +35163,19 @@ lazyTab(ReachTab, "Reach", function()
         end
     })
     
-    ReachTab:Input({
+    config.varibz.reachRemotesInput = ReachTab:Input({
         Title = "↳ Remote Gestalt",
-        Desc = "only fire remotes wit dis name",
-        Placeholder = "auto",
-        Value = tostring(config.reach.remoteName or ""),
+        Desc = "only fire remotes wit one of these words in their name, split by commas or new lines\n\nblank = back to the default list (Auto)",
+        Placeholder = "hit, damage, attack, swing",
+        Value = (tostring(config.reach.remoteName or "") ~= "") and tostring(config.reach.remoteName)
+            or table.concat(config.defaultReachRemotes, ", "),
+        Type = "Textarea",
+        Multiline = true,
         ClearTextOnFocus = false,
         Callback = function(text)
-            config.reach.remoteName = tostring(text or "")
+            local key = table.concat(config.funcs.parseNames(text), ", ")
+            if key == table.concat(config.defaultReachRemotes, ", ") then key = "" end
+            config.reach.remoteName = key
         end
     })
     
@@ -25756,19 +35209,6 @@ lazyTab(ReachTab, "Reach", function()
         end
     })
     
-    ReachTab:Dropdown({
-        Title = "↳ Visualizer Material",
-        Desc = "make the hurtbox pretty",
-        Values = {"ForceField", "Plastic", "Glass", "Neon", "SmoothPlastic", "Metal", "DiamondPlate"},
-        Value = config.visualizer.material,
-        Multi = false,
-        Callback = function(Option)
-            config.visualizer.material = Option
-            if visualizer.Parent then
-                visualizer.Material = config.materials[config.visualizer.material]
-            end
-        end
-    })
     local function makeAutoSwingConnection()
         local acc = 0
         return config.funcs.HB("autoSwingReach2", 0, function(dt)
@@ -25830,7 +35270,7 @@ lazyTab(ReachTab, "Reach", function()
 end)
 
 --Client Tab
-local ClientTab = config.state.Window:Tab({
+local ClientTab = config.varibz.sec.player:Tab({
     Title = "Client",
     Desc = config.funcs.rng3("Client"),
     Icon = "user",
@@ -26209,7 +35649,7 @@ ClientTab:Slider({
                 config.trussPart.Size = Vector3.new(2, 10, 2)
                 config.trussPart.Parent = excusemesir.Workspace
                 config.trussPart.CanCollide = true
-                config.trussPart.Name = rngifynames.instname("truss_part")
+                config.trussPart.Name = config.rngifynames.instname("truss_part")
                 
                 config.trussConnection = config.funcs.HB("truss2", 0, function()
                     if config.trussEnabled and config.trussPart and rootPart and rootPart.Parent then
@@ -26293,7 +35733,7 @@ ClientTab:Slider({
                 config.airwalkPart.Parent = excusemesir.Workspace
                 config.airwalkPart.CanCollide = true
                 config.airwalkPart.Anchored = true
-                config.airwalkPart.Name = rngifynames.instname("airwalk_part")
+                config.airwalkPart.Name = config.rngifynames.instname("airwalk_part")
                 
                 if config.airwalkConnection then
                     config.airwalkConnection:Disconnect()
@@ -26374,7 +35814,7 @@ ClientTab:Slider({
     })
 
     ClientTab:Dropdown({
-        Title = "Respawn Method",
+        Title = "↳ Respawn Method",
         Desc = "how da heck do i put u",
         Values = {"CFrame", "Motor", "Part"},
         Value = config.autorespawnType or "CFrame",
@@ -26385,7 +35825,7 @@ ClientTab:Slider({
     })
 
     ClientTab:Slider({
-        Title = "Respawn Hold",
+        Title = "↳ Respawn Hold",
         Desc = "autore fighting ping and game overriding",
         IsTextbox = true,
         Step = 1,
@@ -26402,7 +35842,7 @@ ClientTab:Slider({
 end)
 
 --World Tab
-local WorldTab = config.state.Window:Tab({
+local WorldTab = config.varibz.sec.player:Tab({
     Title = "World",
     Desc = config.funcs.rng3("World"),
     Icon = "globe",
@@ -26532,14 +35972,11 @@ lazyTab(WorldTab, "World", function()
         Title = "Function 2 Fire",
         Desc = "fire this fire that fire wifi fire ram",
         Values = config.Compat.fireTypes(),
+        LockedOptions = config.Compat.fireLocks(),
         Value = config.Compat.fireDefault(config.worldFireType),
         Multi = true,
         Callback = function(selected)
-            if type(selected) == "table" and #selected > 0 then
-                config.worldFireType = selected
-            else
-                config.worldFireType = config.Compat.fireDefault({"TouchInterest"})
-            end
+            config.worldFireType = config.Compat.fireDefault(selected)
         end
     })
     WorldTab:Button({
@@ -26635,62 +36072,10 @@ WorldTab:Toggle({
         __PM9vzuvouRTm()
     end
 })
-
-WorldTab:Dropdown({
-    Title = "↳ Aura Visualizer Shape",
-    Desc = "(self explanatory)",
-    Values = {"Block", "Sphere"},
-    Value = "Sphere",
-    Multi = false,
-    Callback = function(Option)
-        config.interactionAuraVisualizerShape = Option
-        if config.interactionAuraVisualizerPart and config.interactionAuraVisualizerPart.Parent then
-            if Option == "Sphere" then
-                config.interactionAuraVisualizerPart.Shape = Enum.PartType.Ball
-            else
-                config.interactionAuraVisualizerPart.Shape = Enum.PartType.Block
-            end
-        end
-        __PM9vzuvouRTm()
-    end
-})
-
-WorldTab:Dropdown({
-    Title = "↳ Aura Visualizer Material",
-    Desc = "idk if you want it you want it",
-    Values = {"ForceField", "Plastic", "Glass", "Neon", "SmoothPlastic", "Metal", "DiamondPlate"},
-    Value = "ForceField",
-    Multi = false,
-    Callback = function(Option)
-        config.interactionAuraVisualizerMaterial = Option
-        if config.interactionAuraVisualizerPart and config.interactionAuraVisualizerPart.Parent then
-            config.interactionAuraVisualizerPart.Material = config.materials[Option] or Enum.Material.ForceField
-        end
-        __PM9vzuvouRTm()
-    end
-})
-
-WorldTab:Slider({
-    Title = "↳ Aura Visualizer Transparency",
-    Desc = "ooOoO da sphere so ghostly :o",
-    Step = 0.05,
-    Value = {
-        Min = 0,
-        Max = 1,
-        Default = config.interactionAuraVisualizerTransparency or 0.6
-    },
-    Callback = function(value)
-        config.interactionAuraVisualizerTransparency = value
-        if config.interactionAuraVisualizerPart and config.interactionAuraVisualizerPart.Parent then
-            config.interactionAuraVisualizerPart.Transparency = value
-        end
-        __PM9vzuvouRTm()
-    end
-})
 end)
 
 --Misc Tab
-local MiscTab = config.state.Window:Tab({
+local MiscTab = config.varibz.sec.extras:Tab({
     Title = "Miscellaneous",
     Desc = config.funcs.rng3("Miscellaneous"),
     Icon = "settings",
@@ -26738,11 +36123,6 @@ MiscTab:Toggle({
     Value = config.freecam or false,
     Bind = function() return config.freecam end,
     Callback = function(v)
-        if v and not config.freecamState.active then
-            __T1ePMtUVGk7H()
-        elseif not v and config.freecamState.active then
-            __dsU0Rg9emH2O()
-        end
         config.funcs.n({
             Title = "Gravel.cc",
             Content = "Freecam: " .. (v and "Enabled" or "Disabled"),
@@ -26751,11 +36131,16 @@ MiscTab:Toggle({
             Image = "rbxassetid://4483362458",
             BarColor = v and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
         })
+        if v and not config.freecamState.active then
+            __T1ePMtUVGk7H()
+        elseif not v and config.freecamState.active then
+            __dsU0Rg9emH2O()
+        end
     end
 })
     MiscTab:Toggle({
         Title = "AntiAfk",
-        Desc = "Prevents idle kick",
+        Desc = "Prevents idle kick :p",
         Value = config.antiafk or false,
         Bind = function() return config.antiafk end,
         Callback = function(v)
@@ -26768,6 +36153,36 @@ MiscTab:Toggle({
                 Image = "rbxassetid://4483362458",
                 BarColor = v and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
             })
+        end
+    })
+    MiscTab:Toggle({
+        Title = "↳ Save GPU While Idle",
+        Desc = "AntiAfk also saves ur GPU while nobody touches anything\n\nwakes up on the first input :3",
+        Value = config.antiafkSaver ~= false,
+        Bind = function() return config.antiafkSaver ~= false end,
+        Callback = function(v)
+            config.antiafkSaver = v
+        end
+    })
+    MiscTab:Slider({
+        Title = "↳ Idle After",
+        Desc = "how long without any\ninput counts as idle :p",
+        IsTextbox = true,
+        Step = 5,
+        Value = { Min = 15, Max = 900, Default = config.antiafkIdleSec or 120 },
+        Callback = function(value)
+            config.antiafkIdleSec = value
+        end
+    })
+    MiscTab:Dropdown({
+        Title = "↳ Idle Saver",
+        Desc = "what happens when idle\nDisable 3D Rendering = the dat white screen\n\nLower FPS Cap = fps to 10 until u come bak",
+        Values = { "Disable 3D Rendering", "Lower FPS Cap" },
+        Value = config.antiafkModes or { "Disable 3D Rendering", "Lower FPS Cap" },
+        Multi = true,
+        AllowNone = true,
+        Callback = function(selected)
+            config.antiafkModes = (type(selected) == "table") and selected or { selected }
         end
     })
 MiscTab:Paragraph({
@@ -26833,6 +36248,495 @@ MiscTab:Slider({
         config.camYOffsetValue = value
     end
 })
+    MiscTab:Paragraph({
+        Title = "Banish",
+        Desc = "iwanttobanishthisspecificplayer, but it's part of Gravel now :3\nnpcs have different networking so the fling alone doesn't transfer well, so Gravel also adds velocity straight to the npc's root while ur next to it (it can still fail if u don't get its physics)\nif the game doesn't have player collisions this won't work for players",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+
+    local function banishPlayerCandidates()
+        local names = {}
+        for _, pl in ipairs(config.funcs.plist()) do
+            if pl ~= localPlayer then table.insert(names, pl.Name) end
+        end
+        table.sort(names)
+        if #names == 0 then table.insert(names, "No Players Found") end
+        return names
+    end
+
+    local banishNpcMap = {}
+    local function banishNpcCandidates()
+        local names, counts = {}, {}
+        banishNpcMap = {}
+        for _, npc in ipairs(config.getNPCModels()) do
+            local base = npc.Name
+            counts[base] = (counts[base] or 0) + 1
+            local label = counts[base] > 1 and (base .. " (" .. counts[base] .. ")") or base
+            banishNpcMap[label] = npc
+            table.insert(names, label)
+        end
+        table.sort(names)
+        if #names == 0 then table.insert(names, "No NPCs Found") end
+        return names
+    end
+
+    local function banishWantPlayers()
+        return config.masterTarget == "Players" or config.masterTarget == "Both"
+    end
+    local function banishWantNpcs()
+        return config.masterTarget == "NPCs" or config.masterTarget == "Both"
+    end
+
+    local banishPlayersDropdown, banishNpcsDropdown
+    local lastBanishPlayersKey, lastBanishNpcsKey = "", ""
+
+    local function refreshBanishPlayers(force)
+        if not banishPlayersDropdown then return false end
+        local removed = false
+        for name in pairs(config.banishPlayers) do
+            if not excusemesir.Players:FindFirstChild(name) then config.banishPlayers[name] = nil removed = true end
+        end
+        if removed and config.funcs.banishSelectionChanged then config.funcs.banishSelectionChanged() end
+        local names = banishPlayerCandidates()
+        local key = table.concat(names, ",")
+        if not force and key == lastBanishPlayersKey then return false end
+        lastBanishPlayersKey = key
+        local selected = {}
+        for name, on in pairs(config.banishPlayers) do
+            if on and name ~= "No Players Found" and excusemesir.Players:FindFirstChild(name) then
+                table.insert(selected, name)
+            end
+        end
+        pcall(function() banishPlayersDropdown:Refresh(names) end)
+        pcall(function()
+            if banishPlayersDropdown.Select then banishPlayersDropdown:Select(selected)
+            elseif banishPlayersDropdown.SetValue then banishPlayersDropdown:SetValue(selected) end
+        end)
+        return true
+    end
+
+    local function refreshBanishNpcs(force)
+        if not banishNpcsDropdown then return false end
+        local names = banishNpcCandidates()
+        local removed = false
+        for label in pairs(config.banishNpcs) do
+            if not banishNpcMap[label] then config.banishNpcs[label] = nil removed = true end
+        end
+        if removed and config.funcs.banishSelectionChanged then config.funcs.banishSelectionChanged() end
+        local key = table.concat(names, ",")
+        if not force and key == lastBanishNpcsKey then return false end
+        lastBanishNpcsKey = key
+        local selected = {}
+        for label, on in pairs(config.banishNpcs) do
+            if on and banishNpcMap[label] then table.insert(selected, label) end
+        end
+        pcall(function() banishNpcsDropdown:Refresh(names) end)
+        pcall(function()
+            if banishNpcsDropdown.Select then banishNpcsDropdown:Select(selected)
+            elseif banishNpcsDropdown.SetValue then banishNpcsDropdown:SetValue(selected) end
+        end)
+        return true
+    end
+
+    function config.funcs.banishSyncLocks()
+        if banishPlayersDropdown then
+            pcall(function()
+                banishPlayersDropdown.LockedTitle = "Needs TargetType: Players or Both"
+                if banishWantPlayers() then banishPlayersDropdown:Unlock() else banishPlayersDropdown:Lock() end
+            end)
+        end
+        if banishNpcsDropdown then
+            pcall(function()
+                banishNpcsDropdown.LockedTitle = "Needs TargetType: NPCs or Both"
+                if banishWantNpcs() then banishNpcsDropdown:Unlock() else banishNpcsDropdown:Lock() end
+            end)
+            if banishWantNpcs() then refreshBanishNpcs(true) end
+        end
+        if config.funcs.banishSelectionChanged then pcall(config.funcs.banishSelectionChanged) end
+    end
+
+    banishPlayersDropdown = MiscTab:Dropdown({
+        Title = "↳ Banish Players",
+        Desc = "who 2 fling",
+        Values = banishPlayerCandidates(),
+        Value = {},
+        Multi = true,
+        AllowNone = true,
+        Locked = not banishWantPlayers(),
+        LockedTitle = "Needs TargetType: Players or Both",
+        Callback = function(selected)
+            local newList = {}
+            for _, name in ipairs(selected or {}) do
+                if name ~= "No Players Found" then newList[name] = true end
+            end
+            config.banishPlayers = newList
+            if config.funcs.banishSelectionChanged then config.funcs.banishSelectionChanged() end
+        end
+    })
+    config.uiAutoRefresh("banishPlayersLoop", 2, 10, function()
+        return refreshBanishPlayers()
+    end)
+
+    banishNpcsDropdown = MiscTab:Dropdown({
+        Title = "↳ Banish NPCs",
+        Desc = "who 2 fling\n(same-named npcs get numbered)",
+        Values = banishNpcCandidates(),
+        Value = {},
+        Multi = true,
+        AllowNone = true,
+        Locked = not banishWantNpcs(),
+        LockedTitle = "Needs TargetType: NPCs or Both",
+        Callback = function(selected)
+            local newList = {}
+            for _, label in ipairs(selected or {}) do
+                if label ~= "No NPCs Found" then newList[label] = true end
+            end
+            config.banishNpcs = newList
+            if config.funcs.banishSelectionChanged then config.funcs.banishSelectionChanged() end
+        end
+    })
+    config.uiAutoRefresh("banishNpcsLoop", 2, 10, function()
+        return banishWantNpcs() and refreshBanishNpcs()
+    end)
+    local bds = { on = false, npc = false, part = nil, root = nil, hum = nil, base = nil, vel = nil, ang = nil, step = 0, angle = 0, pre = nil, post = nil, key = nil }
+    local bdsOffsets = {
+        CFrame.new(0, 1.5, 0), CFrame.new(0, -1.5, 0),
+        CFrame.new(2.25, 1.5, -2.25), CFrame.new(-2.25, -1.5, 2.25),
+    }
+    local bns = 1
+    local BDS_DEPTH = 45
+    local function bdsHidePos(at)
+        local floor = excusemesir.Workspace.FallenPartsDestroyHeight + 25
+        return CFrame.new(at.X, math.max(at.Y - BDS_DEPTH, floor), at.Z)
+    end
+    local function bdsLead(part)
+        local v = part.AssemblyLinearVelocity
+        return Vector3.new(v.X, 0, v.Z) * (config.banishPrediction or 0.5)
+    end
+    local function bdsRestore()
+        local root, base = bds.root, bds.base
+        bds.base = nil
+        if root and base and root.Parent then
+            root.CFrame = base
+            root.AssemblyLinearVelocity = bds.vel or Vector3.zero
+            root.AssemblyAngularVelocity = bds.ang or Vector3.zero
+        elseif config.banishActive and root and root.Parent then
+            local hum = bds.hum
+            if hum and hum.Parent and hum.Health > 0 and not hum.Sit and hum.MoveDirection.Magnitude <= 0.05 then
+                bns = -bns
+                root.CFrame = root.CFrame * CFrame.new(0.03 * bns, 0, 0)
+            end
+        end
+    end
+    local function bdsPost()
+        local part, root = bds.part, bds.root
+        if not (config.banishActive and root and root.Parent) then return end
+        bds.base = root.CFrame
+        bds.vel = root.AssemblyLinearVelocity
+        bds.ang = root.AssemblyAngularVelocity
+        if not (part and part.Parent) then
+            root.CFrame = bdsHidePos(bds.base.Position)
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            return
+        end
+        local lead = bdsLead(part)
+        local now = os.clock()
+        if now < (bds.hideUntil or 0) then
+            local at = (now < (bds.hideSwitch or 0)) and bds.base.Position or (part.Position + lead)
+            root.CFrame = bdsHidePos(at)
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            return
+        end
+        bds.step = bds.step % #bdsOffsets + 1
+        bds.angle = bds.angle + 100
+        root.CFrame = CFrame.new(part.Position + lead) * bdsOffsets[bds.step] * CFrame.Angles(math.rad(bds.angle), 0, 0)
+        root.AssemblyLinearVelocity = Vector3.new(9e7, 9e8, 9e7)
+        root.AssemblyAngularVelocity = Vector3.new(9e8, 9e8, 9e8)
+    end
+    local function bdsStart()
+        if bds.on then return end
+        bds.on = true
+        config.varibz.banishDsActive = true
+        bds.post = excusemesir.RunService.PostSimulation:Connect(function() pcall(bdsPost) end)
+        bds.pre = excusemesir.RunService.PreSimulation:Connect(bdsRestore)
+        bds.key = "banish_" .. excusemesir.HttpService:GenerateGUID(false)
+        excusemesir.RunService:BindToRenderStep(bds.key, Enum.RenderPriority.First.Value, bdsRestore)
+    end
+    local function bdsStop()
+        bds.on = false
+        bds.npc = false
+        bds.part = nil
+        config.varibz.banishDsActive = false
+        if bds.post then pcall(function() bds.post:Disconnect() end) bds.post = nil end
+        if bds.pre then pcall(function() bds.pre:Disconnect() end) bds.pre = nil end
+        if bds.key then pcall(function() excusemesir.RunService:UnbindFromRenderStep(bds.key) end) bds.key = nil end
+        bdsRestore()
+        bds.root, bds.hum = nil, nil
+    end
+
+    local banishTargets, banishIndex = {}, 1
+
+    local function banishSeatState(hum)
+        if not hum or not hum.Sit then return "standing" end
+        if config.banishIgnoreSitting then return "sitting" end
+        local seat = hum.SeatPart
+        if not seat then return "standing" end
+        if not (seat:IsA("Seat") or seat:IsA("VehicleSeat")) then return "standing" end
+        local seatRoot = seat:GetRootPart()
+        if seat.Anchored or (seatRoot and seatRoot.Anchored) then return "anchored" end
+        return "unanchored"
+    end
+
+    local function banishPickPart(hum, char)
+        local root = hum.RootPart
+        local head = char and char:FindFirstChild("Head")
+        local acc = char and char:FindFirstChildOfClass("Accessory")
+        local handle = acc and acc:FindFirstChild("Handle")
+        if root and head then
+            return (root.CFrame.p - head.CFrame.p).Magnitude > 5 and head or root
+        elseif root then return root
+        elseif head then return head
+        elseif handle then return handle end
+        return nil
+    end
+
+    local NPC_PUSH, NPC_SPIN, NPC_GONE, NPC_TIME = 5e4, 2e3, 400, 1.5
+    local function banishNpcPush(assembly, lroot)
+        if not (assembly and assembly.Parent and lroot and lroot.Parent) then return end
+        local from = bds.base and bds.base.Position or lroot.Position
+        local away = assembly.Position - from
+        local dir = away.Magnitude > 0.1 and away.Unit or Vector3.new(0, 0, 1)
+        assembly.AssemblyLinearVelocity = Vector3.new(dir.X * NPC_PUSH, NPC_PUSH, dir.Z * NPC_PUSH)
+        assembly.AssemblyAngularVelocity = Vector3.new(NPC_SPIN, NPC_SPIN, NPC_SPIN)
+    end
+
+    local function banishFling(target, char)
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not hum or hum.Health <= 0 then return false end
+        local seatState = banishSeatState(hum)
+        if seatState == "sitting" or seatState == "anchored" then return false end
+        local part = banishPickPart(hum, char)
+        local seatMode = false
+        if seatState == "unanchored" and hum.SeatPart then
+            part = hum.SeatPart
+            seatMode = true
+        end
+        if not part then return false end
+        local lchar = localPlayer.Character
+        local lhum = lchar and lchar:FindFirstChildOfClass("Humanoid")
+        local lroot = lhum and lhum.RootPart
+        if not lroot then return false end
+        local isNpc = target.model ~= nil
+        local assembly = (isNpc and not seatMode) and (hum.RootPart or part) or part
+        local startPos = assembly.Position
+        local prevPlatform = isNpc and hum.PlatformStand
+        if isNpc then pcall(function() hum.PlatformStand = true end) end
+        bdsStart()
+        bds.root, bds.hum, bds.part, bds.npc = lroot, lhum, part, isNpc
+        local hideSwitch = 0.06
+        local hideTime = hideSwitch + math.clamp(0.1 + (lroot.Position - part.Position).Magnitude / 2000, 0.1, 0.45)
+        bds.hideSwitch = os.clock() + hideSwitch
+        bds.hideUntil = os.clock() + hideTime
+        local start = tick() + hideTime
+        repeat
+            if isNpc and os.clock() >= bds.hideUntil then banishNpcPush(assembly, lroot) end
+            task.wait()
+        until not config.banishActive
+            or not lroot.Parent
+            or not part.Parent
+            or (not seatMode and part.Parent ~= char)
+            or (hum.Sit and not seatMode)
+            or (seatMode and (config.banishIgnoreSitting or not hum.Sit))
+            or hum.Health <= 0
+            or (isNpc and (not assembly.Parent or (assembly.Position - startPos).Magnitude > NPC_GONE))
+            or (not isNpc and part.AssemblyLinearVelocity.Magnitude > 500)
+            or tick() > start + (isNpc and NPC_TIME or 1)
+        bds.part = nil
+        bds.npc = false
+        bds.hideUntil = 0
+        if isNpc then pcall(function() hum.PlatformStand = prevPlatform end) end
+        return true
+    end
+
+    local function banishResolveChar(t)
+        if t.player then return t.player.Parent and t.player.Character or nil end
+        return t.model
+    end
+
+    local function banishLoop()
+        while config.banishActive do
+            if #banishTargets == 0 or not config.funcs.banishHasSelection() then
+                if config.funcs.banishFail then config.funcs.banishFail("no banish targets left, turned Banish off") end
+                break
+            end
+            if banishIndex > #banishTargets then banishIndex = 1 end
+            local t = banishTargets[banishIndex]
+            local char = t and banishResolveChar(t)
+            if char and char.Parent then
+                banishFling(t, char)
+                task.wait(0.05)
+            else
+                task.wait(0.1)
+            end
+            if #banishTargets > 1 then
+                banishIndex = banishIndex + 1
+                if banishIndex > #banishTargets then banishIndex = 1 end
+            end
+        end
+    end
+
+    local function banishStop()
+        config.banishActive = false
+        bdsStop()
+        banishTargets, banishIndex = {}, 1
+    end
+    config.funcs.banishStop = banishStop
+    function config.funcs.banishFail(msg)
+        local wasActive = config.banishActive
+        banishStop()
+        if config.banishToggleEl then pcall(function() config.banishToggleEl:Set(false) end) end
+        if not wasActive then return end
+        config.funcs.n({
+            Title = "Gravel.cc",
+            Content = msg,
+            Type = "error",
+            Length = 2,
+            BarColor = Color3.fromRGB(255, 0, 0)
+        })
+    end
+
+    function config.funcs.banishBuildList()
+        local list = {}
+        if banishWantPlayers() then
+            for name in pairs(config.banishPlayers) do
+                local pl = excusemesir.Players:FindFirstChild(name)
+                if pl then table.insert(list, { player = pl, name = name }) end
+            end
+        end
+        if banishWantNpcs() then
+            for label in pairs(config.banishNpcs) do
+                local npc = banishNpcMap[label]
+                if npc and npc.Parent then table.insert(list, { model = npc, name = label }) end
+            end
+        end
+        return list
+    end
+
+    local function banishStart()
+        local list = config.funcs.banishBuildList()
+        if #list == 0 then
+            config.funcs.n({
+                Title = "Gravel.cc",
+                Content = "no targets selected/detected",
+                Audio = "rbxassetid://17208361335",
+                Length = 2,
+                Image = "rbxassetid://4483362458",
+                BarColor = Color3.fromRGB(255, 0, 0)
+            })
+            if config.banishToggleEl then pcall(function() config.banishToggleEl:Set(false) end) end
+            return
+        end
+        banishTargets, banishIndex = list, 1
+        for _, t in ipairs(list) do
+            if t.model then
+                pcall(function() sethiddenproperty(localPlayer, "SimulationRadius", 1e9) end)
+                pcall(function() sethiddenproperty(localPlayer, "MaximumSimulationRadius", 1e9) end)
+                break
+            end
+        end
+        config.banishActive = true
+        task.spawn(banishLoop)
+    end
+
+    function config.funcs.banishHasSelection()
+        if banishWantPlayers() and next(config.banishPlayers) ~= nil then return true end
+        if banishWantNpcs() and next(config.banishNpcs) ~= nil then return true end
+        return false
+    end
+    function config.funcs.banishSelectionChanged()
+        if not config.banishActive then return end
+        if not config.funcs.banishHasSelection() then
+            config.funcs.banishFail("no banish targets left, turned Banish off")
+            return
+        end
+        local list = config.funcs.banishBuildList()
+        if #list == 0 then
+            config.funcs.banishFail("banish targets are gone, turned Banish off")
+            return
+        end
+        banishTargets = list
+        if banishIndex > #banishTargets then banishIndex = 1 end
+    end
+
+    function config.funcs.banishSeekStop()
+        local vz = config.varibz
+        if vz.banishSeekConn then pcall(function() vz.banishSeekConn:Disconnect() end) vz.banishSeekConn = nil end
+        local lc = localPlayer.Character
+        local lh = lc and lc:FindFirstChildOfClass("Humanoid")
+        local cam = excusemesir.Workspace.CurrentCamera
+        if cam and lh then cam.CameraSubject = lh end
+    end
+    function config.funcs.banishSeekStart()
+        local vz = config.varibz
+        if vz.banishSeekConn then pcall(function() vz.banishSeekConn:Disconnect() end) vz.banishSeekConn = nil end
+        local last, cached = 0, nil
+        vz.banishSeekConn = excusemesir.RunService.Heartbeat:Connect(function()
+            local cam = excusemesir.Workspace.CurrentCamera
+            if not cam then return end
+            local now = os.clock()
+            if now - last > 0.25 then
+                last = now
+                cached = config.funcs.banishBuildList()[1]
+            end
+            local char = cached and banishResolveChar(cached)
+            local hum = char and char.Parent and char:FindFirstChildOfClass("Humanoid")
+            if hum and cam.CameraSubject ~= hum then cam.CameraSubject = hum end
+        end)
+    end
+    MiscTab:Toggle({
+        Title = "Seek",
+        Desc = "views the target :o",
+        Value = false,
+        Callback = function(v)
+            config.banishSeek = v
+            if v then config.funcs.banishSeekStart() else config.funcs.banishSeekStop() end
+        end
+    })
+    MiscTab:Slider({
+        Title = "Prediction",
+        Desc = "''who needs prediction for flinging 🥀💔''",
+        Step = 0.05,
+        Suffix = "s",
+        Value = {
+            Min = 0,
+            Max = 3,
+            Default = config.banishPrediction or 0.5
+        },
+        Callback = function(v)
+            config.banishPrediction = v
+        end
+    })
+    MiscTab:Toggle({
+        Title = "Ignore Sitting",
+        Desc = "skips targets that are sitting :p",
+        Value = config.banishIgnoreSitting ~= false,
+        Bind = function() return config.banishIgnoreSitting end,
+        Callback = function(v)
+            config.banishIgnoreSitting = v
+        end
+    })
+    config.banishToggleEl = MiscTab:Toggle({
+        Title = "Banish Selected",
+        Desc = "flings whoever's picked :p",
+        Value = false,
+        Bind = function() return config.banishActive end,
+        Callback = function(v)
+            if v then banishStart() else banishStop() end
+        end
+    })
+
 MiscTab:Paragraph({
     Title = "pls ignore",
     Desc = "random shi nobody asked for >:]",
@@ -26875,6 +36779,21 @@ MiscTab:Paragraph({
             })
         end
     })
+
+    MiscTab:Button({
+        Title = "invistool (pls ignore)",
+        Desc = "why do u need ts\njust use FakNet gng ;_;",
+        Callback = function()
+           config.funcs.ineedinvistool()
+            WindUI:Notify({
+                Title = "I'm hiding :3",
+                Content = "wouldn't call a script without an invistool",
+                Icon = "shovel",
+                Duration = 1
+            })
+        end
+    })
+
     MiscTab:Button({
         Title = "iwanttobanishthisspecificplayer (pls ignore)",
         Desc = "'iwanttobanishthisspecificplayer' sick gui name for a fling script right??",
@@ -26888,23 +36807,10 @@ MiscTab:Paragraph({
             })
         end
     })
-    MiscTab:Button({
-        Title = "invistool (pls ignore)",
-        Desc = "'why do u need ts",
-        Callback = function()
-           config.funcs.ineedinvistool()
-            WindUI:Notify({
-                Title = "I'm hiding :3",
-                Content = "wouldn't call a script without an invistool",
-                Icon = "shovel",
-                Duration = 1
-            })
-        end
-    })
 end)
 
 --Farm Tab
-local FarmTab = config.state.Window:Tab({
+local FarmTab = config.varibz.sec.player:Tab({
     Title = "Farm",
     Desc = config.funcs.rng3("Farm"),
     Icon = "tractor",
@@ -26953,7 +36859,7 @@ lazyTab(FarmTab, "Farm", function()
     })
     
     FarmTab:Dropdown({
-        Title = "↳ Align Part (Autofarm)",
+        Title = "↳ Align Part",
         Desc = "align to dat crosshair lole",
         Values = {"Head", "HumanoidRootPart"},
         Value = config.autoFarmTargetPart or "Head",
@@ -26964,13 +36870,13 @@ lazyTab(FarmTab, "Farm", function()
     })
     
     FarmTab:Slider({
-        Title = "↳ TP Max Range (Autofarm)",
+        Title = "↳ TP Max Range",
         Desc = "eyesight²",
         IsTextbox = true,
         Step = 50,
         Value = {
             Min = 0,
-            Max = 999999999,
+            Max = 1000,
             Default = config.autoFarmMaxRange or 50
         },
         Callback = function(value)
@@ -26979,7 +36885,7 @@ lazyTab(FarmTab, "Farm", function()
     })
     
     FarmTab:Slider({
-        Title = "↳ TP Distance (Autofarm)",
+        Title = "↳ TP Distance",
         Desc = "arms",
         IsTextbox = true,
         Step = 1,
@@ -26994,7 +36900,7 @@ lazyTab(FarmTab, "Farm", function()
     })
     
     FarmTab:Slider({
-        Title = "↳ Vertical Offset (Autofarm)",
+        Title = "↳ Vertical Offset",
         Desc = "uhhhh to upwards or downwards",
         IsTextbox = true,
         Step = 1,
@@ -27038,7 +36944,7 @@ FarmTab:Slider({
     Value = {
         Min = 2,
         Max = 50,
-        Default = 8
+        Default = config.varibz.CameraDistance or 8
     },
     Callback = function(value)
         config.varibz.CameraDistance = value
@@ -27052,15 +36958,18 @@ do
     local LP = Players.LocalPlayer
     local fn = config.funcs
     local vz = config.varibz
-
     local function say(text, good, bypass)
+        local isError = good == false
         fn.n({
             Title = "Gravel.cc",
             Content = text,
+            Type = isError and "error" or nil,
             Audio = "rbxassetid://17208361335",
             Length = 3,
             Image = "rbxassetid://4483362458",
-            BarColor = good and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 170, 0)
+            BarColor = (good == true and Color3.fromRGB(0, 255, 0))
+                or (isError and Color3.fromRGB(255, 0, 0))
+                or Color3.fromRGB(255, 170, 0)
         }, bypass)
     end
 
@@ -27140,7 +37049,7 @@ do
     function fn.serverJoin(opts)
         opts = opts or {}
         if vz.serverBusy then
-            say("already hunting for a server, chill", false)
+            say("already hunting for a server, chill", "warn")
             return false
         end
         vz.serverBusy = true
@@ -27260,7 +37169,7 @@ do
         local modes = config.staffGetAway
         if type(modes) ~= "table" or #modes == 0 then modes = { "Notify" } end
         if has(modes, "Notify") then
-            say(("Staff detected: %s (%s)"):format(pl.Name, reason), false, true)
+            say(("Staff detected: %s (%s)"):format(pl.Name, reason), "warn", true)
         end
         if has(modes, "Panic") then
             Panic(true)
@@ -27318,7 +37227,7 @@ do
         sweep()
         fn.task_("staffDetectLoop", function()
             while config.staffDetect do
-                task.wait(3)
+                task.wait(config.perf.rate(3, 2))
                 sweep()
             end
         end)
@@ -27326,7 +37235,7 @@ do
     if config.staffDetect then fn.setStaffDetect(true) end
 end
 
-local ServerTab = config.state.Window:Tab({
+local ServerTab = config.varibz.sec.extras:Tab({
     Title = "Server",
     Desc = config.funcs.rng3("Server"),
     Icon = "server",
@@ -27448,16 +37357,187 @@ lazyTab(ServerTab, "Server", function()
             if num and num > 0 then config.staffMinRank = num end
         end
     })
+
+    ServerTab:Space()
+    ServerTab:Paragraph({
+        Title = "FakNet",
+        Desc = "mess with how others see ur hitbox :3\n\nalso ts ain't actually RakNet.. FakNet is just position manipulation instead of network manipulation :p",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+
+    config.faknetEl = ServerTab:Toggle({
+        Title = "Toggle FakNet ('J')",
+        Desc = "PostSimulation & Weld & CFrame abuser 9000",
+        Value = config.faknet or false,
+        Bind = function() return config.faknet end,
+        Callback = function(v)
+            config.funcs.faknetSet(v)
+            config.funcs.n({
+                Title = "Gravel.cc",
+                Content = "FakNet: " .. (v and "Enabled" or "Disabled"),
+                Audio = "rbxassetid://17208361335",
+                Length = 2,
+                Image = "rbxassetid://4483362458",
+                BarColor = v and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+            })
+        end
+    })
+
+    ServerTab:Space()
+    ServerTab:Paragraph({
+        Title = "FakNet Settings",
+        Desc = "random position manipulaterz",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    ServerTab:Toggle({
+        Title = "Desync",
+        Desc = "it's not raknet desync it's uhhh smth-smth that still desyncs u",
+        Value = config.desync or false,
+        Bind = function() return config.desync end,
+        Callback = function(v)
+            config.desync = v
+            if config.funcs.desyncMethodApply then task.defer(config.funcs.desyncMethodApply) end
+        end
+    })
+
+    ServerTab:Dropdown({
+        Title = "↳ Desync Method",
+        Desc = "Seat&Weld = the old seat trick that still works lmfao\n\nPostSimulation = freezes ur pos for others basically like Position Delay at infinite",
+        Values = { "Seat&Weld", "PostSimulation" },
+        Value = config.desyncMethod or "Seat&Weld",
+        Multi = false,
+        Callback = function(Option)
+            if type(Option) == "table" then Option = Option[1] end
+            config.desyncMethod = Option or "Seat&Weld"
+            config.funcs.desyncMethodApply()
+        end
+    })
+
+    config.hideMeEl = ServerTab:Toggle({
+        Title = "↳ Hide Me",
+        Desc = "tps ur server pos extremely far away so nobody can find/hit u\n\nDesync (PostSimulation): hidden the whole time\nPosition Stutter (PostSimulation): hidden only while a stutter freeze happens\nboth on PostSimulation = both hide",
+        Locked = not (config.faknet and ((config.desync and config.desyncMethod == "PostSimulation") or (config.fakePing and config.fakePingMethod == "PostSimulation"))),
+        LockedTitle = ((config.desyncMethod == "PostSimulation") or (config.fakePingMethod == "PostSimulation")) and "Needs FakNet and Desync or Position Stutter turned on" or "Needs ''PostSimulation'' on Desync or Position Stutter",
+        Value = config.hideMe or false,
+        Bind = function() return config.hideMe end,
+        Callback = function(v)
+            config.hideMe = v
+            if config.funcs.netVisRefresh then config.funcs.netVisRefresh() end
+        end
+    })
+
+    config.hideMethodEl = ServerTab:Dropdown({
+        Title = "  ⇵ Hide Method",
+        Desc = "FarSync: uses extreme position displacement\nUnderSync: puts ur server pos below the position u see locally",
+        Values = { "FarSync", "UnderSync" },
+        Value = config.hideMethod or "UnderSync",
+        Multi = false,
+        Locked = not (config.desyncMethod == "PostSimulation" or config.fakePingMethod == "PostSimulation"),
+        LockedTitle = "Needs ''PostSimulation'' on Desync or Position Stutter",
+        Callback = function(Option)
+            if type(Option) == "table" then Option = Option[1] end
+            config.hideMethod = Option or "FarSync"
+        end
+    })
+
+    ServerTab:Toggle({
+        Title = "Position Delay",
+        Desc = "it's not raknet network delay it's uhhh smth-smth that still delays ur position\n\nmight clash with features in ClientTab",
+        Value = config.networkDelayEnabled or false,
+        Bind = function() return config.networkDelayEnabled end,
+        Callback = function(v)
+            config.networkDelayEnabled = v
+            if config.funcs.netVisRefresh then config.funcs.netVisRefresh() end
+        end
+    })
+
+    ServerTab:Slider({
+        Title = "↳ Delay Amount",
+        Desc = "how late others see u",
+        Step = 1,
+        Suffix = " ms",
+        Value = {
+            Min = 0,
+            Max = 50000,
+            Default = math.clamp(config.networkDelay or 0, 0, 50000)
+        },
+        Callback = function(value)
+            config.networkDelay = value
+            if config.funcs.netVisRefresh then config.funcs.netVisRefresh() end
+        end
+    })
+
+    ServerTab:Toggle({
+        Title = "Position Stutter",
+        Desc = "it's not raknet fakeping it's uhhh smth-smth that still stutters ur position\n\nmight clash with features in ClientTab",
+        Value = config.fakePing or false,
+        Bind = function() return config.fakePing end,
+        Callback = function(v)
+            config.funcs.fakePingSet(v)
+        end
+    })
+
+    ServerTab:Dropdown({
+        Title = "↳ Stutter Method",
+        Desc = "PostSimulation: freezes the pos others get for a bit\nSeat&Weld: the old seat trick",
+        Values = { "PostSimulation", "Seat&Weld" },
+        Value = config.fakePingMethod or "PostSimulation",
+        Multi = false,
+        Callback = function(Option)
+            if type(Option) == "table" then Option = Option[1] end
+            config.fakePingMethod = Option or "PostSimulation"
+            if config.fakePing then config.funcs.fakePingSet(true) end
+            if config.funcs.desyncMethodApply then config.funcs.desyncMethodApply() end
+        end
+    })
+
+    ServerTab:Slider({
+        Title = "↳ Stutter Length",
+        Desc = "max freeze length per stutter",
+        Step = 10,
+        Suffix = " ms",
+        Value = {
+            Min = 50,
+            Max = 5000,
+            Default = config.fakePingMs or 420
+        },
+        Callback = function(value)
+            config.fakePingMs = value
+        end
+    })
+
+    ServerTab:Toggle({
+        Title = "↳ Auto Replication",
+        Desc = "nudges ur real pos a tiny bit while ur standing still so it keeps actively replicating even when ur idling\ntbh dude robloxs replication when it's idling just succs :/",
+        Value = config.autoReplication ~= false,
+        Bind = function() return config.autoReplication end,
+        Callback = function(v)
+            config.funcs.autoReplicationSet(v)
+        end
+    })
+    ServerTab:Space()
+    ServerTab:Toggle({
+        Title = "Network Visualizer",
+        Desc = "I'm actually here btw",
+        Value = config.netVis.enabled or false,
+        Bind = function() return config.netVis.enabled end,
+        Callback = function(v)
+            config.netVis.enabled = v
+            if config.funcs.netVisRefresh then config.funcs.netVisRefresh() end
+        end
+    })
 end, true)
 
 --BGM Tab
-local BGMTab = config.state.Window:Tab({
+local BGMTab = config.varibz.sec.extras:Tab({
     Title = "BGM",
     Desc = config.funcs.rng3("BGM"),
     Icon = "music",
     IconColor = config.Gradow.uicolor.lightGray
 })
 lazyTab(BGMTab, "BGM", function()
+    local bgmBuilding = true
+    task.defer(function() bgmBuilding = false end)
     BGMTab:Paragraph({
         Title = "Music Player",
         Desc = "Play background music while using Gravel! >;D",
@@ -27467,13 +37547,14 @@ lazyTab(BGMTab, "BGM", function()
     BGMTab:Toggle({
         Title = "Play Music",
         Desc = "Enable/Disable Background Music",
-        Value = BMG.IsPlaying or false,
+        Value = config.BMGLib.IsPlaying or false,
         Callback = function(v)
-            BMG:togglePlay(v)
+            if bgmBuilding and v == config.BMGLib.IsPlaying then return end
+            config.BMGLib:togglePlay(v)
             local status = v and "Playing" or "Stopped"
             config.funcs.n({
                 Title = "Gravel.cc",
-                Content = status .. " - " .. BMG.CurrentTitle,
+                Content = status .. " - " .. config.BMGLib.CurrentTitle,
                 NotError = true,
                 Audio = "rbxassetid://17208361335",
                 Length = 1,
@@ -27495,7 +37576,7 @@ lazyTab(BGMTab, "BGM", function()
     BGMTab:Input({
         Title = "New Music ID",
         Desc = "add dat music",
-        Placeholder = "128586477335903",
+        Placeholder = "132061315707843",
         Value = "",
         ClearTextOnFocus = true,
         Callback = function(text)
@@ -27534,7 +37615,7 @@ lazyTab(BGMTab, "BGM", function()
                 return
             end
             
-            local success, msg = BMG:addCustomMusic(id, title)
+            local success, msg = config.BMGLib:addCustomMusic(id, title)
             config.funcs.n({
                 Title = "Background Music",
                 Content = success and "Added: " .. title or "Error: " .. msg,
@@ -27548,63 +37629,58 @@ lazyTab(BGMTab, "BGM", function()
     
     BGMTab:Space()
     
+    local function bgmN(msg, good)
+        config.funcs.n({
+            Title = "Gravel.cc",
+            Content = msg,
+            Audio = "rbxassetid://17208361335",
+            Length = 1,
+            Image = "rbxassetid://4483362458",
+            BarColor = good and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+        })
+    end
+
+    local shuffleInfo = BGMTab:Paragraph({
+        Title = "Shuffle",
+        Desc = config.BMGLib:getShuffleText(),
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    config.BMGLib.OnSelectionChanged = function(_, text)
+        pcall(function() shuffleInfo:SetDesc(text) end)
+    end
+
     local dropdownMusic = BGMTab:Dropdown({
         Title = "Select Music",
-        Desc = "I want to play that music",
-        Values = BMG:getDropdownValues(),
-        Value = BMG:getSelectedValue(),
-        Multi = false,
+        Desc = "pick 1 to loop it, pick more and it shuffles them :o",
+        Values = config.BMGLib:getDropdownValues(),
+        Value = config.BMGLib:getSelectedValues(),
+        Multi = true,
         Callback = function(selected)
-            if selected and selected ~= "" then
-                local id = selected:match("%((%d+)%)")
-                if id then
-                    local success, msg = BMG:setCurrentMusic(id)
-                end
-            end
+            config.BMGLib:setSelectedMusic(selected)
         end
     })
-    BMG:setDropdownRef(dropdownMusic)
-    
+    config.BMGLib:setDropdownRef(dropdownMusic)
+
     BGMTab:Button({
         Title = "Delete Selected",
         Desc = "Delete dat music\n(presets cannot be deleted)",
         Icon = "trash",
         Callback = function()
-            local selected = dropdownMusic and dropdownMusic.Value or ""
-            if selected == "" then
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Please select a music to delete",
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(255, 0, 0)
-                })
+            local ids = table.clone(config.BMGLib.SelectedMusicIds)
+            if #ids == 0 then
+                bgmN("Please select a music to delete", false)
                 return
             end
-            
-            local id = selected:match("%((%d+)%)")
-            if not id then
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Invalid selection :/",
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(255, 0, 0)
-                })
-                return
+            local removed, skipped = 0, 0
+            for _, id in ipairs(ids) do
+                local ok = config.BMGLib:deleteMusic(id)
+                if ok then removed = removed + 1 else skipped = skipped + 1 end
             end
-            
-            local success, msg = BMG:deleteMusic(id)
-            config.funcs.n({
-                Title = "Gravel.cc",
-                Content = success and "Deleted: " .. selected or "Error: " .. msg,
-                Audio = "rbxassetid://17208361335",
-                Length = 1,
-                Image = "rbxassetid://4483362458",
-                BarColor = success and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
-            })
+            if removed > 0 then
+                bgmN("Deleted " .. removed .. " song(s)" .. (skipped > 0 and (" (" .. skipped .. " presets skipped)") or ""), true)
+            else
+                bgmN("Presets cannot be deleted", false)
+            end
         end
     })
     
@@ -27623,10 +37699,10 @@ lazyTab(BGMTab, "BGM", function()
         Value = {
             Min = 0,
             Max = 5,
-            Default = BMG.Volume or 1
+            Default = config.BMGLib.Volume or 1
         },
         Callback = function(value)
-            BMG:setVolume(value)
+            config.BMGLib:setVolume(value)
         end
     })
     
@@ -27637,84 +37713,502 @@ lazyTab(BGMTab, "BGM", function()
         Value = {
             Min = 0.5,
             Max = 2,
-            Default = BMG.Pitch or 1
+            Default = config.BMGLib.Pitch or 1
         },
         Callback = function(value)
-            BMG:setPitch(value)
+            config.BMGLib:setPitch(value)
         end
     })
     
     BGMTab:Space()
     
-    BGMTab:Paragraph({
-        Title = "Save/Load",
-        Desc = "Save and load your music settings",
-        Color = config.Gradow.uicolor.lightGreen
-    })
-    
-    BGMTab:Button({
-        Title = "Save BGM",
-        Locked = config.Compat.locked("file_write"),
-        LockedTitle = config.Compat.why("file_write"),
-        Desc = "Save current music settings :7",
-        Icon = "save",
-        Callback = function()
-            local success = BMG:save()
-            if success then
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Settings saved!",
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(0, 255, 0)
-                })
-            else
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Failed to save settings",
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(255, 0, 0)
-                })
+    local function bankSection(kind, label, desc, selKey, enKey, volKey, rangeKey, localKey, posKey)
+        BGMTab:Paragraph({
+            Title = label,
+            Desc = desc,
+            Color = config.Gradow.uicolor.lightGreen
+        })
+        local tgl = BGMTab:Toggle({
+            Title = label,
+            Desc = ":o",
+            Value = config.BMGLib[enKey] or false,
+            Callback = function(v)
+                config.BMGLib:setBankEnabled(kind, v)
             end
-        end
-    })
-    
-    BGMTab:Button({
-        Title = "Reload BGM",
-        Locked = config.Compat.locked("file_read"),
-        LockedTitle = config.Compat.why("file_read"),
-        Desc = "Reload da saved music settings\n(it can also autoload btw)",
-        Icon = "download",
-        Callback = function()
-            local success = BMG:load()
-            if success then
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Settings loaded! Now playing: " .. BMG.CurrentTitle,
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(0, 170, 255)
-                })
-            else
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "No saved settings found",
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(255, 0, 0)
-                })
+        })
+        config.BMGLib:setRef(kind .. "Toggle", tgl)
+        local dd = BGMTab:Dropdown({
+            Title = "↳ " .. label .. " List",
+            Desc = "select more than one and it picks a random one each time",
+            Values = config.BMGLib:getBankValues(kind),
+            Value = config.BMGLib:getBankSelectedValues(kind),
+            Multi = true,
+            Callback = function(selected)
+                config.BMGLib:setBankSelected(kind, selected)
             end
+        })
+        config.BMGLib:setRef(kind .. "Dropdown", dd)
+        local rng = BGMTab:Slider({
+            Title = "↳ " .. label .. " Range",
+            Desc = "only plays if the target is within this many studs of you\n 0 is inf",
+            Step = 5,
+            Value = {
+                Min = 0,
+                Max = 1000,
+                Default = config.BMGLib[rangeKey] or 150
+            },
+            Callback = function(value)
+                config.BMGLib:setBankRange(kind, value)
+            end
+        })
+        config.BMGLib:setRef(kind .. "Range", rng)
+        local pos = BGMTab:Toggle({
+            Title = "↳ 3D Sound",
+            Desc = "sound comes from the target and fades out with distance",
+            Value = config.BMGLib[posKey] ~= false,
+            Callback = function(v)
+                config.BMGLib:setBankPos(kind, v)
+            end
+        })
+        config.BMGLib:setRef(kind .. "Pos", pos)
+        local lcl = BGMTab:Toggle({
+            Title = "↳ Play For Me Too",
+            Desc = "also plays when you die",
+            Value = config.BMGLib[localKey] or false,
+            Callback = function(v)
+                config.BMGLib:setBankLocal(kind, v)
+            end
+        })
+        config.BMGLib:setRef(kind .. "Local", lcl)
+        local vol = BGMTab:Slider({
+            Title = "↳ " .. label .. " Volume",
+            Desc = "loudness lol",
+            Step = 0.1,
+            Value = {
+                Min = 0,
+                Max = 5,
+                Default = config.BMGLib[volKey] or 1
+            },
+            Callback = function(value)
+                config.BMGLib:setBankVolume(kind, value)
+            end
+        })
+        config.BMGLib:setRef(kind .. "Volume", vol)
+        local newId, newTitle
+        BGMTab:Input({
+            Title = "New " .. label .. " ID",
+            Desc = "rbxassetid of the sound",
+            Placeholder = "12222058",
+            Value = "",
+            ClearTextOnFocus = true,
+            Callback = function(text)
+                newId = text
+            end
+        })
+        BGMTab:Input({
+            Title = "New " .. label .. " Title",
+            Desc = "name it",
+            Placeholder = "insanely cool sound",
+            Value = "",
+            ClearTextOnFocus = true,
+            Callback = function(text)
+                newTitle = text
+            end
+        })
+        BGMTab:Button({
+            Title = "Add " .. label,
+            Desc = "add dat sound 2 the list",
+            Icon = "plus",
+            Callback = function()
+                if not newId or newId == "" or not newTitle or newTitle == "" then
+                    bgmN("Please enter both ID and Title", false)
+                    return
+                end
+                local ok, msg = config.BMGLib:addBankSound(kind, newId, newTitle)
+                bgmN(ok and ("Added: " .. newTitle) or ("Error: " .. msg), ok)
+            end
+        })
+        BGMTab:Button({
+            Title = "Delete Selected " .. label,
+            Desc = "removes the selected sounds\n(presets cannot be deleted)",
+            Icon = "trash",
+            Callback = function()
+                local picked = table.clone(config.BMGLib[selKey])
+                if #picked == 0 then
+                    bgmN("Please select a sound to delete", false)
+                    return
+                end
+                local removed, skipped = config.BMGLib:deleteBankSounds(kind, picked)
+                if removed > 0 then
+                    bgmN("Deleted " .. removed .. " sound(s)" .. (skipped > 0 and (" (" .. skipped .. " presets skipped)") or ""), true)
+                else
+                    bgmN("Presets cannot be deleted", false)
+                end
+            end
+        })
+        BGMTab:Space()
+    end
+
+    bankSection("death", "Death Sounds", "Plays when a target dies", "DeathSelected", "DeathEnabled", "DeathVolume", "DeathRange", "DeathLocal", "DeathPos")
+    bankSection("hit", "Hit Sounds", "Plays when a target gets damaged", "HitSelected", "HitEnabled", "HitVolume", "HitRange", "HitLocal", "HitPos")
+
+end)
+do
+    local pools = {
+        weight = {
+            light = { "ts game is chill, gravel is basically on vacation :3", "light game. my cpu says thank u" },
+            medium = { "mid game. not mad, not impressed either", "ts game is munching a lil but we vibin" },
+            heavy = {
+                "ts game is F.A.T. which means 'Feasting All Time' the game is feasting ur precious cpu b4 I could >:c",
+                "ts game is F.A.T. (Feasting All Time) and gravel only gets the crumbs ;_;",
+            },
+            brutal = {
+                "ts game is a cpu-eating monster, imma hide behind da settings tab",
+                "brutal. ts game ate ur cpu, ur gpu AND my lunch >:c",
+            },
+        },
+        game = {
+            [0] = {
+                "ts game is built by five yrs and spaghetti code salad",
+                "ts game is held together by duct tape, vibes and spaghetti",
+            },
+            low = { "gravel is crying in da corner... this game is rough", "gravel + ts game = not besties :(" },
+            mid = { "gravel kinda works here, jus dont push it >:3", "half vibes half bugs, classic" },
+            high = { "gravel and ts game r besties :D", "smooth. suspiciously smooth. ok :3" },
+        },
+        perf = {
+            zero = {
+                "are you using gravel on a calculator or wat, high-key imma ask you to steal your mom's credit card and get a better cooler calculator",
+            },
+            low = { "ur pc is begging for mercy, gravel is on potato mode", "fps so low i can count da frames with my paws" },
+        },
+        exec = {
+            zero = { "vro trying to run gravel in normal Roblox luau ;_;", "ur executor is just roblox with extra steps... gravel cant lift that ;_;" },
+            low = { "ur executor is a lil spoon, half of gravel cant lift it :(" },
+            mid = { "almost!! ur executor is missing a few tools lol" },
+            full = { "executor is chonky enough, respect 3:" },
+        },
+    }
+    local cache = {}
+    config.funcs.soul = function(kind, v)
+        local bucket
+        if kind == "weight" then
+            bucket = tostring(v)
+        elseif kind == "game" then
+            v = tonumber(v) or 0
+            bucket = v <= 0 and 0 or v <= 40 and "low" or v <= 75 and "mid" or "high"
+        elseif kind == "exec" then
+            v = tonumber(v) or 0
+            bucket = v <= 0 and "zero" or v < 50 and "low" or v < 100 and "mid" or "full"
+        else
+            bucket = tostring(v)
         end
-    })
-end, true)
+        local key = kind .. "|" .. tostring(bucket)
+        if cache[key] then return cache[key] end
+        local pool = pools[kind] and pools[kind][bucket]
+        if not pool then return nil end
+        local line = config.rngmem.pick("soul_" .. key, pool)
+        cache[key] = line
+        return line
+    end
+end
+do
+    local GC = { armed = false, pend = {}, recent = {}, ring = {}, low = 0, okRun = 0, markerOn = false, lastDropCheck = 0,
+        focused = true, learnNeed = 600, featNeed = 3, softCap = 1800, announced = false, settled = false }
+    config.gcompat = GC
+    local CRASH = "Gravel_Saves/assets/crash.json"
+    local skipTags = { Compat = true, Notif = true, Unload = true, HTTP = true }
+    local DISC = "heads up: this isn't 100% accurate! it only goes off what gravel saw in this game\n(errors, fps drops after turning stuff on, suspected crashes n stuff)"
+    local function gcEntry()
+        local G = config.gtrace
+        local e = G and G.loaded and G.entry
+        if not e then return nil end
+        local gc = e.gc
+        if type(gc) ~= "table" then
+            gc = { t = 0, errs = {}, drops = 0, dropFeats = {}, crashes = 0, feats = 0 }
+            e.gc = gc
+        end
+        if type(gc.errs) ~= "table" then gc.errs = {} end
+        if type(gc.dropFeats) ~= "table" then gc.dropFeats = {} end
+        return gc, e
+    end
+    local function dirty()
+        local G = config.gtrace
+        if G then G.dirty = true end
+    end
+    local function count(t)
+        local n = 0
+        for _ in pairs(t) do n = n + 1 end
+        return n
+    end
+    local function bump(t, key, cap)
+        if t[key] == nil and count(t) >= cap then key = "other" end
+        t[key] = math.min((tonumber(t[key]) or 0) + 1, 999)
+    end
+    function GC.err(tag, text)
+        if not GC.armed or skipTags[tag] then return end
+        local key = tostring(tag) .. ":" .. string.sub(tostring(text), 1, 40)
+        local gc = gcEntry()
+        if gc then
+            bump(gc.errs, key, 12)
+            dirty()
+        elseif #GC.pend < 30 then
+            GC.pend[#GC.pend + 1] = key
+        end
+    end
+    function GC.stableFps()
+        local r = GC.ring
+        if #r < 6 then return nil end
+        local mn, mx, sum = math.huge, 0, 0
+        for _, f in ipairs(r) do
+            mn, mx, sum = math.min(mn, f), math.max(mx, f), sum + f
+        end
+        local mean = sum / #r
+        if mean >= 20 and (mx - mn) <= mean * 0.25 then return mean end
+        return nil
+    end
+    function GC.feature(tag)
+        if not GC.armed then return end
+        local gc = gcEntry()
+        if not gc then return end
+        gc.feats = math.min((tonumber(gc.feats) or 0) + 1, 9999)
+        dirty()
+        GC.recent[#GC.recent + 1] = { tag = tostring(tag), at = os.clock() }
+        while #GC.recent > 6 do table.remove(GC.recent, 1) end
+        local base = GC.stableFps()
+        if not base or os.clock() - GC.lastDropCheck < 10 then return end
+        GC.lastDropCheck = os.clock()
+        task.delay(4, function()
+            local P = config.perf
+            local g2 = gcEntry()
+            if not (P and g2) then return end
+            local now = tonumber(P.fps) or base
+            if now < base * 0.6 and now < base - 8 then
+                g2.drops = math.min((tonumber(g2.drops) or 0) + 1, 999)
+                bump(g2.dropFeats, tostring(tag), 12)
+                dirty()
+            end
+        end)
+    end
+    function GC.score(gc, e)
+        local pen = 0
+        local errScore = 0
+        for _, c in pairs(gc.errs) do errScore = errScore + math.min(tonumber(c) or 0, 5) end
+        pen = pen + math.min(errScore * 3, 45)
+        pen = pen + math.min((tonumber(gc.drops) or 0) * 8, 30)
+        pen = pen + math.min((tonumber(gc.crashes) or 0) * 6, 18)
+        local lvl = e.best and math.floor(tonumber(e.best.level) or 0) or 0
+        pen = pen + (({ [0] = 0, 4, 8, 15 })[lvl] or 15)
+        if (tonumber(e.heavy) or 0) > 1 then pen = pen + 5 end
+        return math.clamp(100 - pen, 0, 100)
+    end
+    function GC.progress(gc)
+        if gc.done then return 1 end
+        if gc.t >= GC.softCap then return 1 end
+        return math.min(gc.t / GC.learnNeed, 1) * 0.7 + math.min((tonumber(gc.feats) or 0) / GC.featNeed, 1) * 0.3
+    end
+    function GC.grade(p)
+        return p >= 85 and "great" or p >= 65 and "ok" or p >= 40 and "shaky" or "rough"
+    end
+    function GC.info()
+        if config.perfTrace == false then
+            return "game compatibility needs Game Tracing (MainTab). turn it on and i'll start learning :3\n\n" .. DISC
+        end
+        local gc, e = gcEntry()
+        if not gc then
+            return "warming up... gravel is still loading this game's profile\n\n" .. DISC
+        end
+        local out
+        if not gc.done then
+            out = string.format("I'm learning, go do some shenanigans in dis game plz\n> learning: %d%%\n> turn on features, move around, play normally. i watch for errors, crashes & fps drops",
+                math.floor(GC.progress(gc) * 100 + 0.5))
+        else
+            local p = tonumber(gc.pct) or GC.score(gc, e)
+            out = string.format("gravel supports ~%d%% of this game (%s)", p, GC.grade(p))
+            local line = config.funcs.soul("game", p)
+            if line then out = out .. "\n" .. line end
+        end
+        return out .. "\n\n" .. DISC
+    end
+    function GC.detail()
+        if config.perfTrace == false then return "> game tracing is off, so nothing is learned\n> " .. DISC end
+        local gc, e = gcEntry()
+        if not gc then return "> warming up...\n> " .. DISC end
+        local G = config.gtrace
+        local errKinds, errTotal, top = 0, 0, {}
+        for k, c in pairs(gc.errs) do
+            errKinds, errTotal = errKinds + 1, errTotal + (tonumber(c) or 0)
+            top[#top + 1] = { k = k, c = tonumber(c) or 0 }
+        end
+        table.sort(top, function(a, b) return a.c > b.c end)
+        local topTxt = {}
+        for i = 1, math.min(#top, 3) do topTxt[i] = top[i].k .. " x" .. top[i].c end
+        local dropTxt = {}
+        for k, c in pairs(gc.dropFeats) do dropTxt[#dropTxt + 1] = k .. " x" .. c end
+        local mins = math.floor((tonumber(gc.t) or 0) / 60)
+        local lines = {
+            string.format("> %s", tostring(e.name or "this game")),
+            string.format("> status: %s | watched: %dm | features turned on: %d", gc.done and "done" or string.format("learning %d%%", math.floor(GC.progress(gc) * 100 + 0.5)), mins, tonumber(gc.feats) or 0),
+            string.format("> gravel errors: %d kinds / %d total%s", errKinds, errTotal, #topTxt > 0 and (" (" .. table.concat(topTxt, ", ") .. ")") or ""),
+            string.format("> fps drops after turning a feature on: %d%s", tonumber(gc.drops) or 0, #dropTxt > 0 and (" (" .. table.concat(dropTxt, ", ") .. ")") or ""),
+            string.format("> suspected crashes: %d%s", tonumber(gc.crashes) or 0, (tonumber(gc.crashes) or 0) > 0 and " (dunno if gravel caused it)" or ""),
+        }
+        if gc.done then
+            local p = tonumber(gc.pct) or GC.score(gc, e)
+            lines[#lines + 1] = string.format("> compatibility: %d%% (%s)", p, GC.grade(p))
+            local line = config.funcs.soul("game", p)
+            if line then lines[#lines + 1] = "> " .. line end
+        else
+            lines[#lines + 1] = "> compatibility: I'm learning, go do some shenanigans in dis game plz"
+        end
+        lines[#lines + 1] = string.format("> remembering %d/%s games", G.tracked or 0, G.cap() > 0 and tostring(G.cap()) or "inf")
+        lines[#lines + 1] = "> " .. DISC
+        return table.concat(lines, "\n")
+    end
+    function GC.settle()
+        if GC.settled then return end
+        GC.settled = true
+        if not (isfile and readfile and delfile and config.rngmem.canFile()) then return end
+        local okI, has = pcall(isfile, CRASH)
+        if not (okI and has) then return end
+        local ok, mk = pcall(function() return excusemesir.HttpService:JSONDecode(readfile(CRASH)) end)
+        pcall(delfile, CRASH)
+        if not ok or type(mk) ~= "table" then return end
+        if tostring(mk.job or "") == tostring(game.JobId) then return end
+        local pid = tostring(mk.place or "")
+        if pid == tostring(game.PlaceId) then
+            local gc = gcEntry()
+            if gc then
+                gc.crashes = math.min((tonumber(gc.crashes) or 0) + 1, 99)
+                dirty()
+            end
+        else
+            pcall(function()
+                local all = config.rngmem.readAll()
+                local g = all and type(all[config.gtrace.key]) == "table" and all[config.gtrace.key]
+                local e2 = g and g[pid]
+                if type(e2) == "table" then
+                    e2.gc = type(e2.gc) == "table" and e2.gc or { t = 0, errs = {}, drops = 0, dropFeats = {}, feats = 0 }
+                    e2.gc.crashes = math.min((tonumber(e2.gc.crashes) or 0) + 1, 99)
+                    writefile(config.varibz.autoloadMemoryFile, excusemesir.HttpService:JSONEncode(all))
+                end
+            end)
+        end
+    end
+    local function writeMarker(fps)
+        if not (writefile and config.rngmem.canFile()) then return end
+        pcall(function()
+            for _, f in ipairs(config.rngmem.folders) do
+                if not isfolder(f) then makefolder(f) end
+            end
+            local feats = {}
+            for _, r in ipairs(GC.recent) do
+                if os.clock() - r.at < 120 then feats[#feats + 1] = r.tag end
+            end
+            writefile(CRASH, excusemesir.HttpService:JSONEncode({
+                place = tostring(game.PlaceId), job = tostring(game.JobId), t = os.time(), fps = math.floor(fps), feats = feats,
+            }))
+            GC.markerOn = true
+        end)
+    end
+    local UIS = excusemesir.UserInputService
+    local conns = {
+        UIS.WindowFocused:Connect(function() GC.focused = true end),
+        UIS.WindowFocusReleased:Connect(function() GC.focused = false end),
+    }
+    GC.running = false
+    function GC.setRunning(on)
+        on = on and true or false
+        if GC.running == on then return false end
+        GC.running = on
+        GC.armed = false
+        GC.startedAt = os.clock()
+        GC.low, GC.okRun = 0, 0
+        table.clear(GC.pend)
+        table.clear(GC.recent)
+        return true
+    end
+    do
+        local origInfo, origDetail = GC.info, GC.detail
+        function GC.info()
+            local t = origInfo()
+            if GC.running then return t end
+            return "the check is stopped, nothing is being watched\n> press Start Check below to let gravel learn this game\n\n" .. t
+        end
+        function GC.detail()
+            local t = origDetail()
+            if GC.running then return t end
+            return "> check stopped (start it in the Info tab)\n" .. t
+        end
+    end
+    config.funcs.task_("gameCompatCore", function()
+        config.taskReg.gameCompatCore = "loop"
+        local startAt = os.clock()
+        while not config.state.gravelUnloaded do
+            if not GC.running then
+                GC.armed = false
+                if #GC.pend > 0 then table.clear(GC.pend) end
+                task.wait(1)
+                continue
+            end
+            local P = config.perf
+            local fps = (P and tonumber(P.fps)) or 60
+            local r = GC.ring
+            r[#r + 1] = fps
+            if #r > 6 then table.remove(r, 1) end
+            if not GC.armed and os.clock() - (GC.startedAt or startAt) > 3 then GC.armed = true end
+            if config.perfTrace ~= false then
+                local gc, e = gcEntry()
+                if gc then
+                    GC.settle()
+                    for _, key in ipairs(GC.pend) do bump(gc.errs, key, 12) end
+                    if #GC.pend > 0 then table.clear(GC.pend); dirty() end
+                    if GC.focused then gc.t = (tonumber(gc.t) or 0) + 1 end
+                    if not gc.done and (gc.t >= GC.learnNeed and ((tonumber(gc.feats) or 0) >= GC.featNeed or gc.t >= GC.softCap)) then
+                        gc.done = true
+                        dirty()
+                        if not GC.announced then
+                            GC.announced = true
+                            task.defer(function()
+                                local p = GC.score(gc, e)
+                                config.funcs.n({
+                                    Title = "Gravel.cc",
+                                    Content = string.format("done learning this game! gravel supports ~%d%% of it\n(not 100%% accurate, check the Info tab)", p),
+                                    Audio = "rbxassetid://122293143209564",
+                                    Length = 5,
+                                    Image = "rbxassetid://4483362458",
+                                    BarColor = Color3.fromRGB(0, 170, 255)
+                                })
+                            end)
+                        end
+                    end
+                    if gc.done and gc.t % 5 == 0 then
+                        local p = GC.score(gc, e)
+                        if gc.pct ~= p then gc.pct = p; dirty() end
+                    end
+                    if GC.focused and fps < 4 then
+                        GC.low, GC.okRun = GC.low + 1, 0
+                        if GC.low >= 4 and not GC.markerOn then writeMarker(fps) end
+                    else
+                        GC.low = 0
+                        if GC.markerOn then
+                            GC.okRun = (fps >= 20) and GC.okRun + 1 or 0
+                            if GC.okRun >= 10 then
+                                pcall(function() if delfile and isfile(CRASH) then delfile(CRASH) end end)
+                                GC.markerOn, GC.okRun = false, 0
+                            end
+                        end
+                    end
+                end
+            end
+            task.wait(1)
+        end
+        for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+    end)
+end
 
 --Dev Tab
-local DevTab = config.state.Window:Tab({
+local DevTab = config.varibz.sec.extras:Tab({
     Title = "Developer",
     Desc = config.funcs.rng3("Developer"),
     Icon = "terminal",
@@ -27727,6 +38221,22 @@ lazyTab(DevTab, "Dev", function()
         Color = config.Compat.anyLocked() and config.Gradow.uicolor.Red or config.Gradow.uicolor.lightGreen
     })
     DevTab:Space()
+    local gcDevPara = DevTab:Paragraph({
+        Title = "Game Compatibility",
+        Desc = config.gcompat.detail(),
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    DevTab:Space()
+    do
+        local lastDev
+        config.uiAutoRefresh("gameCompatLoop", 2, 10, function()
+            local d = config.gcompat.detail()
+            if d == lastDev then return false end
+            lastDev = d
+            pcall(function() gcDevPara:SetDesc(d) end)
+            return true
+        end)
+    end
     local stats = {
         errors = 0,
         warnings = 0,
@@ -27745,14 +38255,12 @@ lazyTab(DevTab, "Dev", function()
     local statsParagraph = DevTab:Paragraph({
         Title = "Statistics",
         Desc = "Gathering data...",
-        Color = config.Gradow.uicolor.Black
     })
     local consoleOutput = {}
     local maxConsoleLines = 50
     local consoleParagraph = DevTab:Paragraph({
         Title = "Console Output",
         Desc = "Waiting for console output...",
-        Color = config.Gradow.uicolor.Black,
         ScrollingFrame = true,
         ScrollHeight = 240,
         AutoScroll = true
@@ -27866,34 +38374,62 @@ lazyTab(DevTab, "Dev", function()
         onDevLog(entry, entry.count)
     end
     config.dev.sink = onDevLog
-    DevTab:Toggle({
+    local filterEls = {}
+    local FILTER_DEFAULTS = { print = true, warn = true, error = true, grint = false, gerror = false }
+    config.GSave.custom("consoleFilters",
+        function()
+            return { print = filterPrint, warn = filterWarn, error = filterError, grint = filterGrint, gerror = filterGerror }
+        end,
+        function(raw)
+            if type(raw) ~= "table" then return end
+            if type(raw.print) == "boolean" then filterPrint = raw.print end
+            if type(raw.warn) == "boolean" then filterWarn = raw.warn end
+            if type(raw.error) == "boolean" then filterError = raw.error end
+            if type(raw.grint) == "boolean" then filterGrint = raw.grint end
+            if type(raw.gerror) == "boolean" then filterGerror = raw.gerror end
+            local now = { print = filterPrint, warn = filterWarn, error = filterError, grint = filterGrint, gerror = filterGerror }
+            for k, el in pairs(filterEls) do
+                pcall(function() el:Set(now[k]) end)
+            end
+            pcall(refreshConsole)
+        end,
+        function()
+            filterPrint, filterWarn, filterError = FILTER_DEFAULTS.print, FILTER_DEFAULTS.warn, FILTER_DEFAULTS.error
+            filterGrint, filterGerror = FILTER_DEFAULTS.grint, FILTER_DEFAULTS.gerror
+            for k, el in pairs(filterEls) do
+                pcall(function() el:Set(FILTER_DEFAULTS[k]) end)
+            end
+            pcall(refreshConsole)
+        end
+    )
+    filterEls.print = DevTab:Toggle({
         Title = "Show Prints",
         Desc = "Show [INFO] logs in console",
-        Value = true,
+        Value = filterPrint,
         Callback = function(v) filterPrint = v; refreshConsole() end
     })
-    DevTab:Toggle({
+    filterEls.warn = DevTab:Toggle({
         Title = "Show Warnings",
         Desc = "Show [WARN] logs in console",
-        Value = true,
+        Value = filterWarn,
         Callback = function(v) filterWarn = v; refreshConsole() end
     })
-    DevTab:Toggle({
+    filterEls.error = DevTab:Toggle({
         Title = "Show Errors",
         Desc = "Show [ERROR] logs in console",
-        Value = true,
+        Value = filterError,
         Callback = function(v) filterError = v; refreshConsole() end
     })
-    DevTab:Toggle({
+    filterEls.grint = DevTab:Toggle({
         Title = "Show Grints",
         Desc = "Show [GRINT] logs\n(Gravel's own prints) in console\nuseful because it shows initial logs without causing lag",
-        Value = false,
+        Value = filterGrint,
         Callback = function(v) filterGrint = v; refreshConsole() end
     })
-    DevTab:Toggle({
+    filterEls.gerror = DevTab:Toggle({
         Title = "Show Gerrors",
         Desc = "Show [GERROR] logs\n(Gravel's own errors) in console\nuseful whenever roblox doesn't display an error",
-        Value = false,
+        Value = filterGerror,
         Callback = function(v) filterGerror = v; refreshConsole() end
     })
     DevTab:Button({
@@ -27962,7 +38498,6 @@ lazyTab(DevTab, "Dev", function()
     local outputParagraph = DevTab:Paragraph({
         Title = "Execution Output",
         Desc = outputText,
-        Color = config.Gradow.uicolor.Black,
         ScrollingFrame = true,
         ScrollHeight = 140
     })
@@ -28006,6 +38541,55 @@ lazyTab(DevTab, "Dev", function()
             outputParagraph:SetDesc("Output will appear here...")
         end
     })
+    DevTab:Toggle({
+        Title = "Runtime Profiler",
+        Desc = "I uhhh.. show what's hurting frames.. maybe... and Gpssickle would fix it in like sum days or sum months or years",
+        Value = false,
+        Callback = function(v)
+            local prof = config.prof
+            prof.on = v and true or false
+            if v then
+                prof.data = {}
+                prof.t0 = os.clock()
+            end
+        end
+    })
+    local profParagraph = DevTab:Paragraph({
+        Title = "Profiler Results",
+        Desc = "turn the profiler on and let it run a bit while idle",
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    DevTab:Button({
+        Title = "↳ Reset Profiler",
+        Desc = "clears the numbers and starts a fresh window",
+        Icon = "rotate-ccw",
+        Callback = function()
+            config.prof.data = {}
+            config.prof.t0 = os.clock()
+        end
+    })
+    config.uiAutoRefresh("profilerLoop", 1, 3, function()
+        local prof = config.prof
+        if not prof.on then return false end
+        local el = os.clock() - prof.t0
+        if el < 0.5 then return false end
+        local rows = {}
+        for name, r in pairs(prof.data) do
+            rows[#rows + 1] = { name = name, msps = r.t * 1000 / el, avg = r.t * 1000 / math.max(r.n, 1), mx = r.mx * 1000, n = r.n }
+        end
+        table.sort(rows, function(a, b) return a.msps > b.msps end)
+        local lines = { string.format("> window %.0fs | ms/s = time spent per second of runtime", el) }
+        local total = 0
+        for _, r in ipairs(rows) do total = total + r.msps end
+        lines[#lines + 1] = string.format("> total tracked: %.2f ms/s (%.1f%% of a 60fps frame budget)", total, total / 10)
+        for i = 1, math.min(#rows, 9) do
+            local r = rows[i]
+            lines[#lines + 1] = string.format("> %s: %.2f ms/s | avg %.2fms | worst %.1fms | %d calls", r.name, r.msps, r.avg, r.mx, r.n)
+        end
+        pcall(function() profParagraph:SetDesc(table.concat(lines, "\n")) end)
+        return true
+    end)
+    DevTab:Space()
     DevTab:Space()
     DevTab:Button({
         Title = "Open Developer Console",
@@ -28021,7 +38605,7 @@ lazyTab(DevTab, "Dev", function()
         Title = "Copy Console Log",
         Locked = config.Compat.locked("clipboard"),
         LockedTitle = config.Compat.why("clipboard"),
-        Desc = "copies only what the Show toggles above let through\n(turn off Prints to copy just the problems)",
+        Desc = "copies what showing currenly in the console :p",
         Icon = "copy",
         Callback = function()
             local lines = {}
@@ -28087,7 +38671,7 @@ config.funcs.task_("devStatsLoop", function()
     local fpsLast = tick()
     local lastFps = 0
 
-    local fpsConn = excusemesir.RunService.RenderStepped:Connect(function()
+    local fpsConn = excusemesir.RunService.Heartbeat:Connect(function()
         fpsFrames = fpsFrames + 1
         local now = tick()
         if now - fpsLast >= 1 then
@@ -28099,7 +38683,7 @@ config.funcs.task_("devStatsLoop", function()
     config.varibz.devFpsConnection = fpsConn
 
     while config.devStats.updateLoopRunning do
-        task.wait(0.5)
+        task.wait(math.max(0.1, 0.5 / config.funcs.paraSpeed()))
         if config.funcs.subside_I_I_I_I_I_() then continue end
         local now = tick()
         local fps = lastFps
@@ -28147,11 +38731,21 @@ config.funcs.task_("devStatsLoop", function()
         if ping > 150 then pingIcon = "x"
         elseif ping > 80 then pingIcon = ";"
         end
+        local lazyLine = ""
+        pcall(function()
+            local c, done, total = config.funcs.lazyCounts()
+            local e = c.prewarmed.e + c.preloaded.e + c.opened.e + c.instant.e
+            local f = c.prewarmed.f + c.preloaded.f + c.opened.f + c.instant.f
+            local sf = c.prewarmed.s + c.preloaded.s + c.opened.s + c.instant.s
+            lazyLine = "> Elements: " .. e .. " (" .. f .. " features, " .. sf .. " sub-features) | Tabs: " .. done .. "/" .. total .. "\n" ..
+                "> Prewarmed: " .. c.prewarmed.e .. " | Preloaded: " .. c.preloaded.e .. " | On open: " .. c.opened.e .. " | Instant: " .. c.instant.e .. "\n"
+        end)
         statsParagraph:SetDesc(
             fpsIcon .. " FPS: " .. fps .. " (avg " .. avgFps .. ")\n" ..
             pingIcon .. " Ping: " .. ping .. "ms (avg " .. avgPing .. "ms | peak " .. stats.peakPing .. "ms)\n" ..
             "! Memory: " .. memory .. " MB (peak " .. stats.peakMemory .. " MB)\n" ..
-            "> Uptime: " .. string.format("%02d:%02d:%02d", hours, minutes, seconds) .. "\n" ..
+            "> Uptime: " ..  string.format("%02d:%02d:%02d", hours, minutes, seconds) .. "\n" ..
+            lazyLine ..
             "x Errors: " .. stats.errors .. " | Warnings: " .. stats.warnings .. "\n" ..
             "x Gerrors: " .. stats.gerrors .. " | > Grints: " .. stats.grints
         )
@@ -28177,9 +38771,12 @@ do
         local fn = config.Compat.fn
         return (fn.writefile and fn.isfile and fn.isfolder and fn.makefolder and fn.getcustomasset) and true or false
     end
+    local function imgSub(tabKey)
+        return tabKey == "gallery" and "gallery/" or ""
+    end
     function config.funcs.peekImg(tabKey, name)
         if type(name) ~= "string" or name == "" then return nil end
-        return legacyAsset(name) or config.varibz.imgCache[tabKey .. "/" .. name]
+        return legacyAsset(name) or config.varibz.imgCache[imgSub(tabKey) .. name]
     end
     local function ensureDir(path)
         local fn = config.Compat.fn
@@ -28209,7 +38806,8 @@ do
         if hit or type(name) ~= "string" or name == "" then return hit end
         if not config.funcs.imgReady() then return nil end
         local V = config.varibz
-        local key = tabKey .. "/" .. name
+        local sub = imgSub(tabKey)
+        local key = sub .. name
         if V.imgBusy[key] then
             local t0 = os.clock()
             while V.imgBusy[key] and os.clock() - t0 < 15 do task.wait(0.05) end
@@ -28218,10 +38816,10 @@ do
         V.imgBusy[key] = true
         pcall(function()
             local fn = config.Compat.fn
-            local dir = V.imgDir .. "/" .. tabKey
+            local dir = sub == "" and V.imgDir or (V.imgDir .. "/gallery")
             local path = dir .. "/" .. name:gsub("[^%w%._%-]", "_")
             ensureDir(dir)
-            local url = V.imgRepo .. tabKey .. "/" .. name:gsub("[^%w%-%._~]", function(c)
+            local url = V.imgRepo .. sub .. name:gsub("[^%w%-%._~]", function(c)
                 return string.format("%%%02X", string.byte(c))
             end)
             local body = download(url)
@@ -28257,13 +38855,40 @@ do
 end
 
 config.varibz.guideOpen = false
+function config.funcs.trackDrag(handle, conns, canStart, begin, move)
+    local UIS = excusemesir.UserInputService
+    local drag = nil
+    table.insert(conns, handle.InputBegan:Connect(function(input)
+        local t = input.UserInputType
+        if drag or (t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch) then return end
+        if canStart and not canStart() then return end
+        drag = {
+            obj = input,
+            mouse = t == Enum.UserInputType.MouseButton1,
+            start = Vector2.new(input.Position.X, input.Position.Y),
+            state = begin and begin() or nil,
+        }
+    end))
+    table.insert(conns, UIS.InputChanged:Connect(function(input)
+        if not drag then return end
+        if (drag.mouse and input.UserInputType == Enum.UserInputType.MouseMovement) or drag.obj == input then
+            move(drag.state, Vector2.new(input.Position.X, input.Position.Y) - drag.start)
+        end
+    end))
+    table.insert(conns, UIS.InputEnded:Connect(function(input)
+        if drag and (drag.obj == input or (drag.mouse and input.UserInputType == Enum.UserInputType.MouseButton1)) then
+            drag = nil
+        end
+    end))
+    return {cancel = function() drag = nil end}
+end
 function config.funcs.openTabGuide(key, title)
     if config.varibz.guideOpen then return end
     local list = config.varibz.Imgs[key]
     if type(list) ~= "table" or #list == 0 then
         config.funcs.n({
             Title = "no art yet :(",
-            Content = tostring(title) .. " guide isnt drawn yet",
+            Content = key == "gallery" and "gallery is empty (for now)" or (tostring(title) .. " guide isnt drawn yet"),
             Length = 2,
             Image = "rbxassetid://10245993691",
             BarColor = Color3.fromRGB(255, 255, 0)
@@ -28278,31 +38903,45 @@ function config.funcs.openTabGuide(key, title)
     local conns = {}
     local WHITE = Color3.fromRGB(255, 255, 255)
     local DIM = Color3.fromRGB(110, 110, 110)
+    local HEAD, FOOT = 28, 44
+    local MINW, MINH = 260, 200
+    local function viewport()
+        local cam = workspace.CurrentCamera
+        return cam and cam.ViewportSize or Vector2.new(1280, 720)
+    end
     local gui = Instance.new("ScreenGui")
-    gui.Name = rngifynames.instname("misc_gui_26632")
+    gui.Name = config.rngifynames.instname("misc_gui_26632")
     gui.IgnoreGuiInset = true
     gui.ResetOnSpawn = false
     gui.DisplayOrder = 2147483647
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = excusemesir.CoreGui
-    local bg = Instance.new("Frame")
-    bg.Size = UDim2.fromScale(1, 1)
-    bg.BackgroundColor3 = Color3.new(0, 0, 0)
-    bg.BackgroundTransparency = 1
-    bg.BorderSizePixel = 0
-    bg.Active = true
-    bg.ZIndex = 1
-    bg.Parent = gui
+    local vp = viewport()
+    local pw = math.clamp(math.floor(vp.X * 0.7), MINW, 900)
+    local ph = math.clamp(math.floor(vp.Y * 0.62), MINH, 700)
+    local panel = Instance.new("Frame")
+    panel.Position = UDim2.fromOffset(math.floor((vp.X - pw) / 2), math.floor((vp.Y - ph) / 2 * 0.9))
+    panel.Size = UDim2.fromOffset(pw, ph)
+    panel.BackgroundColor3 = Color3.new(0, 0, 0)
+    panel.BackgroundTransparency = 1
+    panel.BorderSizePixel = 0
+    panel.Active = true
+    panel.ZIndex = 1
+    panel.Parent = gui
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = WHITE
+    stroke.Thickness = 1
+    stroke.Transparency = 1
+    stroke.Parent = panel
     local function mk(class, props)
         local o = Instance.new(class)
         for k, v in pairs(props) do o[k] = v end
-        o.Parent = bg
+        o.Parent = panel
         return o
     end
     local view = mk("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.45),
-        Size = UDim2.fromScale(0.7, 0.56),
+        Position = UDim2.fromOffset(0, HEAD),
+        Size = UDim2.new(1, 0, 1, -(HEAD + FOOT)),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ClipsDescendants = true,
@@ -28317,23 +38956,33 @@ function config.funcs.openTabGuide(key, title)
     img.ImageTransparency = 1
     img.ZIndex = 2
     img.Parent = view
-    local function label(pos, size, txt, anchor)
-        return mk("TextLabel", {
-            AnchorPoint = anchor or Vector2.new(0.5, 0),
-            Position = pos,
-            Size = size,
-            BackgroundTransparency = 1,
-            Font = Enum.Font.Code,
-            TextSize = 14,
-            TextColor3 = WHITE,
-            TextTransparency = 1,
-            TextWrapped = true,
-            Text = txt,
-            ZIndex = 2,
-        })
-    end
-    local header = label(UDim2.new(0.5, 0, 0.05, 0), UDim2.new(0.8, 0, 0, 24), "")
-    local caption = label(UDim2.new(0.5, 0, 1, -50), UDim2.new(0.7, 0, 0, 36), "", Vector2.new(0.5, 1))
+    local header = mk("TextLabel", {
+        Position = UDim2.fromOffset(8, 0),
+        Size = UDim2.new(1, -84, 0, HEAD),
+        BackgroundTransparency = 1,
+        Font = Enum.Font.Code,
+        TextSize = 14,
+        TextColor3 = WHITE,
+        TextTransparency = 1,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        Text = "",
+        Active = true,
+        ZIndex = 3,
+    })
+    local caption = mk("TextLabel", {
+        AnchorPoint = Vector2.new(0, 1),
+        Position = UDim2.new(0, 68, 1, -4),
+        Size = UDim2.new(1, -160, 0, 36),
+        BackgroundTransparency = 1,
+        Font = Enum.Font.Code,
+        TextSize = 12,
+        TextColor3 = WHITE,
+        TextTransparency = 1,
+        TextWrapped = true,
+        Text = "",
+        ZIndex = 3,
+    })
     local function btn(txt, pos, anchor, size, ts)
         return mk("TextButton", {
             AnchorPoint = anchor,
@@ -28341,17 +38990,19 @@ function config.funcs.openTabGuide(key, title)
             Size = size,
             BackgroundTransparency = 1,
             Font = Enum.Font.Code,
-            TextSize = ts or 22,
+            TextSize = ts or 20,
             TextColor3 = WHITE,
             TextTransparency = 1,
             Text = txt,
             AutoButtonColor = false,
-            ZIndex = 3,
+            ZIndex = 4,
         })
     end
-    local left = btn("[ < ]", UDim2.new(0.02, 0, 0.45, 0), Vector2.new(0, 0.5), UDim2.fromOffset(84, 56))
-    local right = btn("[ > ]", UDim2.new(0.98, 0, 0.45, 0), Vector2.new(1, 0.5), UDim2.fromOffset(84, 56))
-    local back = btn("[ leaveeeee ]", UDim2.new(0.5, 0, 1, -8), Vector2.new(0.5, 1), UDim2.fromOffset(150, 34), 18)
+    local left = btn("[ < ]", UDim2.new(0, 6, 1, -4), Vector2.new(0, 1), UDim2.fromOffset(58, 36))
+    local right = btn("[ > ]", UDim2.new(1, -30, 1, -4), Vector2.new(1, 1), UDim2.fromOffset(58, 36))
+    local back = btn("[ leave ]", UDim2.new(1, -4, 0, 0), Vector2.new(1, 0), UDim2.fromOffset(74, HEAD), 14)
+    local grip = btn("//", UDim2.new(1, -2, 1, -2), Vector2.new(1, 1), UDim2.fromOffset(24, 24), 14)
+    local fades = {header, caption, left, right, back, grip}
     local function entry(i)
         local e = list[i]
         if type(e) == "table" then return e.Image, e.Caption or "" end
@@ -28360,7 +39011,7 @@ function config.funcs.openTabGuide(key, title)
     local function refreshArrows()
         left.TextColor3 = idx == 1 and DIM or WHITE
         right.TextColor3 = idx == #list and DIM or WHITE
-        header.Text = "[Guide]: " .. tostring(title) .. "  [" .. idx .. "/" .. #list .. "]"
+        header.Text = (key == "gallery" and "[Art]: " or "[Guide]: ") .. tostring(title) .. "  [" .. idx .. "/" .. #list .. "]"
     end
     local zoom, pxN, pyN = 1, 0, 0
     local MAXZOOM = 6
@@ -28442,19 +39093,39 @@ function config.funcs.openTabGuide(key, title)
         for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
         local info = TweenInfo.new(0.2)
         TS:Create(img, info, {ImageTransparency = 1}):Play()
-        for _, o in ipairs({header, caption, left, right, back}) do
+        for _, o in ipairs(fades) do
             TS:Create(o, info, {TextTransparency = 1}):Play()
         end
-        TS:Create(bg, info, {BackgroundTransparency = 1}):Play()
+        TS:Create(panel, info, {BackgroundTransparency = 1}):Play()
+        TS:Create(stroke, info, {Transparency = 1}):Play()
         task.delay(0.22, function()
             pcall(function() gui:Destroy() end)
             config.varibz.guideOpen = false
         end)
     end
-
     table.insert(conns, left.Activated:Connect(function() step(-1) end))
     table.insert(conns, right.Activated:Connect(function() step(1) end))
     table.insert(conns, back.Activated:Connect(close))
+    local pinch, drag = nil, nil
+    local function panelBegin() return panel.Position end
+    local function panelMove(p0, d)
+        local v = viewport()
+        local x = math.clamp(p0.X.Offset + d.X, 60 - panel.AbsoluteSize.X, v.X - 60)
+        local y = math.clamp(p0.Y.Offset + d.Y, 0, v.Y - HEAD)
+        panel.Position = UDim2.fromOffset(x, y)
+    end
+    config.funcs.trackDrag(header, conns, function() return not closing end, panelBegin, panelMove)
+    local viewMover = config.funcs.trackDrag(view, conns, function()
+        return not closing and not pinch and zoom <= 1.001
+    end, panelBegin, panelMove)
+    config.funcs.trackDrag(grip, conns, function() return not closing end, function() return panel.AbsoluteSize end, function(s0, d)
+        local v = viewport()
+        local pos = panel.Position
+        local w = math.clamp(s0.X + d.X, MINW, math.max(MINW, v.X - pos.X.Offset))
+        local h = math.clamp(s0.Y + d.Y, MINH, math.max(MINH, v.Y - pos.Y.Offset))
+        panel.Size = UDim2.fromOffset(w, h)
+    end)
+
     table.insert(conns, UIS.InputChanged:Connect(function(input)
         if closing or input.UserInputType ~= Enum.UserInputType.MouseWheel then return end
         local cx, cy = toView(UIS:GetMouseLocation())
@@ -28462,7 +39133,6 @@ function config.funcs.openTabGuide(key, title)
         local u, v = (cx - pxN) / zoom, (cy - pyN) / zoom
         zoomAt(zoom * (1.2 ^ input.Position.Z), cx, cy, u, v)
     end))
-    local pinch, drag = nil, nil
     table.insert(conns, UIS.TouchPinch:Connect(function(positions, scale, _, state)
         if closing then return end
         if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
@@ -28471,6 +39141,7 @@ function config.funcs.openTabGuide(key, title)
         end
         if #positions < 2 then return end
         drag = nil
+        viewMover.cancel()
         local center = (positions[1] + positions[2]) / 2 + GS:GetGuiInset()
         local cx, cy = toView(center)
         if not cx then return end
@@ -28515,21 +39186,755 @@ function config.funcs.openTabGuide(key, title)
             drag = nil
         end
     end))
-    table.insert(conns, UIS.InputBegan:Connect(function(input)
+    table.insert(conns, UIS.InputBegan:Connect(function(input, gp)
+        if gp then return end
         if input.KeyCode == Enum.KeyCode.Left then step(-1)
         elseif input.KeyCode == Enum.KeyCode.Right then step(1)
-        elseif input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.Space then close() end
+        elseif input.KeyCode == Enum.KeyCode.Escape then close() end
     end))
     show(1, true)
     local fin = TweenInfo.new(0.25)
-    TS:Create(bg, fin, {BackgroundTransparency = 0}):Play()
+    TS:Create(panel, fin, {BackgroundTransparency = 0.12}):Play()
+    TS:Create(stroke, fin, {Transparency = 0.35}):Play()
     TS:Create(img, fin, {ImageTransparency = 0}):Play()
-    for _, o in ipairs({header, caption, left, right, back}) do
+    for _, o in ipairs(fades) do
         TS:Create(o, fin, {TextTransparency = 0}):Play()
     end
 end
+do
+    local V = config.varibz
+    local ES = excusemesir
+    local RS = ES.RunService
+    local G = V.guide
+    G.active, G.running = false, false
+    G.pool, G.recs, G.cands, G.sigs = {}, {}, {}, {}
+    G.pins, G.drag = {}, nil
+    local CFG = {
+        maxLines = 7,
+        useDesc = true,
+        descMaxChars = 220,
+        fadeSpeed = 12,
+        slideSpeed = 7,
+        textSize = 13,
+        minWidth = 110,
+        maxWidth = 230,
+        widthScale = true,
+        widthScaleMin = 0.6,
+        widthScaleMax = 1.25,
+        scanEvery = 0.12,
+        stickPx = 48,
+        edgeEnter = 2,
+        edgeLeave = 16,
+        enterFrac = 0.4,
+        leaveFrac = 0.22,
+        minDwell = 0.7,
+        cutHold = 0.3,
+        backing = 0.35,
+        thickness = 1,
+        startPos = Vector2.new(36, 60),
+        endPos = Vector2.new(60, 60),
+        invertedStartPos = Vector2.new(36, 60),
+        invertedEndPos = Vector2.new(0, 60),
+        strokeThickness = 1,
+        strokeColor = Color3.new(1, 1, 1),
+        strokeLineJoin = Enum.LineJoinMode.Miter,
+        minGap = 6,
+        screenMargin = 8,
+    }
+    G.cfg = CFG
+    local WHITE = Color3.new(1, 1, 1)
+    local LEAF = {Toggle = true, Button = true, Slider = true, Dropdown = true, Input = true, Keybind = true, Colorpicker = true}
+    local SYM_TEXT = {
+        ["◆"] = "saved in the global config (config.cfg)",
+        ["◇"] = "saved in the per-game config",
+        ["❖"] = "can't be saved/loaded (that doesn't mean it's broken)",
+        ["⚠"] = "unsafe or risky, can cause bugs in some conditions",
+        ["■"] = "experimental, bugs are expected",
+    }
+    local function norm(t)
+        return config.funcs.splitTitle(t).base:lower()
+    end
+    local function clip(s)
+        local cut = utf8.offset(s, CFG.descMaxChars + 1)
+        if cut and cut <= #s then return s:sub(1, cut - 1) .. "..." end
+        return s
+    end
+    local function usage(el)
+        local t = el.__type
+        if t == "Toggle" then return "toggle: tap to switch it on or off"
+        elseif t == "Button" then return "button: tap to run it once"
+        elseif t == "Slider" then
+            local v = el.Value
+            if type(v) == "table" and v.Min and v.Max then
+                return "slider: drag or type a number from " .. v.Min .. " to " .. v.Max
+            end
+            return "slider: drag or type a number"
+        elseif t == "Dropdown" then
+            local names = {}
+            if type(el.Values) == "table" then
+                for _, o in ipairs(el.Values) do
+                    names[#names + 1] = type(o) == "table" and tostring(o.Title or o.Name or "") or tostring(o)
+                    if #names >= 6 then break end
+                end
+            end
+            local list = #names > 0 and (": " .. table.concat(names, " / ")) or ""
+            return (el.Multi and "multi-select dropdown" or "dropdown, pick one") .. list
+        elseif t == "Input" then return "textbox: type a value, press enter"
+        elseif t == "Keybind" then return "keybind: tap it, then press the key(s) you want"
+        elseif t == "Colorpicker" then return "color picker: tap to change the color" end
+        return nil
+    end
+    local EXPLAIN = {
+        Toggle = "switch (on/off)", Button = "button", Slider = "number setting", Dropdown = "choice list",
+        Input = "text/number box", Keybind = "keybind", Colorpicker = "color",
+    }
+    local function collect(list, out, depth, ctx)
+        if type(list) ~= "table" or depth > 4 then return end
+        ctx = ctx or {}
+        local iter = #list > 0 and ipairs or pairs
+        for _, el in iter(list) do
+            if type(el) == "table" then
+                local f, title = el.ElementFrame, el.Title
+                if typeof(f) == "Instance" and type(title) == "string" then
+                    local isLeaf = LEAF[el.__type]
+                    local nt = isLeaf and norm(title) or nil
+                    local sp = config.funcs.splitTitle(title)
+                    local isSub = #sp.struct > 0
+                    local linked = false
+                    for _, x in ipairs(sp.struct) do if x == "⇵" then linked = true end end
+                    local note = nt and (G.lookup[G.tabKey .. nt] or G.lookup[nt]) or nil
+                    if not note and isLeaf then
+                        note = "the " .. sp.base .. " " .. (EXPLAIN[el.__type] or "setting")
+                    end
+                    if note then
+                        note = note .. "\n(" .. usage(el) .. ")"
+                        local extra = {}
+                        for _, sym in ipairs(sp.info) do
+                            if SYM_TEXT[sym] then extra[#extra + 1] = sym .. " " .. SYM_TEXT[sym] end
+                        end
+                        if isSub and ctx.lastMain and not linked then extra[#extra + 1] = "↳ sub-toggle of " .. ctx.lastMain end
+                        if #extra > 0 then note = note .. "\n" .. table.concat(extra, "\n") end
+                    end
+                    if note and note ~= "" then
+                        local rec = {
+                            el = el, frame = f, text = "> " .. title .. "\n" .. note, base = sp.base, isSub = isSub, linked = linked,
+                            startPos = el.startPos, endPos = el.endPos,
+                            invertedStartPos = el.invertedStartPos, invertedEndPos = el.invertedEndPos,
+                        }
+                        if isLeaf then
+                            if isSub then ctx.lastSub = rec else ctx.lastMain = sp.base end
+                            if linked then
+                                local partner = ctx.prev and ctx.prev.isSub and ctx.prev or nil
+                                if partner then
+                                    rec.text = rec.text .. "\n⇵ linked to " .. partner.base
+                                    if partner.linked then partner.text = partner.text .. "\n⇵ linked to " .. sp.base
+                                    elseif not partner.hasBack then partner.text = partner.text .. "\n⇵ " .. sp.base .. " is linked to this" end
+                                    partner.hasBack = true
+                                else
+                                    rec.text = rec.text .. "\n⇵ linked to another sub-feature"
+                                end
+                            end
+                            ctx.prev = rec
+                        end
+                        out[#out + 1] = rec
+                    end
+                end
+                if type(el.Elements) == "table" and el.Elements ~= list then collect(el.Elements, out, depth + 1, ctx) end
+            end
+        end
+    end
+    local function mk(class, props, parent)
+        local o = Instance.new(class)
+        for k, v in pairs(props) do o[k] = v end
+        pcall(function() o.Interactable = false end)
+        o.Parent = parent
+        return o
+    end
+    local function newRec()
+        local rec = {alpha = 0, target = 0, wanted = 0, h = 0, w = 0}
+        rec.line = mk("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = WHITE, BorderSizePixel = 0,
+            BackgroundTransparency = 1, Active = false, ZIndex = 1,
+        }, G.gui)
+        rec.dot = mk("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = WHITE,
+            BorderSizePixel = 0, BackgroundTransparency = 1, Active = false, ZIndex = 2,
+        }, G.gui)
+        rec.label = mk("TextLabel", {
+            AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromOffset(160, 0),
+            BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+            Font = Enum.Font.Code, TextSize = CFG.textSize, TextColor3 = WHITE, TextTransparency = 1,
+            TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+            Active = false, ZIndex = 3, Text = "",
+        }, G.gui)
+        mk("UIPadding", {PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3)}, rec.label)
+        rec.stroke = mk("UIStroke", {
+            Color = CFG.strokeColor, Thickness = CFG.strokeThickness,
+            LineJoinMode = CFG.strokeLineJoin, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Transparency = 1,
+        }, rec.label)
+        rec.label.InputBegan:Connect(function(input)
+            local t = input.UserInputType
+            if G.drag or not rec.cand or rec.alpha < 0.3 then return end
+            if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then return end
+            local el = rec.cand.el
+            G.drag = {
+                key = el, obj = input, mouse = t == Enum.UserInputType.MouseButton1,
+                start = Vector2.new(input.Position.X, input.Position.Y), pin = G.pins[el] or Vector2.zero,
+            }
+        end)
+        return rec
+    end
+    local function show(rec, on)
+        rec.line.Visible, rec.dot.Visible, rec.label.Visible = on, on, on
+    end
+    local function acquire()
+        local rec = table.remove(G.pool) or newRec()
+        rec.alpha, rec.target, rec.wanted, rec.ly = 0, 0, 0, nil
+        rec.cand, rec.h = nil, 0
+        rec.la, rec.mT, rec.mW, rec.mH, rec.lx, rec.lyy = nil, nil, nil, nil, nil, nil
+        show(rec, true)
+        return rec
+    end
+    local function release(rec)
+        show(rec, false)
+        if #G.pool < CFG.maxLines + 2 then G.pool[#G.pool + 1] = rec
+        else rec.line:Destroy() rec.dot:Destroy() rec.label:Destroy() end
+    end
+    local function applyAlpha(r)
+        local a = math.clamp(r.alpha, 0, 1)
+        if r.la == a then return end
+        r.la = a
+        r.line.BackgroundTransparency = 1 - a * 0.9
+        r.dot.BackgroundTransparency = 1 - a
+        r.label.TextTransparency = 1 - a
+        r.label.BackgroundTransparency = 1 - a * (1 - CFG.backing)
+        local live = a > 0.3
+        if r.label.Active ~= live then
+            r.label.Active = live
+            pcall(function() r.label.Interactable = live end)
+        end
+        if r.stroke then
+            r.stroke.Transparency = 1 - a
+            r.stroke.Color = CFG.strokeColor
+            r.stroke.Thickness = CFG.strokeThickness
+            r.stroke.LineJoinMode = CFG.strokeLineJoin
+        end
+    end
+    local function destroy()
+        G.active, G.running = false, false
+        if G.conn then G.conn:Disconnect() G.conn = nil end
+        if G.tabConn then pcall(function() G.tabConn:Disconnect() end) G.tabConn = nil end
+        for _, c in ipairs(G.sigs) do pcall(function() c:Disconnect() end) end
+        if G.gui then pcall(function() G.gui:Destroy() end) end
+        G.gui, G.hint, G.tab = nil, nil, nil
+        G.pool, G.recs, G.cands, G.sigs = {}, {}, {}, {}
+        G.drag = nil
+    end
+    function G.stop(instant)
+        if not G.running then return end
+        G.active = false
+        if G.tabConn then pcall(function() G.tabConn:Disconnect() end) G.tabConn = nil end
+        if instant then destroy() end
+    end
+    local function measureH(r, label, text, width)
+        if r.mT == text and r.mW == width and r.mH then return r.mH end
+        label.Text = text
+        label.Size = UDim2.fromOffset(width, 0)
+        local ok, h = pcall(function() return label.TextBounds.Y end)
+        local out
+        if ok and h and h > 0 then out = h + 6
+        else out = label.AbsoluteSize.Y > 0 and label.AbsoluteSize.Y or 40 end
+        r.mT, r.mW, r.mH = text, width, out
+        return out
+    end
+    local function widthScaleFor(screenX)
+        if not CFG.widthScale then return 1 end
+        return math.clamp(screenX / 1280, CFG.widthScaleMin, CFG.widthScaleMax)
+    end
+    local function placeLine(r, fx, fy, ex, ey)
+        local dx, dy = ex - fx, ey - fy
+        local lk = math.floor(fx) * 31 + math.floor(fy) * 17 + math.floor(ex) * 13 + math.floor(ey)
+        if r.lk == lk then return false end
+        r.lk = lk
+        r.line.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), CFG.thickness)
+        r.line.Position = UDim2.fromOffset((fx + ex) / 2, (fy + ey) / 2)
+        r.line.Rotation = math.deg(math.atan2(dy, dx))
+        r.dot.Position = UDim2.fromOffset(fx, fy)
+        return true
+    end
+    local function step(dt)
+        local win, tab = config.state.Window, G.tab
+        if not win or win.Destroyed or not tab then return destroy() end
+        G.frame = (G.frame or 0) + 1
+        local scroll = tab.UIElements and tab.UIElements.ContainerFrame
+        local main = win.UIElements and win.UIElements.Main
+        if typeof(scroll) ~= "Instance" or not scroll.Parent or typeof(main) ~= "Instance" then return destroy() end
+        if G.active and not G.hasEvent and tab.Selected ~= true then G.stop() end
+        local want = (G.active and not win.Closed and main.Visible) and 1 or 0
+        local k = 1 - math.exp(-CFG.fadeSpeed * dt)
+        G.vis = G.vis + (want - G.vis) * k
+        if not G.active and G.vis < 0.03 then return destroy() end
+        local now = os.clock()
+        local wp0, ws0, sc0 = main.AbsolutePosition, main.AbsoluteSize, G.gui.AbsoluteSize
+        local sig = wp0.X + wp0.Y * 7 + ws0.X * 13 + ws0.Y * 17 + sc0.X * 19 + sc0.Y * 23
+        local sigSame = sig == G.sig
+        G.sig = sig
+        if G.settled and sigSame and not G.dirty and not G.drag and G.active and G.vis > 0.97
+            and now - G.lastScan < 0.4 then
+            return
+        end
+        if G.active and (G.dirty or now - G.lastScan >= (G.settled and 0.3 or CFG.scanEvery)) then
+            G.dirty, G.lastScan = false, now
+            local n = #tab.Elements
+            if n ~= G.lastN or now - G.lastCollect >= 2 then
+                G.lastN, G.lastCollect = n, now
+                local out = {}
+                collect(tab.Elements, out, 1)
+                G.cands = out
+            end
+            local top = scroll.AbsolutePosition.Y
+            local vh = scroll.AbsoluteSize.Y
+            local mid = top + vh / 2
+            local picks = {}
+            local edgeTop, edgeBot
+            for _, c in ipairs(G.cands) do
+                local f = c.frame
+                if f.Parent and f.Visible then
+                    local h = f.AbsoluteSize.Y
+                    if h > 0 then
+                        local y0 = f.AbsolutePosition.Y
+                        local ov = math.min(y0 + h, top + vh) - math.max(y0, top)
+                        if ov > 0 then
+                            local curR = G.recs[c.el]
+                            local lo = (curR and curR.wanted > 0) and CFG.leaveFrac or CFG.enterFrac
+                            local t = math.clamp((ov / math.min(h, vh) - lo) / 0.4, 0, 1)
+                            local item = {c = c, t = t, d = math.abs(y0 + h / 2 - mid), y0 = y0, y1 = y0 + h}
+                            if t > 0 then picks[#picks + 1] = item end
+                            if not edgeTop or y0 < edgeTop.y0 then edgeTop = item end
+                            if not edgeBot or item.y1 > edgeBot.y1 then edgeBot = item end
+                        end
+                    end
+                end
+            end
+            for _, it in ipairs(picks) do
+                local cur = G.recs[it.c.el]
+                it.score = it.d - ((cur and cur.wanted > 0) and CFG.stickPx or 0)
+            end
+            table.sort(picks, function(a, b)
+                if a.score ~= b.score then return a.score < b.score end
+                return a.y0 < b.y0
+            end)
+            local cy = scroll.CanvasPosition.Y
+            local maxY = math.max(0, scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteWindowSize.Y)
+            local chosen, pinned = {}, {}
+            if G.atTop then G.atTop = cy <= CFG.edgeLeave else G.atTop = cy <= CFG.edgeEnter end
+            if G.atBot then G.atBot = cy >= maxY - CFG.edgeLeave else G.atBot = cy >= maxY - CFG.edgeEnter end
+            if edgeTop and G.atTop then
+                edgeTop.t, edgeTop.edge = 1, true
+                chosen[#chosen + 1] = edgeTop
+                pinned[edgeTop.c] = true
+            end
+            if edgeBot and G.atBot and not pinned[edgeBot.c] then
+                edgeBot.t, edgeBot.edge = 1, true
+                chosen[#chosen + 1] = edgeBot
+                pinned[edgeBot.c] = true
+            end
+            for _, it in ipairs(picks) do
+                local cur = G.recs[it.c.el]
+                if cur and cur.wanted > 0 and cur.since and now - cur.since < CFG.minDwell
+                    and not pinned[it.c] and #chosen < CFG.maxLines then
+                    chosen[#chosen + 1] = it
+                    pinned[it.c] = true
+                end
+            end
+            for _, it in ipairs(picks) do
+                if #chosen >= CFG.maxLines then break end
+                if not pinned[it.c] then chosen[#chosen + 1] = it end
+            end
+            for _, r in pairs(G.recs) do r.was = r.wanted > 0; r.wanted, r.edge = 0, false end
+            for _, p in ipairs(chosen) do
+                local r = G.recs[p.c.el]
+                if not r then
+                    r = acquire()
+                    G.recs[p.c.el] = r
+                end
+                if r.cand ~= p.c then
+                    r.cand = p.c
+                    if r.label.Text ~= p.c.text then r.label.Text = p.c.text end
+                end
+                if not r.was then r.since = now end
+                r.wanted = p.t
+                r.edge = p.edge == true
+            end
+        end
+        local screen = G.gui.AbsoluteSize
+        local wp, ws = main.AbsolutePosition, main.AbsoluteSize
+        local wx = wp.X
+        local leftFree, rightFree = wx, screen.X - (wx + ws.X)
+        local wScale = widthScaleFor(screen.X)
+        local minW = math.floor(CFG.minWidth * wScale)
+        local maxWLimit = math.floor(CFG.maxWidth * wScale)
+        local need = minW + 24
+        local rightOk, leftOk = rightFree >= need, leftFree >= need
+        local overlap = not (rightOk or leftOk)
+        local mainRight
+        if rightOk and leftOk then mainRight = rightFree >= leftFree
+        elseif rightOk then mainRight = true
+        elseif leftOk then mainRight = false
+        else mainRight = rightFree >= leftFree end
+        local function mkSide(isRight)
+            local colX
+            if overlap then
+                colX = isRight and (screen.X - maxWLimit - 6) or 6
+            else
+                colX = isRight and (wx + ws.X + 12) or (wx - 12 - maxWLimit)
+            end
+            local colMax = maxWLimit
+            if isRight then colMax = math.min(colMax, screen.X - colX - 12)
+            else colMax = math.min(colMax, colX + maxWLimit - 12) end
+            return {right = isRight, inv = not isRight, colX = colX, colMax = math.max(colMax, minW)}
+        end
+        local mainSide = mkSide(mainRight)
+        local extraSide
+        if rightOk and leftOk then
+            extraSide = mkSide(not mainRight)
+        elseif overlap and screen.X >= maxWLimit * 2 + 24 then
+            extraSide = mkSide(not mainRight)
+        end
 
-local InfoTab = config.state.Window:Tab({
+        local gap, margin = CFG.minGap, CFG.screenMargin
+        local bottom = screen.Y - margin
+        local function geom(S, c)
+            local sp = (S.inv and (c.invertedStartPos or c.startPos or CFG.invertedStartPos or CFG.startPos)) or (c.startPos or CFG.startPos)
+            local ep = (S.inv and (c.invertedEndPos or c.endPos or CFG.invertedEndPos or CFG.endPos)) or (c.endPos or CFG.endPos)
+            return sp, ep
+        end
+        local function heightFor(r, width)
+            local text = r.cand.text
+            if r.mcT ~= text then r.mcT, r.mc = text, {} end
+            local h = r.mc[width]
+            if h then return h end
+            local label = r.label
+            label.Text = text
+            label.Size = UDim2.fromOffset(width, 0)
+            local ok, th = pcall(function() return label.TextBounds.Y end)
+            if ok and th and th > 0 then h = th + 6
+            else h = label.AbsoluteSize.Y > 0 and label.AbsoluteSize.Y or 40 end
+            r.mc[width] = h
+            return h
+        end
+        local wantList = {}
+        for _, r in pairs(G.recs) do
+            if r.wanted > 0 and r.cand then
+                local fp, fs = r.cand.frame.AbsolutePosition, r.cand.frame.AbsoluteSize
+                r.fy = fp.Y + fs.Y / 2
+                wantList[#wantList + 1] = r
+            end
+        end
+        table.sort(wantList, function(a, b)
+            if a.fy ~= b.fy then return a.fy < b.fy end
+            return a.cand.text < b.cand.text
+        end)
+        local function widthFor(S)
+            if #wantList == 0 then return minW end
+            local minLabelX = math.huge
+            for _, r in ipairs(wantList) do
+                local _, ep = geom(S, r.cand)
+                local lx = S.colX + ep.X
+                if lx < minLabelX then minLabelX = lx end
+            end
+            local w = math.floor(math.clamp(screen.X - 6 - minLabelX, minW, S.colMax))
+            return math.min(w, math.floor(screen.X * 0.55))
+        end
+        mainSide.w = widthFor(mainSide)
+        if extraSide then extraSide.w = widthFor(extraSide) end
+        local DISPLACE = 24
+        local function assign(list)
+            local cols = {{S = mainSide, cur = margin, notes = {}}}
+            if extraSide then cols[2] = {S = extraSide, cur = margin, notes = {}} end
+            local cut = {}
+            for _, r in ipairs(list) do
+                local best, bestDisp, bestFits
+                for ci, col in ipairs(cols) do
+                    local sp, ep = geom(col.S, r.cand)
+                    local h = heightFor(r, col.S.w)
+                    local ideal = r.fy + ep.Y - h / 2
+                    local y = math.max(ideal, col.cur)
+                    local opt = {col = col, sp = sp, ep = ep, h = h, ty = r.fy + ep.Y, fits = y + h <= bottom, disp = y - ideal, y = y}
+                    if ci == 1 then
+                        best = opt
+                    elseif opt.fits and (not best.fits or (best.disp > DISPLACE and opt.disp < best.disp - 8)) then
+                        best = opt
+                    end
+                end
+                if best.fits then
+                    local col = best.col
+                    r.S, r._sPos, r._ePos, r._targetY, r.h, r.w = col.S, best.sp, best.ep, best.ty, best.h, col.S.w
+                    r.fx = col.S.right and (r.cand.frame.AbsolutePosition.X + r.cand.frame.AbsoluteSize.X) or r.cand.frame.AbsolutePosition.X
+                    col.cur = best.y + best.h + gap
+                    col.notes[#col.notes + 1] = r
+                else
+                    cut[#cut + 1] = r
+                end
+            end
+            return cols, cut
+        end
+        local cols, cutList = assign(wantList)
+        for _ = 1, 16 do
+            local edgeCut = false
+            for _, r in ipairs(cutList) do
+                if r.edge then edgeCut = true break end
+            end
+            if not edgeCut then break end
+            local drop
+            for i, r in ipairs(wantList) do
+                if not r.edge then drop = i break end
+            end
+            if not drop then break end
+            table.remove(wantList, drop)
+            cols, cutList = assign(wantList)
+        end
+        for _, r in pairs(G.recs) do r.target = 0 end
+        local inLayout = {}
+        for _, col in ipairs(cols) do
+            for _, r in ipairs(col.notes) do
+                inLayout[r] = true
+                r.cutSince = nil
+                r.target = r.wanted
+                r.shownOn = true
+                if r.label.Size.X.Offset ~= r.w then r.label.Size = UDim2.fromOffset(r.w, 0) end
+                if r.label.Text ~= r.cand.text then r.label.Text = r.cand.text end
+            end
+        end
+        for _, r in ipairs(cutList) do
+            inLayout[r] = true
+            r.cutSince = r.cutSince or now
+            r.target = ((r.shownOn and now - r.cutSince < CFG.cutHold) and r.wanted) or 0
+            r.shownOn = r.target > 0
+        end
+        for _, r in pairs(G.recs) do
+            if not inLayout[r] then r.shownOn = false end
+        end
+        local ks = 1 - math.exp(-CFG.slideSpeed * dt)
+        local moving = math.abs(want - G.vis) > 0.02
+        for key, r in pairs(G.recs) do
+            local goal = (r.target or 0) * G.vis
+            r.alpha = r.alpha + (goal - r.alpha) * k
+            if math.abs(goal - r.alpha) < 0.004 then r.alpha = goal else moving = true end
+            applyAlpha(r)
+            if r.target == 0 and r.alpha < 0.02 then
+                release(r)
+                G.recs[key] = nil
+            end
+        end
+        if G.hint then
+            G.hint.TextTransparency = 1 - G.vis
+            G.hint.BackgroundTransparency = 1 - G.vis * (1 - CFG.backing)
+        end
+        local activeRects = {}
+        local function placeColumn(placed)
+            local n = #placed
+            if n == 0 then return end
+            local cursor = margin
+            local ys, dys = {}, {}
+            for i, r in ipairs(placed) do
+                local y = math.max(r._targetY - r.h / 2, cursor)
+                r.ly = r.ly and (r.ly + (y - r.ly) * ks) or y
+                if math.abs(y - r.ly) < 0.3 then r.ly = y else moving = true end
+                ys[i] = r.ly
+                cursor = y + r.h + gap
+            end
+            local shownCursor = margin
+            for i, r in ipairs(placed) do
+                local dy = math.max(ys[i], shownCursor)
+                dys[i] = dy
+                shownCursor = dy + r.h + gap
+            end
+            local limit = bottom
+            for i = n, 1, -1 do
+                local r = placed[i]
+                if dys[i] + r.h > limit then dys[i] = math.max(margin, limit - r.h) end
+                limit = dys[i] - gap
+            end
+            for i, r in ipairs(placed) do
+                local S = r.S
+                if dys[i] ~= r.ly then moving = true end
+                local labelX = S.colX + r._ePos.X
+                local labelY = dys[i]
+                local pin = G.pins[r.cand.el]
+                if pin then
+                    labelX = labelX + pin.X
+                    labelY = labelY + pin.Y
+                end
+                if labelX < 6 then labelX = 6 end
+                if labelX + r.w > screen.X - 6 then labelX = math.max(6, screen.X - 6 - r.w) end
+                if labelY < 6 then labelY = 6 end
+                if labelY + r.h > screen.Y - 6 then labelY = math.max(6, screen.Y - 6 - r.h) end
+                local px, py = math.floor(labelX + 0.5), math.floor(labelY + 0.5)
+                if r.lx ~= px or r.lyy ~= py then
+                    r.lx, r.lyy = px, py
+                    r.label.Position = UDim2.fromOffset(px, py)
+                end
+                local ex = S.right and labelX or (labelX + r.w)
+                local ey = labelY + r.h / 2
+                if placeLine(r, r.fx + r._sPos.X, r.fy + r._sPos.Y, ex, ey) then moving = true end
+                r.sx, r.sy, r.right, r.posFrame = r._sPos.X, r._sPos.Y, S.right, G.frame
+                activeRects[#activeRects + 1] = {px, py, px + r.w, py + r.h}
+            end
+        end
+        for _, col in ipairs(cols) do placeColumn(col.notes) end
+        local fading = {}
+        for key, r in pairs(G.recs) do
+            if r.posFrame ~= G.frame and r.alpha >= 0.02 and r.cand and r.lx and r.lyy then
+                local f = r.cand.frame
+                if typeof(f) ~= "Instance" or not f.Parent then
+                    r.alpha = 0
+                    applyAlpha(r)
+                    release(r)
+                    G.recs[key] = nil
+                else
+                    fading[#fading + 1] = r
+                end
+            end
+        end
+        table.sort(fading, function(a, b)
+            if a.alpha ~= b.alpha then return a.alpha > b.alpha end
+            return a.lyy < b.lyy
+        end)
+        for _, r in ipairs(fading) do
+            local f = r.cand.frame
+            local fp, fs = f.AbsolutePosition, f.AbsoluteSize
+            local rx, ry = r.lx, r.lyy
+            local hit = false
+            for _, a in ipairs(activeRects) do
+                if rx < a[3] + gap and rx + r.w > a[1] - gap and ry < a[4] + gap and ry + r.h > a[2] - gap then hit = true break end
+            end
+            if hit then
+                r.shownOn = false
+                r.alpha = r.alpha * (1 - math.min(dt * 16, 1))
+                applyAlpha(r)
+            else
+                activeRects[#activeRects + 1] = {rx, ry, rx + r.w, ry + r.h}
+            end
+            local fx = (r.right and (fp.X + fs.X) or fp.X) + (r.sx or 0)
+            local ex = r.right and rx or (rx + r.w)
+            placeLine(r, fx, fp.Y + fs.Y / 2 + (r.sy or 0), ex, ry + r.h / 2)
+            moving = true
+        end
+        G.settled = not moving
+    end
+
+    function G.start(tab, label)
+        if G.running then destroy() end
+        local win = config.state.Window
+        local scroll = tab.UIElements and tab.UIElements.ContainerFrame
+        if not win or typeof(scroll) ~= "Instance" then return false end
+        G.lookup = {}
+        for k, v in pairs(V.GuideNotes or {}) do
+            if type(v) == "string" then
+                local tn, ti = tostring(k):match("^(.-)::(.+)$")
+                if tn then G.lookup[norm(tn) .. "::" .. norm(ti)] = v
+                else G.lookup[norm(k)] = v end
+            end
+        end
+        G.tabKey = ""
+        for name, t in pairs(V.tabsByName) do
+            if t == tab then G.tabKey = name .. "::" break end
+        end
+        local gui
+        local winGui = scroll:FindFirstAncestorWhichIsA("ScreenGui")
+        if winGui then
+            gui = Instance.new("Frame")
+            gui.BackgroundTransparency = 1
+            gui.BorderSizePixel = 0
+            gui.Size = UDim2.fromScale(1, 1)
+            gui.Active = false
+            gui.ZIndex = 100000
+            pcall(function() gui.Interactable = false end)
+            gui.Name = config.rngifynames.instname("guide_gui")
+            gui.Parent = winGui
+        else
+            gui = Instance.new("ScreenGui")
+            gui.Name = config.rngifynames.instname("guide_gui")
+            gui.ResetOnSpawn = false
+            gui.DisplayOrder = 2147483646
+            gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+            gui.Parent = ES.CoreGui
+        end
+        G.gui, G.tab = gui, tab
+        G.vis, G.lastScan, G.lastCollect, G.lastN, G.dirty = 0, 0, 0, -1, true
+        G.settled, G.sig = false, nil
+        G.atTop, G.atBot = false, false
+        G.hint = mk("TextLabel", {
+            AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8),
+            AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0),
+            BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+            Font = Enum.Font.Code, TextSize = CFG.textSize, TextColor3 = WHITE, TextTransparency = 1,
+            Text = "[guide: " .. tostring(label) .. "] switch tabs to stop :p", ZIndex = 3,
+        }, gui)
+        mk("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3)}, G.hint)
+        G.pins, G.drag = {}, nil
+        pcall(function() G.hint.Interactable = true end)
+        G.hint.Active = true
+        config.funcs.trackDrag(G.hint, G.sigs, nil, function() return G.hint.Position end, function(p0, d)
+            G.hint.Position = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y)
+        end)
+        G.sigs[#G.sigs + 1] = ES.UserInputService.InputChanged:Connect(function(input)
+            local d = G.drag
+            if not d then return end
+            if (d.mouse and input.UserInputType == Enum.UserInputType.MouseMovement) or d.obj == input then
+                G.pins[d.key] = d.pin + (Vector2.new(input.Position.X, input.Position.Y) - d.start)
+            end
+        end)
+        G.sigs[#G.sigs + 1] = ES.UserInputService.InputEnded:Connect(function(input)
+            local d = G.drag
+            if d and (d.obj == input or (d.mouse and input.UserInputType == Enum.UserInputType.MouseButton1)) then
+                G.drag = nil
+            end
+        end)
+        local function dirty() G.dirty = true end
+        for _, prop in ipairs({"CanvasPosition", "AbsoluteSize", "AbsoluteCanvasSize"}) do
+            G.sigs[#G.sigs + 1] = scroll:GetPropertyChangedSignal(prop):Connect(dirty)
+        end
+        G.hasEvent = false
+        if type(win.OnTabChanged) == "function" then
+            local ok, conn = pcall(win.OnTabChanged, win, function(newTab)
+                if newTab ~= G.tab then G.stop() end
+            end)
+            if ok and conn then G.tabConn, G.hasEvent = conn, true end
+        end
+        G.active, G.running = true, true
+        G.conn = RS.Heartbeat:Connect(function(dt)
+            local ok, err = pcall(step, dt)
+            if not ok then
+                config.funcs.Gerror("Guide", tostring(err))
+                destroy()
+            end
+        end)
+        config.funcs.Grint("Guide", "live guidelines on for " .. tostring(label))
+        return true
+    end
+    local function notify(title, content)
+        config.funcs.n({
+            Title = title, Content = content, Length = 2,
+            Image = "rbxassetid://10245993691", BarColor = Color3.fromRGB(255, 255, 0)
+        })
+    end
+    function config.funcs.guideTab(key)
+        return V.tabsByName[(tostring(key):gsub("tab$", ""))]
+    end
+    function config.funcs.beginGuide(key, label)
+        local tab = config.funcs.guideTab(key)
+        if not tab then return notify("no tab :(", tostring(label) .. " isnt here right now") end
+        if tab.Locked then return notify("locked :(", tostring(label) .. " is locked") end
+        if tab.Selected ~= true and type(tab.Select) == "function" then pcall(tab.Select, tab) end
+        config.funcs.tabReady(tab)
+        if tab.Selected ~= true then return end
+        G.start(tab, label)
+    end
+end
+local InfoTab = config.varibz.sec.extras:Tab({
     Title = "Information",
     Desc = config.funcs.rng3("Info"),
     Icon = "info",
@@ -28538,107 +39943,99 @@ local InfoTab = config.state.Window:Tab({
 lazyTab(InfoTab, "Info", function()
 InfoTab:Paragraph({
     Title = "Executor Check",
-    Desc = config.Compat.summary(),
+    Desc = (function()
+        local pct = config.Compat.percent()
+        local line = config.funcs.soul("exec", pct)
+        return config.Compat.summary() .. (line and ("\n\n" .. line) or "")
+    end)(),
     Color = config.Compat.anyLocked() and config.Gradow.uicolor.Red or config.Gradow.uicolor.lightGreen
 })
 InfoTab:Space()
-InfoTab:Paragraph({
-    Title = "Support",
-    Desc = "Support grabell & I know u like gravel\neven if its quite buggy\ni know you realllllllly like gravel\nriiight??? :o",
-    Color = config.Gradow.uicolor.lightGreen
-})
-    InfoTab:Paragraph({
-        Title = "Gravel",
-        Desc = "yt is @gpssickle\nim mischievousidhwkwuhd",
-        Color = config.Gradow.uicolor.Red
+do
+    local gcInfoPara = InfoTab:Paragraph({
+        Title = "Game Compatibility",
+        Desc = config.gcompat.info(),
+        Color = config.Gradow.uicolor.lightGreen
     })
-InfoTab:Button({
-    Title = "social hangout game :>",
-    Locked = config.Compat.locked("clipboard"),
-    LockedTitle = config.Compat.why("clipboard"),
-    Desc = "u can dono or play the game :p",
-    Icon = "copy",
-    Callback = function()
-        config.Compat.copy("https://www.roblox.com/games/96489792142939/Happy-Home")
+    local lastInfo
+    config.uiAutoRefresh("gameCompatInfoLoop", 3, 12, function()
+        local d = config.gcompat.info()
+        if d == lastInfo then return false end
+        lastInfo = d
+        pcall(function() gcInfoPara:SetDesc(d) end)
+        return true
+    end)
+    local function say(msg, ok)
         config.funcs.n({
-            Title = "YAYY :D",
-            Content = "Gaem id copied!!!1 ;3",
-            Audio = "rbxassetid://12222253",
-            Length = 1,
-            Image = "rbxassetid://10245993691",
-            BarColor = Color3.fromRGB(255, 255, 0)
+            Title = "Gravel.cc", Content = msg, NotError = ok,
+            Audio = ok and "rbxassetid://122293143209564" or "rbxassetid://97792460360065",
+            Length = 3, Image = "rbxassetid://4483362458",
+            BarColor = ok and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
         })
     end
-})
-
-InfoTab:Button({
-    Title = "profile :p",
-    Locked = config.Compat.locked("clipboard"),
-    LockedTitle = config.Compat.why("clipboard"),
-    Desc = "follow me or i cry 3:",
-    Icon = "user",
-    Callback = function()
-        config.Compat.copy("https://www.roblox.com/users/8517361356/profile")
-        config.funcs.n({
-            Title = "YIPPEEE >:D",
-            Content = "Profy id copied!1!1!",
-            Audio = "rbxassetid://12222253",
-            Length = 1,
-            Image = "rbxassetid://10246338786",
-            BarColor = Color3.fromRGB(255, 255, 0)
-        })
+    local function refreshNow()
+        local d = config.gcompat.info()
+        lastInfo = d
+        pcall(function() gcInfoPara:SetDesc(d) end)
     end
-})
+    InfoTab:Button({
+        Title = "Start Check",
+        Desc = "gravel starts watching this game :o\n(errors, fps drops after turning features on, suspected crashes n stuff)",
+        Icon = "play",
+        Callback = function()
+            if config.perfTrace == false then say("turn on Game Tracing (MainTab) first", false) return end
+            if config.gcompat.setRunning(true) then say("game check started :3", true) else say("the check is already running", false) end
+            refreshNow()
+        end
+    })
+    InfoTab:Button({
+        Title = "Stop Check",
+        Desc = "stops watching. what it already learned stays :p",
+        Icon = "square",
+        Callback = function()
+            if config.gcompat.setRunning(false) then say("game check stopped", true) else say("the check isn't running", false) end
+            refreshNow()
+        end
+    })
+end
 InfoTab:Space()
     InfoTab:Paragraph({
         Title = "Gravel: SRC",
         Desc = "https://github.com/hm5650/HBSS/tree/main\n\nholy open source...\nif ur using a snippet that came from gravel....\ncredit me or I cry\n_.⁠·⁠´⁠¯⁠`⁠(⁠>⁠▂⁠<⁠)⁠´⁠¯⁠`⁠·⁠._",
-        Color = config.Gradow.uicolor.Black
-    })
-    InfoTab:Paragraph({
-        Title = "Gravel: About",
-        Desc = "Hi I'm Gravel or HBSS ;D\nIm an monolithic, AIO, semi-universal Combat/FPS/TPS Script\nthat happens to be open source, keyless & free :>\nim not full ban-proof, completely universal nor ''bug-proof''\nthe script is developed by an single independent dev and the script is semi-community-informed\n(also the oldest version of gravel is 'hitblox' insane lore right?)\n\nAlso wonder what does 'HBSS' means it means nothing....\ncould be a sickle cell tho..\n\noh yeah the script also ghost updates\nalot so if you see something new you'll know why :7\n\nI mostly do stuff/work outside the platform I'm losing interest in playing roblox, sorry :c",
-        Color = config.Gradow.uicolor.Black
     })
 InfoTab:Space()
     InfoTab:Paragraph({
-        Title = "Tabs",
-        Desc = "Information about each tab",
+        Title = "Guideliner",
+        Desc = "I uhhh show what stuff do in these tabs.... and is my guideline and guidebox handsome??? plz say yes",
         Color = config.Gradow.uicolor.Blue
     })
     
     local guideTabs = {
-        {"maintab", "MainTab", "All basic features, Team targeting, Configuring, optimizing and etc"},
-        {"configtab", "ConfigTab", "Save, load, import & export your configs"},
-        {"visualstab", "Visualstab", "Changes your visuals full bright or rendering in esps"},
-        {"antiaimtab", "AntiAimTab", "It would do it's best to make your opponents miss every shot"},
-        {"aimbottab", "AimbotTab", "Manipulates your camera and it would automatically aim at your opponents"},
-        {"tbottab", "TBotTab", "Automatically shoots when someone enters your FOV"},
-        {"silentaim", "SilentAimTab", "Intercepts raycasts/remotes/mouse to hit targets, or resizes their hitbox to your crosshair (Hitbox method)."},
-        {"gunmodstab", "GunModsTab", "Modifies your Gun's Stats/Params and/or Module Scripts, to make the Gun powerful"},
-        {"hitboxtab", "HitboxTab", "Resizes opponents hitbox to easily hit or shoot at opponents"},
-        {"reachtab", "ReachTab", "Resizes your melee or any tools Firetouchinterest to hit opponents further"},
-        {"clienttab", "ClientTab", "Change your walkspeed or jump power or even fly around to dodge any attacks from your opponents"},
-        {"worldtab", "WorldTab", "Fire interactions, modify ProximityPrompts, X-Ray parts & other world/environment stuff"},
-        {"misctab", "MiscTab", "Basically experiment any features that are or aren't related to combating"},
-        {"farmtab", "FarmTab", "Autofarm & CFrame View"},
-        {"servertab", "ServerTab", "Server hop, rejoin, copy J*bId & detect staffs"},
-        {"bgmtab", "BGMTab", "Plays music in the background uses 'rbxassetids' technically a music player"},
-        {"devtab", "DevTab", "Shows statistics, console logs, a built-in code runner & other developer utilities"},
-        {"infotab", "InfoTab", "InfoTab the tab that your in just shows informations or details"},
+        {"maintab", "MainTab", "All ''basic'' features, Teams, Targeting, Keybinding, and etc", "thumbone.png"},
+        {"runtimetab", "RuntimeTab", "can I has CPU please :3", "thumbnailtwenty.png"},
+        {"hudtab", "HUDTab", "sum floating buttons and overlays... and you can customize theme here :p", "thumbnailnineteen.png"},
+        {"configtab", "ConfigTab", "jsonion json json json json nosj", "thumbtwo.png"},
+        {"visualstab", "Visualstab", "sum esp and more esp and 500 colorpickers", "thumbthree.png"},
+        {"antiaimtab", "AntiAimTab", "a bunch of teleports and uhh... spinbot", "thumbfour.png"},
+        {"aimbottab", "AimbotTab", "''U'VE GOT THEM SISSY BOY HANDS, I WORK 72 HOURS A DANG DAY BOY, WHAT YOU KNOW ABOUT HARD WORK?.. NOTHING, WATCHING NETFLIX AND TIKY TOKIES''", "thumbfive.png"},
+        {"tbottab", "TBotTab", "target enters fov = furiously click lmb", "thumbsix.png"},
+        {"silentaim", "SilentAimTab", "i just have the aura to redirect bullets gng", "thumbseven.png"},
+        {"gunmodstab", "GunModsTab", "Gmod; The Ultimate Admin Gun", "thumbeight.png"},
+        {"hitboxtab", "HitboxTab", "''roadblocks fix ur hitbox''", "thumbnine.png"},
+        {"reachtab", "ReachTab", "''roadblocks fix ur hurtbox''", "thumbten.png"},
+        {"clienttab", "ClientTab", "random client sided BS Go!!1!1!", "thumbeleven.png"},
+        {"worldtab", "WorldTab", "uhhh fire interactives and uhh xray and stuff", "thumbtwelve.png"},
+        {"farmtab", "FarmTab", "Autofarm & CFrame View.......... and that's it", "thumbfourteen.png"},
+        {"misctab", "MiscTab", "so it's basically ______________", "thumbthirteen.png"},
+        {"servertab", "ServerTab", "warning close ur eyes this tab contains the word J*b... also has desync and ye :3", "thumbfifteen.png"},
+        {"bgmtab", "BGMTab", "rbxassetidrbxassetidrbxassetidrbxassetidgetcustomassets", "thumbsixteen.png"},
+        {"devtab", "DevTab", "a tab 101% probably, possibly, likely, maybe, high-key, proactively, might be not 4 u", "thumbseventeen.png"},
+        {"infotab", "InfoTab", "reading through documentation and seeing documentary", "thumbeighteen.png"},
     }
-    local function thumbName(imgs)
-        if type(imgs) ~= "table" then return nil end
-        if imgs.Thumb then return imgs.Thumb end
-        local first = imgs[1]
-        if type(first) == "table" then return first.Image end
-        return first
-    end
     do
         local jobs = {}
         for _, t in ipairs(guideTabs) do
-            local n = thumbName(config.varibz.Imgs[t[1]])
-            if n then jobs[#jobs + 1] = { t[1], n } end
+            if t[4] then jobs[#jobs + 1] = { t[1], t[4] } end
         end
         config.funcs.prefetchImgs(jobs, 6)
     end
@@ -28647,20 +40044,15 @@ InfoTab:Space()
         local ok, h = pcall(function()
             local main = config.state.Window.UIElements.Main
             local best = 0
-            for _, d in ipairs(main:GetDescendants()) do
-                if d:IsA("ScrollingFrame") and d.Visible then
-                    local w = d.AbsoluteSize.X
-                    if w > best and w < main.AbsoluteSize.X - 80 then best = w end
-                end
-            end
+            local cf = InfoTab.UIElements and InfoTab.UIElements.ContainerFrame
+            if typeof(cf) == "Instance" then best = cf.AbsoluteSize.X end
             if best < 150 then best = main.AbsoluteSize.X * 0.65 end
             return math.floor((best - 30) * 9 / 16)
         end)
         if ok and type(h) == "number" and h == h then thumbH = math.clamp(h, 60, 400) end
     end
     for _, t in ipairs(guideTabs) do
-        local imgs = config.varibz.Imgs[t[1]]
-        local tn = thumbName(imgs)
+        local tn = t[4]
         InfoTab:Space()
         InfoTab:Paragraph({
             Title = t[2],
@@ -28671,8 +40063,9 @@ InfoTab:Space()
         InfoTab:Button({
             Title = "plz enlighten me!!!!!",
             Icon = "eye",
+            GoToTab = function() return config.funcs.guideTab(t[1]) end,
             Callback = function()
-                config.funcs.openTabGuide(t[1], t[2])
+                config.funcs.beginGuide(t[1], t[2])
             end
         })
     end
@@ -28716,7 +40109,7 @@ InfoTab:Space()
     
     InfoTab:Paragraph({
         Title = "Gravel: UI",
-        Desc = "UI: WindUI (Footagesus)\n(Gravel uses it's own forked ver of WindUI)\n\nNotification: Alurt (Zwolf)\nand the other guy",
+        Desc = "UI: WindUI (Footagesus)\n(Gravel uses it's own forked ver of WindUI which you can still use :3)\n\nand the other guy",
     })
     InfoTab:Paragraph({
         Title = "Gravel: Intro/Outro",
@@ -28942,12 +40335,14 @@ InfoTab:Space()
         Desc = "sporks\nChanged: Changed WindUI to a forked version for opts\nAdded: RectCulling\nFixed: Lag Spikes\nFixed: Target Priority lag\nBugs Fixed: 4",
     })
     UpdateLog:Paragraph({
-        Title = "Gravel (15/11/2026)",
-        Desc = "organized stuff\nChanged: MainTab is now split into sections wit ↳ sub-options\nAdded: Executor Compatibility checks\nAdded: ConfigTab (Save/Load moved from MainTab)\nAdded: FarmTab (AutoFarm from MainTab & Cframe View from MiscTab)\nAdded: Panic ('End') in MiscTab, Keybinds & QuickToggles\nAdded: Remote method to ReachTab\nAdded: ServerTab (server hop, status, rejoin, Detect Staffs)\nBugs Fixed: 0 (hopefully)",
+        Title = "Gravel (13/12/2026)",
+        Desc = "we moved in n' rearranged the furniture.. and then cleaned it up too much :p\nAdded: Home, Runtime, HUD, Config, Farm & Server Tabs\nMerged: SilentAim (HB) & (HK) into one SilentAim Tab\nAdded: CFrameCam Aim Method to SilentAimTab\nAdded: Guidelines & Updatelog pinning in the InfoTab\nFixed: Client Antikick in the MainTab (it didn't work b4)\nAdded: new ascii backdrops in the hudtab in UI Animation drop-down :3\nUpdated: The devtab console\nAdded: Skeleton & Chams ESP\nAdded: Executor & Game Compatibility checks\nAdded: Panic button ('End')\nAdded: Banish to MiscTab\nAdded: Detect Staffs & FakNet in ServerTab\nAdded: more Methods for Noclip, Flight, Walkspeed & Jump\nAdded: Task Manager\nFixed: pretty big lag fix ig idk\nAdded: Herobrine\nRemoved: Herobrine\n\nNote: i had forgot to keep track of my stuff being added.. so this is based of my memory and what i have in my txt file to keep track in things so uhh srry ig :p\n\nBugs Fixed: yes",
     })
     UpdateLog:Flush()
 end)
-lazyTabs.prewarm()
+config.state.tabsLanded = true
+config.lazyTabsState.prewarm()
+
 end
 --tsu
 --[[
@@ -29090,7 +40485,7 @@ function config.funcs.nanqhsj_wish_nxaiww()
     local function resolve(name)
         local best, bestKeys
         for feature, str in pairs(config.Keybinds) do
-            if feature ~= "HoldKeybind" and type(str) == "string" and str ~= "" then
+            if feature ~= "HoldKeybind" and feature ~= "desync" and type(str) == "string" and str ~= "" then
                 local keys = parseCombo(str)
                 if #keys > 0 and (not bestKeys or #keys > #bestKeys) and table.find(keys, name) and allDown(keys) then
                     best, bestKeys = feature, keys
@@ -29102,7 +40497,7 @@ function config.funcs.nanqhsj_wish_nxaiww()
     local function longerCombos(keys)
         local out
         for feature, str in pairs(config.Keybinds) do
-            if feature ~= "HoldKeybind" and type(str) == "string" and str ~= "" then
+            if feature ~= "HoldKeybind" and feature ~= "desync" and type(str) == "string" and str ~= "" then
                 local other = parseCombo(str)
                 if #other > #keys and isSuperset(other, keys) then
                     out = out or {}
@@ -29226,18 +40621,6 @@ function config.funcs.nanqhsj_wish_nxaiww()
                     BarColor = config.bhop.enabled and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
                 })
             end
-        elseif feature == "tbotwallcheck" then
-            if shouldTriggerKeybind(config.Keybinds.tbotwallcheck) then
-                config.tbot.wallCheck = not config.tbot.wallCheck
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Triggerbot WallCheck: " .. (config.tbot.wallCheck and "Enabled" or "Disabled"),
-                    Audio = "rbxassetid://17208361335",
-                    Length = 2,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = config.tbot.wallCheck and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
-                })
-            end
         elseif feature == "freecam" then
             if shouldTriggerKeybind(config.Keybinds.freecam) then
                 local newState = not config.freecamState.active
@@ -29310,21 +40693,17 @@ function config.funcs.nanqhsj_wish_nxaiww()
                 })
             end
             
-        elseif feature == "desync" then
-            if shouldTriggerKeybind(config.Keybinds.desync) then
-                config.desync = not config.desync
-                if config.desync then
-                    config.funcs.ineednextgenrep(true)
-                else
-                    config.funcs.ineednextgenrep(false)
-                end
+        elseif feature == "faknet" then
+            if shouldTriggerKeybind(config.Keybinds.faknet) then
+                config.funcs.faknetSet(not config.faknet)
+                if config.faknetEl then pcall(function() config.faknetEl:Set(config.faknet) end) end
                 config.funcs.n({
                     Title = "Gravel.cc",
-                    Content = "Desync: " .. (config.desync and "Enabled" or "Disabled"),
+                    Content = "FakNet: " .. (config.faknet and "Enabled" or "Disabled"),
                     Audio = "rbxassetid://17208361335",
                     Length = 2,
                     Image = "rbxassetid://4483362458",
-                    BarColor = config.desync and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+                    BarColor = config.faknet and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
                 })
             end
             
@@ -29342,31 +40721,6 @@ function config.funcs.nanqhsj_wish_nxaiww()
                 })
             end
            
-        elseif feature == "aimbotwallcheck" then
-            if shouldTriggerKeybind(config.Keybinds.aimbotwallcheck) then
-                config.aimbotWallCheck = not config.aimbotWallCheck
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Aimbot WallCheck: " .. (config.aimbotWallCheck and "Enabled" or "Disabled"),
-                    Audio = "rbxassetid://17208361335",
-                    Length = 2,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = config.aimbotWallCheck and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
-                })
-            end
-            
-        elseif feature == "silentaimwallcheck" then
-            if shouldTriggerKeybind(config.Keybinds.silentaimwallcheck) then
-                config.SA2_Wallcheck = not config.SA2_Wallcheck
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "SilentAim WallCheck: " .. (config.SA2_Wallcheck and "Enabled" or "Disabled"),
-                    Audio = "rbxassetid://17208361335",
-                    Length = 2,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = config.SA2_Wallcheck and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
-                })
-            end
         end
     end
 
@@ -29412,6 +40766,7 @@ function config.funcs.init()
         config.funcs.autolaodbssthing_()
     end
     config.funcs.yesh()
+    pcall(config.funcs.learnGame)
     config.funcs.makeeverysingletabs()
     gui.indicator = __zQ2B5fuKbfOU()
     for _, pl in ipairs(config.funcs.plist()) do
@@ -29498,10 +40853,6 @@ function config.funcs.init()
         end
     end)
     excusemesir.RunService:BindToRenderStep("FOVhbUpdater_Modern", Enum.RenderPriority.First.Value, config.funcs.onRenderStep)
-    task.wait(1)
-    config.varibz.lowpatcher = false
-    task.wait(0.40)
-    config.varibz.lowpatcher = true
 end
 
 function config.funcs.clearTargetCache()
@@ -29513,17 +40864,189 @@ function config.funcs.clearTargetCache()
     table.clear(config.autoFarmTargets)
     table.clear(config.autoFarmCompleted)
 end
+do
+    local vz = config.varibz
+    local Players = excusemesir.Players
+    local C = { last = 0, lastCount = 0, runs = 0, total = 0, lastMem = 0, lastMemClean = 0, lastWhy = "-", per = {} }
+    config.funcs.cleaner = C
+    local function size(t)
+        local n = 0
+        if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end
+        return n
+    end
+    local function alive(inst)
+        if typeof(inst) ~= "Instance" then return true end
+        local ok, res = pcall(function() return inst:IsDescendantOf(game) end)
+        return ok and res
+    end
+    C.cats = {
+        ["Targets"] = function()
+            local n = size(config.targetSeenTargets) + size(config.autoFarmTargets) + size(config.autoFarmCompleted)
+            config.funcs.clearTargetCache()
+            return n
+        end,
+        ["Friends"] = function()
+            local n = 0
+            for uid in pairs(config.friendCache) do
+                if not Players:GetPlayerByUserId(uid) then config.friendCache[uid] = nil; n = n + 1 end
+            end
+            return n
+        end,
+        ["Aim Caches"] = function()
+            local sd = vz.sa2dump
+            if not sd then return 0 end
+            local n = 0
+            local now = os.clock()
+            for _, tbl in ipairs({ sd.data, sd.cache }) do
+                if type(tbl) == "table" then
+                    for key, val in pairs(tbl) do
+                        local id = type(key) == "string" and key:match("^player_(%d+)")
+                        local stale = type(val) == "table" and tonumber(val.time) and (tick() - val.time) > 10
+                        if (id and not Players:GetPlayerByUserId(tonumber(id))) or stale then
+                            tbl[key] = nil
+                            n = n + 1
+                        end
+                    end
+                end
+            end
+            return n
+        end,
+        ["Lists & Walls"] = function()
+            local n = 0
+            for _, c in ipairs({ vz.npcCache, vz.scopeCache }) do
+                local list = c and c.list
+                if type(list) == "table" then
+                    for i = #list, 1, -1 do
+                        local o = list[i]
+                        if typeof(o) ~= "Instance" or not o.Parent then
+                            table.remove(list, i)
+                            n = n + 1
+                        end
+                    end
+                end
+            end
+            return n
+        end,
+        ["Dead Entries"] = function()
+            local n = 0
+            for _, tbl in ipairs({ config._selectedPartForTarget }) do
+                if type(tbl) == "table" then
+                    for k in pairs(tbl) do
+                        if not alive(k) then tbl[k] = nil; n = n + 1 end
+                    end
+                end
+            end
+            return n
+        end,
+    }
+    C.order = { "Targets", "Friends", "Aim Caches", "Lists & Walls", "Dead Entries" }
+    local function memMb()
+        local ok, v = pcall(function() return excusemesir.Stats:GetTotalMemoryUsageMb() end)
+        return ok and tonumber(v) or 0
+    end
+    local function scopeHas(name)
+        local sc = vz.cleanerScope
+        return type(sc) ~= "table" or table.find(sc, name) ~= nil
+    end
+    function C.status()
+        local ago = C.last > 0 and (math.floor((os.clock() - C.last) * 10) / 10) .. "s ago" or "never"
+        local parts = {}
+        for _, name in ipairs(C.order) do
+            if C.per[name] and C.per[name] > 0 then parts[#parts + 1] = name .. " " .. C.per[name] end
+        end
+        return "> Last clean: " .. ago .. " (" .. C.lastWhy .. ")\n"
+            .. "> Dropped " .. C.lastCount .. " entries (" .. (#parts > 0 and table.concat(parts, ", ") or "nothing to drop") .. ")\n"
+            .. "> Runs: " .. C.runs .. " | Total dropped: " .. C.total .. " | Memory: " .. math.floor(memMb()) .. " MB"
+    end
+    function C.run(why, fullGc)
+        local work = 0
+        local total = 0
+        local profOn = config.prof and config.prof.on
+        for _, name in ipairs(C.order) do
+            C.per[name] = 0
+            if scopeHas(name) then
+                local t0 = os.clock()
+                local ok, n = pcall(C.cats[name])
+                local took = os.clock() - t0
+                work = work + took
+                if profOn then
+                    local pd = config.prof.data
+                    local r = pd["clean:" .. name]
+                    if not r then r = { t = 0, n = 0, mx = 0 }; pd["clean:" .. name] = r end
+                    r.t, r.n = r.t + took, r.n + 1
+                    if took > r.mx then r.mx = took end
+                end
+                n = ok and tonumber(n) or 0
+                C.per[name] = n
+                total = total + n
+                task.wait()
+            end
+        end
+        local gc = collectgarbage
+        if gc then
+            local step = tonumber(vz.cleanerGcSize) or 4
+            if vz.cleanerGcStep == false then step = 0 end
+            if fullGc then
+                for _ = 1, 24 do
+                    local t0 = os.clock()
+                    pcall(gc, "step", 64)
+                    work = work + (os.clock() - t0)
+                    task.wait()
+                end
+            elseif step > 0 then
+                local t0 = os.clock()
+                pcall(gc, "step", step)
+                work = work + (os.clock() - t0)
+            end
+        end
+        C.last, C.lastCount, C.lastWhy = os.clock(), total, why or "timer"
+        C.runs = C.runs + 1
+        C.total = C.total + total
+        if vz.cleanerStatusEl then pcall(function() vz.cleanerStatusEl:SetDesc(C.status()) end) end
+        local prof = config.prof
+        if prof and prof.on then
+            local d = work
+            local r = prof.data["cacheCleaner"]
+            if not r then r = { t = 0, n = 0, mx = 0 }; prof.data["cacheCleaner"] = r end
+            r.t = r.t + d
+            r.n = r.n + 1
+            if d > r.mx then r.mx = d end
+        end
+        return total
+    end
+    function C.tick(sinceLast)
+        local limit = tonumber(vz.cleanerMemMb) or 0
+        if limit > 0 and os.clock() - C.lastMemClean > 5 and memMb() >= limit then
+            C.lastMemClean = os.clock()
+            C.run("memory " .. math.floor(limit) .. " MB", true)
+            return true
+        end
+        return false
+    end
+end
 
 --updaters
 config.funcs.task_("lowPatcherLoop", function()
-    while config.varibz.lowpatcher do
-        config.funcs.clearTargetCache()
-        task.wait(config.varibz.lowpatcherwait)
+    local C = config.funcs.cleaner
+    local waited = 0
+    while true do
+        task.wait(0.25)
+        if config.varibz.lowpatcher then
+            waited = waited + 0.25
+            if C.tick() then
+                waited = 0
+            elseif waited >= math.max(config.perf.feat(config.varibz.lowpatcherwait), 0.5) then
+                waited = 0
+                C.run("timer")
+            end
+        else
+            waited = 0
+        end
     end
 end)
 config.funcs.task_("patcherLoop", function()
     while config.varibz.patcher do
-        task.wait(config.varibz.patcherwait)
+        config.funcs.waitFor(function() return config.perf.feat(config.varibz.patcherwait) end)
         if config.fullbrightValue ~= config.varibz.lastFullbright then
             config.varibz.lastFullbright = config.fullbrightValue
             local lighting = excusemesir.Lighting
@@ -29639,19 +41162,23 @@ config.funcs.task_("patcherLoop", function()
                 end
             end
         end
+        local desyncEff = (config.faknet and config.desync) and true or false
         if config.varibz.lastDesync == nil then
-            config.varibz.lastDesync = config.desync
-        elseif config.desync ~= config.varibz.lastDesync then
-            config.varibz.lastDesync = config.desync
-            if config.desync then
+            config.varibz.lastDesync = false
+        end
+        if desyncEff ~= config.varibz.lastDesync then
+            config.varibz.lastDesync = desyncEff
+            if config.funcs.desyncMethodApply then pcall(config.funcs.desyncMethodApply) end
+            if desyncEff then
                 config.funcs.ineednextgenrep(true)
             else
                 config.funcs.ineednextgenrep(false)
             end
         end
         if config.varibz.lastCframeView == nil then
-            config.varibz.lastCframeView = config.cframeView
-        elseif config.cframeView ~= config.varibz.lastCframeView then
+            config.varibz.lastCframeView = false
+        end
+        if config.cframeView ~= config.varibz.lastCframeView then
             config.varibz.lastCframeView = config.cframeView
             if config.cframeView then
                 config.funcs.dothethangcframe()
@@ -29665,12 +41192,13 @@ config.funcs.task_("patcherLoop", function()
             end
         end
         if config.varibz.lastWorldProximity == nil then
-            config.varibz.lastWorldProximity = config.worldProximityEnabled
-        elseif config.worldProximityEnabled ~= config.varibz.lastWorldProximity then
+            config.varibz.lastWorldProximity = false
+        end
+        if config.worldProximityEnabled ~= config.varibz.lastWorldProximity then
             config.varibz.lastWorldProximity = config.worldProximityEnabled
             if config.worldProximityEnabled then
                 config.worldProximityOriginalValues = {}
-                for _, obj in ipairs(config._GetNearbyDescendants()) do
+                config.funcs.eachNearbySliced(function(obj)
                     if obj:IsA("ProximityPrompt") then
                         config.worldProximityOriginalValues[obj] = {
                             HoldDuration = obj.HoldDuration,
@@ -29678,8 +41206,9 @@ config.funcs.task_("patcherLoop", function()
                             MaxIndicatorDistance = obj.MaxIndicatorDistance
                         }
                     end
-                end
-                config.funcs.ApplyProximityPrompts()
+                end, function()
+                    config.funcs.ApplyProximityPrompts()
+                end)
                 config.varibz.lastWPHold = nil
                 config.varibz.lastWPActivation = nil
                 config.varibz.lastWPIndicator = nil
@@ -29710,8 +41239,9 @@ config.funcs.task_("patcherLoop", function()
             end
         end
         if config.varibz.lastWorldXray == nil then
-            config.varibz.lastWorldXray = config.worldXrayEnabled
-        elseif config.worldXrayEnabled ~= config.varibz.lastWorldXray then
+            config.varibz.lastWorldXray = false
+        end
+        if config.worldXrayEnabled ~= config.varibz.lastWorldXray then
             config.varibz.lastWorldXray = config.worldXrayEnabled
             if config.worldXrayEnabled then
                 config.worldXrayOriginalValues = {}
@@ -29759,8 +41289,9 @@ config.funcs.task_("patcherLoop", function()
             end
         end
         if config.varibz.lastLoopFire == nil then
-            config.varibz.lastLoopFire = config.worldLoopFireEnabled
-        elseif config.worldLoopFireEnabled ~= config.varibz.lastLoopFire then
+            config.varibz.lastLoopFire = false
+        end
+        if config.worldLoopFireEnabled ~= config.varibz.lastLoopFire then
             config.varibz.lastLoopFire = config.worldLoopFireEnabled
             if config.worldLoopFireEnabled then
                 config.funcs.StartLoopFire()
@@ -29837,20 +41368,19 @@ config.funcs.task_("respawnLoop", function()
             table.clear(config.varibz.lineToRemove)
         end
         
-        task.wait(config.varibz.patcherwait)
+        config.funcs.waitFor(function() return config.perf.feat(config.varibz.patcherwait) end)
     end
 end)
 config.funcs.task_("hitboxUpdaterLoop", function()
-    local hbinter = 0.75
     local hbbatch = 8
     while config.varibz.patcher do
         if not config.hitboxEnabled then
             if next(config.hitboxExpandedParts) ~= nil or next(config.proxyHitboxes) ~= nil then
                 pcall(config.funcs.applyhb)
             end
-            task.wait(hbinter * (config.perf and config.perf.scale or 1))
+            task.wait(math.max(tonumber(config.varibz.hbinterval) or 0.75, 0.05) * (config.perf and config.perf.scale or 1))
         else
-            task.wait(hbinter * (config.perf and config.perf.scale or 1))
+            task.wait(math.max(tonumber(config.varibz.hbinterval) or 0.75, 0.05) * (config.perf and config.perf.scale or 1))
             local candidates, seen = {}, {}
             local function consider(m)
                 if not m or seen[m] then return end
@@ -29920,6 +41450,7 @@ config.funcs.task_("hitboxUpdaterLoop", function()
                             if not existing or not existing.part or not existing.part.Parent
                                or existing.targetSize.X ~= size
                                or existing.sel ~= config.hitboxTargetPart
+                               or existing.selVer ~= (config.varibz.hbSelVer or 0)
                                or os.clock() >= (existing.nextRoll or math.huge) then
                                 local okE = pcall(config.funcs.expandhb, key, size)
                                 if not okE and not config.varibz.hbConnections[key]
@@ -29962,6 +41493,7 @@ function config.funcs.buhbyegravellllllll________()
     if config.state.gravelUnloaded then return end
     config.state.gravelUnloaded = true
     pcall(Gloader.abort)
+    pcall(function() Alurt.Destroy() end)
     config.funcs.Grint("Unload", "unloading gravel...")
     getgenv().Graaaaaaaaaaaaaaaaaaaaaaavel_ = false
     local varibz = config.varibz
@@ -29972,6 +41504,7 @@ function config.funcs.buhbyegravellllllll________()
             failures[#failures + 1] = name .. ": " .. tostring(err)
         end
     end
+    pcall(function() config.GCfg.write(false) end)
     local function disconnect(conn)
         if conn then pcall(function() conn:Disconnect() end) end
     end
@@ -30060,7 +41593,7 @@ function config.funcs.buhbyegravellllllll________()
             "autoloadListLoop", "savesListLoop", "devStatsLoop",
             "rng4TypingLoop", "rng7Loop", "teamListLoop", "hitboxUpdaterLoop",
             "remoteScannerLoop", "textHookerLoop", "loopFireLoop",
-            "eyeconlLop", "bgm", "respawnLoop", "lazyTabLoop", "lazyBuildLoop", "lazyPreloadLoop", "blacklistListLoop",
+            "eyeconlLop", "bgm", "respawnLoop", "lazyTabLoop", "lazyBuildLoop", "lazyPreloadLoop", "blacklistListLoop", "cleanerStatusLoop", "profilerLoop", "taskMgrLoop", "dynTaskLoop",
             "gunModsLoop", "gunDeepScanLoop", "gunDeepScanNow", "gunParamListLoop",
             "staffDetectLoop", "serverStatusLoop",
         }
@@ -30076,9 +41609,11 @@ function config.funcs.buhbyegravellllllll________()
         if config.gunmodsAPI then config.gunmodsAPI.shutdown() end
     end)
     step("namecall hook", function()
-        if callmyoldname then
-            hookmetamethod(game, "__namecall", callmyoldname)
-            callmyoldname = nil
+        if config.funcs.hookMgr then config.funcs.hookMgr.teardown() end
+        local ak = config._antikick_original
+        if ak and ak.kick and config.Compat.fn.hookfunction then
+            pcall(config.Compat.fn.hookfunction, localPlayer.Kick, ak.kick)
+            ak.kick = nil
         end
     end)
     step("index hook", function()
@@ -30090,7 +41625,17 @@ function config.funcs.buhbyegravellllllll________()
     step("render steps", function()
         local rs = excusemesir.RunService
         pcall(function() rs:UnbindFromRenderStep("FOVhbUpdater_Modern") end)
+        pcall(function() rs:UnbindFromRenderStep("aimbotApply_Gravel") end)
         pcall(function() rs:UnbindFromRenderStep("392727384883828_2929847429_3883838") end)
+    end)
+    step("guidelines", function()
+        if config.varibz.guide and config.varibz.guide.stop then config.varibz.guide.stop(true) end
+    end)
+    step("banish", function()
+        if config.funcs.banishStop then config.funcs.banishStop() end
+    end)
+    step("auto replication", function()
+        if config.funcs.autoReplicationSet then config.funcs.autoReplicationSet(false) end
     end)
     step("autofarm", function() config.funcs.stopAutoFarm() end)
     step("quick target", function() config.funcs.KillQT() end)
@@ -30123,7 +41668,7 @@ function config.funcs.buhbyegravellllllll________()
     step("anti aim", function()
         if config.isTeleported then config.funcs.returnToOriginalPosition() end
     end)
-    step("spinbot", function() release(varibz, "spinbotConnection") end)
+    step("spinbot", function() release(varibz, "spinbotConnection") config.spinbot.enabled = false config.funcs.restoreAutoRotate() end)
     step("staff detect", function() release(varibz, "staffConn") end)
     step("ui caches", function()
         varibz.lastServerStatus = nil
@@ -30202,6 +41747,12 @@ function config.funcs.buhbyegravellllllll________()
         config.SA2_Enabled = false
         if config.funcs.sa2CFrameCam then config.funcs.sa2CFrameCam() end
     end)
+    step("silentaim fov", function()
+        local st = config.varibz.sa2fov
+        if st then st.vis = false end
+        release(varibz, "sa2FovGui")
+        varibz.sa2fov = nil
+    end)
     step("flight", function()
         release(config, "flightConnection")
         release(config, "flightCharacterAddedConnection")
@@ -30221,7 +41772,11 @@ function config.funcs.buhbyegravellllllll________()
         config.desyncCleanupLoop = nil
         config.desyncSavedCFrame = nil
         config.desyncHiddenPos = nil
-        config.desyncTransparency = nil
+        config.desyncPost = false
+        config.hideMe = false
+        if config.funcs.fakePingSet then pcall(config.funcs.fakePingSet, false) end
+        if config.funcs.netVisStop then config.funcs.netVisStop() end
+        config.networkDelayEnabled = false
     end)
     step("camera", function()
         release(varibz, "ViewConnection")
@@ -30302,8 +41857,8 @@ function config.funcs.buhbyegravellllllll________()
     end)
     step("music", function()
         for _ = 1, 5 do
-            BMG:togglePlay(false)
-            BMG:cleanup()
+            config.BMGLib:togglePlay(false)
+            config.BMGLib:cleanup()
         end
     end)
     step("misc cleanup", function() __w9LHKEMZOPjV() end)
@@ -30436,6 +41991,17 @@ function config.funcs.buhbyegravellllllll________()
             end
         end
     end)
+    step("tracked instance sweep", function()
+        local ws = excusemesir.Workspace
+        local roots = { excusemesir.CoreGui, ws, ws.CurrentCamera, excusemesir.Lighting }
+        local lp = excusemesir.Players.LocalPlayer
+        if lp then roots[#roots + 1] = lp:FindFirstChildOfClass("PlayerGui") end
+        if gethui then
+            local ok, h = pcall(gethui)
+            if ok then roots[#roots + 1] = h end
+        end
+        config.rngifynames.sweep(roots)
+    end)
     step("flags", function()
         setAll(config, {
             "SA2_Enabled", "SA2_FovIsTargeted",
@@ -30481,7 +42047,7 @@ function config.funcs.buhbyegravellllllll________()
         wipe(sa2, { "data", "cache", "fcache", "rcache", "validPlayers", "flist" })
         varibz.npcCache.list = {}
         varibz.scopeCache.list = {}
-        table.clear(ignoreList)
+        table.clear(config.ignoreList)
     end)
     step("last-value caches", function()
         setAll(varibz, {
