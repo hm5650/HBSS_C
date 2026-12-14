@@ -3670,6 +3670,8 @@ for k, v in pairs({
     perfEnabled = true,
     perfTargetFps = 50,
     perfCpu = true,
+    perfSpikeWatch = true,
+    perfSpikeNotify = false,
     gtMaxGames = 24,
     perfAdjustFeats = true,
     perfMemory = true,
@@ -8085,7 +8087,7 @@ end
 end
 config.GlobalKeys = {
     Keybinds = true, KeybindsEnabled = true,
-    perfEnabled = true, perfTargetFps = true, perfCpu = true, perfAdjustFeats = true, perfMemory = true,
+    perfEnabled = true, perfTargetFps = true, perfCpu = true, perfSpikeWatch = true, perfSpikeNotify = true, perfAdjustFeats = true, perfMemory = true,
     perfTrace = true, gtMaxGames = true, loadGov = true, preloadGov = true,
     antiafk = true, antiafkSaver = true, antiafkIdleSec = true, antiafkModes = true,
     espc = true, esptargetc = true, espteamc = true, espnhc = true, espffc = true, espfriendc = true, espblc = true, esptransc = true,
@@ -8745,7 +8747,7 @@ do
             if config.espMgr then config.espMgr.rebuildSel() end
         end },
         "lineESPEnabled", "lineESPOnlyTarget", "prefOffscreenArrows", "offArrowSize", "offArrowRadius",
-        "prefDistanceESP", "lineStartPosition", "prefColorByHealth", { "espOutlineTrack", def = false }, { "espOutlineTeamColor", def = true }, { "espNearbyTargets", def = true }, "esphertz", "espMaxDist", "perfEnabled", "perfTargetFps", { "perfCpu", def = true }, { "perfAdjustFeats", def = true }, { "perfMemory", def = true }, { "dynTaskMgr", def = true }, { "perfTrace", def = true }, { "gtMaxGames", def = 24 }, { "loadGov", def = true }, { "preloadGov", def = true }
+        "prefDistanceESP", "lineStartPosition", "prefColorByHealth", { "espOutlineTrack", def = false }, { "espOutlineTeamColor", def = true }, { "espNearbyTargets", def = true }, "esphertz", "espMaxDist", "perfEnabled", "perfTargetFps", { "perfCpu", def = true }, { "perfSpikeWatch", def = true }, { "perfSpikeNotify", def = false }, { "perfAdjustFeats", def = true }, { "perfMemory", def = true }, { "dynTaskMgr", def = true }, { "perfTrace", def = true }, { "gtMaxGames", def = 24 }, { "loadGov", def = true }, { "preloadGov", def = true }
     )
     S.color(
         "espc", "esptargetc", "espteamc", "espnhc", "espffc", "espfriendc", "espblc", "esptransc", "lineColor", "espOutlinePlayerC", "espOutlineNpcC",
@@ -9669,6 +9671,41 @@ do
     function P.cpuLoad()
         return P.cpuOk() and cpuC.load or nil
     end
+    P.spikes = { lag = 0, cpu = 0, last = "none yet", lastAt = 0, noteAt = 0, recent = 0, times = {}, level = 0, untilT = 0 }
+    function P.checkSpike(dt, now, avg)
+        if config.perfSpikeWatch == false or now < 5 or dt > 1.5 then return end
+        if dt < math.max(avg * 2.5, 0.05) then return end
+        local S = P.spikes
+        local rc = toSec(readStat("RenderCPUFrameTime") or 0, dt)
+        local hb = toSec(readStat("HeartbeatTime") or 0, dt)
+        local isCpu = (rc + hb) >= dt * 0.6
+        local kind = isCpu and "CPU spike" or "Lag spike"
+        if isCpu then S.cpu = S.cpu + 1 else S.lag = S.lag + 1 end
+        local repeated = now - S.lastAt < 3
+        S.recent, S.lastAt = repeated and S.recent + 1 or 1, now
+        S.last = string.format("%s: %d ms frame (cpu %d ms)", kind, math.floor(dt * 1000), math.floor((rc + hb) * 1000))
+        if config.perfSpikeNotify and now - S.noteAt > 5 then
+            S.noteAt = now
+            pcall(function()
+                WindUI:Notify({ Title = "Gravel.cc", Content = S.last, Icon = "activity", Duration = 3 })
+            end)
+        end
+        local times = S.times
+        times[#times + 1] = now
+        while times[1] and now - times[1] > 30 do table.remove(times, 1) end
+        if #times >= 5 then
+            local lvl = #times >= 10 and 2 or 1
+            S.level = now < S.untilT and math.max(S.level, lvl) or lvl
+            S.untilT = now + 30
+        end
+        return S.recent >= 2
+    end
+    function P.spikeStatus()
+        local S = P.spikes
+        local ago = S.lastAt > 0 and string.format(" (%ds ago)", math.floor(os.clock() - S.lastAt)) or ""
+        local adj = (config.perfEnabled and os.clock() < S.untilT) and ("\n> frequent spikes: holding load level " .. S.level .. "+") or ""
+        return string.format("> lag spikes: %d | cpu spikes: %d\n> last: %s%s%s", S.lag, S.cpu, S.last, ago, adj)
+    end
     local ring, ri, peak, peakAcc = { 1 / 60, 1 / 60, 1 / 60, 1 / 60, 1 / 60, 1 / 60 }, 0, 60, 0
     P.changedAt, P.building = 0, 0
     function P.target()
@@ -10000,6 +10037,9 @@ do
         ri = ri % #ring + 1
         ring[ri] = dt
         local now = os.clock()
+        if not P.busy() and P.checkSpike(dt, now, ema) and config.perfEnabled then
+            P.spikeUntil = now + 4
+        end
         ema = ema + (dt - ema) * 0.08
         P.fps = 1 / math.max(ema, 1e-4)
         cpuSample(dt, P.target())
@@ -10043,6 +10083,7 @@ do
         end
         P.want = want
         if now < P.spikeUntil then want = math.max(want, math.min(P.level + 1, 3), 1) end
+        if config.perfSpikeWatch ~= false and now < P.spikes.untilT then want = math.max(want, P.spikes.level) end
         if busy and want > P.level and want < 3 then want = P.level end
         local L = P.level
         if now - P.changedAt > 2.5 and not busy then
@@ -10942,7 +10983,7 @@ config.funcs.inTab = function(tab)
     return inside
 end
 config.varibz.loopTabs = {
-    antikickStatusLoop = "main", teamListLoop = "main", blacklistListLoop = "main", cleanerStatusLoop = "runtime",
+    antikickStatusLoop = "main", teamListLoop = "main", blacklistListLoop = "main", cleanerStatusLoop = "runtime", spikeStatusLoop = "runtime",
     saveListLoop = "config", autoloadListLoop = "config", remoteScannerLoop = "silentaim",
     gunParamListLoop = "gunmods", banishPlayersLoop = "misc", banishNpcsLoop = "misc",
     serverStatusLoop = "server", profilerLoop = "dev", taskMgrLoop = "runtime", gameTraceLoop = "runtime", gameCompatLoop = "dev", gameCompatInfoLoop = "info",
@@ -23304,16 +23345,16 @@ config.aimAtFovPoint = function(cam, targetPos, pixel)
     local origin = cf.Position
     local toTarget = targetPos - origin
     if toTarget.Magnitude < 1e-3 then return cf end
-    local wantDir = toTarget.Unit
-    local pixelDir = cam:ViewportPointToRay(pixel.X, pixel.Y).Direction.Unit
-    local dot = math.clamp(pixelDir:Dot(wantDir), -1, 1)
-    local axis = pixelDir:Cross(wantDir)
-    if axis.Magnitude < 1e-5 then
-        if dot > 0 then return cf end
-        axis = cf.UpVector
-    end
-    local rot = CFrame.fromAxisAngle(axis.Unit, math.acos(dot))
-    return CFrame.new(origin) * rot * (cf - origin)
+    local w = toTarget.Unit
+    local d = cf:VectorToObjectSpace(cam:ViewportPointToRay(pixel.X, pixel.Y).Direction.Unit)
+    local r = math.sqrt(d.Y * d.Y + d.Z * d.Z)
+    if r < 1e-5 then return cf end
+    local pitch = -math.acos(math.clamp(w.Y / r, -1, 1)) - math.atan2(d.Z, d.Y)
+    pitch = math.atan2(math.sin(pitch), math.cos(pitch))
+    pitch = math.clamp(pitch, -math.rad(80), math.rad(80))
+    local z = d.Y * math.sin(pitch) + d.Z * math.cos(pitch)
+    local yaw = math.atan2(w.X, w.Z) - math.atan2(d.X, z)
+    return CFrame.new(origin) * CFrame.fromOrientation(pitch, yaw, 0)
 end
 
 function config.funcs.aimbotUpdate()
@@ -23331,7 +23372,7 @@ function config.funcs.aimbotUpdate()
     if not camera then return end
     local viewportSize = camera.ViewportSize
     local center = config.getFovCenter(viewportSize)
-    local cameraPos = camera.CFrame.Position
+    local cameraPos = config.funcs.realCamCF().Position
     local allTargets = config.getTargetsFiltered()
     if #allTargets <= 0 then 
         config.aimbotCurrentTarget = nil 
@@ -23375,7 +23416,7 @@ function config.funcs.aimbotUpdate()
                     health = humanoid.Health
                 })
             else
-                local screenPos, onScreen = camera:WorldToViewportPoint(aimPosV)
+                local screenPos, onScreen = config.funcs.realWorldToViewport(aimPosV)
                 if not onScreen or screenPos.Z <= 0 then continue end
                 local screenVec = Vector2.new(screenPos.X, screenPos.Y)
                 local distPxSq = (screenVec.X - center.X)^2 + (screenVec.Y - center.Y)^2
@@ -23461,6 +23502,11 @@ function config.funcs.aimApply(dt)
     local char = localPlayer.Character
     local humanoid = char and char:FindFirstChildOfClass("Humanoid")
     if not humanoid or humanoid.Health <= 0 then return end
+    local sc = config.varibz.sa2cam
+    if sc and sc.on and sc.old then
+        camera.CFrame = sc.old
+        sc.old = nil
+    end
     local targetPosition = predictthatposagain(part) or part.Position
     if st.neckOff then targetPosition = targetPosition + st.neckOff end
     if (config.aimbotJitter or 0) > 0 then
@@ -29615,6 +29661,38 @@ RuntimeTab:Toggle({
         config.perfCpu = v and true or false
     end
 })
+
+RuntimeTab:Toggle({
+    Title = "Spike Detector",
+    Desc = "counts lag spikes and cpu spikes :o",
+    Value = config.perfSpikeWatch ~= false,
+    Bind = function() return config.perfSpikeWatch end,
+    Callback = function(v)
+        config.perfSpikeWatch = v and true or false
+    end
+})
+
+RuntimeTab:Toggle({
+    Title = "↳ Spike Notifications",
+    Desc = "tells ya when a spike happens (max once per 5s)",
+    Value = config.perfSpikeNotify == true,
+    Bind = function() return config.perfSpikeNotify end,
+    Callback = function(v)
+        config.perfSpikeNotify = v and true or false
+    end
+})
+
+do
+    local spikePara = RuntimeTab:Paragraph({
+        Title = "Spike Status",
+        Desc = config.perf.spikeStatus(),
+        Color = config.Gradow.uicolor.lightGreen
+    })
+    config.uiAutoRefresh("spikeStatusLoop", 2, 8, function()
+        pcall(function() spikePara:SetDesc(config.perf.spikeStatus()) end)
+        return false
+    end)
+end
 
 RuntimeTab:Toggle({
     Title = "↳ Adjust Feats",
