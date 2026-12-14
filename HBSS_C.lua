@@ -3579,7 +3579,7 @@ for k, v in pairs({
     SA2_FovIsTargeted = false,
     SA2_ThreeSixtyMode = false,
     SA2_GetTarget = "Closest",
-    SA2_AimMethods = {"Raycast"},
+    SA2_AimMethods = {"CFrameCam"},
     SA2_currentTarget = nil,
     SA2_TargetRange = 500,
     gndRadius = 1000,
@@ -4216,7 +4216,7 @@ for k, v in pairs({
             ["UI Theme"] = "changes the color theme of the window",
             ["UI Animation"] = "the animated look of the window. pick as many as you like: Stroke (animated outline that turns toward the nearest enemy), Plasma / Matrix / Stars / Radar / Binary / Snow (character backdrops that lean toward the side the nearest enemy is on; every one reacts to your cursor/finger in its own way: Plasma ripples, Matrix rain parts around it, Stars get pushed away, Radar pings from it, Binary lights up a disc of 1s with a flipping wave, Snow gets blown away and melts under it). pick nothing = off",
             ["Music Reaction Strength"] = "how hard the UI animations pulse to your BGM music. 0 = ignores the music",
-            ["Backdrop FPS"] = "animation speed of the ASCII backdrops. higher is smoother but can cause hitches or lag spikes",
+            ["Backdrop FPS"] = "animation speed of the ASCII backdrops and UI stroke. higher is smoother but can cause hitches or lag spikes",
             ["Reaction Method"] = "how the animations read your music. Spectrum = bass, mids and treble (default), Loudness = only how loud it is (the old way)",
             ["Transparency Value"] = "how see-through the window is. at 0.05 or higher the Plasma animation also shows behind the UI itself",
             ["Notifications"] = "shows or hides Gravel's popup notifications",
@@ -4544,7 +4544,7 @@ for k, v in pairs({
             ["hitbox::hitbox visualizer"] = "◇",
             ["hitbox::target part"] = "◇",
             ["hitbox::toggle hitbox ('g')"] = "◇",
-            ["hud::ui theme"] = "◆", ["hud::ui animation"] = "◆",  ["hud::music reaction strength"] = "◆", ["hud::reaction method"] = "◆", ["hud::backdrop fps"] = "◆", ["hud::transparency value"] = "◆", ["hud::notifications"] = "◆", ["hud::tag's textcursor"] = "◆", ["hud::tag's textcursor2"] = "◆", ["reset ui theme"] = "◆",
+            ["hud::ui theme"] = "◆", ["hud::ui animation"] = "◆",  ["hud::music reaction strength"] = "◆", ["hud::reaction method"] = "◆", ["hud::backdrop fps"] = "◆", ["main::startup hook delay"] = "◆", ["hud::transparency value"] = "◆", ["hud::notifications"] = "◆", ["hud::tag's textcursor"] = "◆", ["hud::tag's textcursor2"] = "◆", ["reset ui theme"] = "◆",
             ["hud::dynamic mobile layout"] = "◇",
             ["hud::indicator always visible"] = "◇",
             ["hud::indicator draggable"] = "◇",
@@ -8790,7 +8790,7 @@ do
         "SA2_Wallcheck", "SA2_Wallbang", { "SA2_MaxPhases", def = 0 }, { "SA2_RenderStepPriority", def = 0 }, "SA2_BulletTeleport", "SA2_ThreeSixtyMode",
         "SA2_TargetPart", "SA2_HitChance", "SA2_FovRadius", "SA2_HeadshotChance", "SA2_Prediction",
         "SA2_TargetRange", "SA2_TeamTarget", "SA2_GetTarget",
-        { "SA2_AimMethods", kind = "list", def = { "Raycast" }, on = function()
+        { "SA2_AimMethods", kind = "list", def = { "CFrameCam" }, on = function()
             pcall(config.funcs.sa2CFrameCam)
             if config.funcs.sa2RefreshLocks then pcall(config.funcs.sa2RefreshLocks) end
         end },
@@ -9292,7 +9292,7 @@ config.Compat = (function()
                     if m == "Hitbox" or m == "CFrameCam" then keep[#keep + 1] = m end
                 end
             end
-            if #keep == 0 then keep[1] = "Hitbox" end
+            if #keep == 0 then keep[1] = "CFrameCam" end
             config.SA2_AimMethods = keep
         end
         if not C.ok("reach") and config.reach then config.reach.enabled = false end
@@ -11062,7 +11062,7 @@ do
             M.kicksBlocked = M.kicksBlocked + 1
             return nil
         end
-        if M.saWant then
+        if M.saWant and (method == "Raycast" or method == "FireServer" or method == "InvokeServer") then
             local sa = M.sa
             if sa then return sa(M.orig, method, ...) end
         end
@@ -11072,6 +11072,7 @@ do
         local need = M.kick or (M.saWant and M.sa ~= nil)
         if not need then M.failed = false end
         if need and not M.installed then
+            if not config.varibz.hooksReady then return true end
             if M.failed then return false end
             if not (config.Compat.fn.hookmetamethod and gncm) then M.failed = true return false end
             local ok, old = pcall(hookmetamethod, game, "__namecall", config.Compat.ncc(dispatch))
@@ -11118,7 +11119,7 @@ function config.funcs.localscripts_are_wayy_too_gullible__(state)
             config.antikick = false
             return
         end
-        if not config._antikick_original.kick and config.Compat.fn.hookfunction then
+        if config.varibz.hooksReady and not config._antikick_original.kick and config.Compat.fn.hookfunction then
             local okKick, oldKick = pcall(function()
                 return config.Compat.fn.hookfunction(localPlayer.Kick, config.Compat.ncc(function(self, _)
                     if self ~= localPlayer then
@@ -12541,7 +12542,7 @@ function __ummm9GOsSbAk()
     
     config.Gradow.uianimate.connection = config.funcs.HB("uiAnim", 0.033, function(deltaTime)
         local ent = config.Gradow.uianimate.connection
-        if ent and config.ui then ent.iv = config.ui.rate(0.033, 2) end
+        if ent then ent.iv = 1 / config.Gradow.ascii.fps end
         local an = config.Gradow.anims
         if not (an.Stroke or config.Gradow.uianimate.fieldsOn) then return end
         local k = math.min(deltaTime * 60, 4)
@@ -15797,6 +15798,19 @@ function config.funcs.syncUIElements()
     if name then pcall(function() ref.theme:Select(name) end) end
 end
 config.GSave.add({ "Gradow.ascii.fps", key = "asciiFps", ok = function(v) return v >= 5 and v <= 30 end })
+config.varibz.hookDelay = 10
+config.GSave.add({ "varibz.hookDelay", key = "hookDelay", ok = function(v) return v >= 0 and v <= 120 end })
+do
+    local started = os.clock()
+    config.funcs.task_("hookDelay", function()
+        while os.clock() - started < config.varibz.hookDelay do task.wait(0.25) end
+        config.varibz.hooksReady = true
+        if config.antikick then
+            pcall(config.funcs.localscripts_are_wayy_too_gullible__, true)
+        end
+        pcall(config.funcs.hookMgr.sync)
+    end)
+end
 config.GSave.custom("ui", function() return config.SaveUI:collect() end, function(raw) config.SaveUI:setPending(raw) end, function() pcall(config.funcs.resetUIDefaults) end)
 config.GSave.custom("bgm", function() return config.BMGLib:collect() end, function(raw) config.BMGLib:setPending(raw) end)
 
@@ -17191,7 +17205,7 @@ local function mouse()
             end
         end
     end
-    if errrrrr and not config.varibz.sa2dump.rat then
+    if errrrrr and config.varibz.hooksReady and not config.varibz.sa2dump.rat then
         config.varibz.sa2dump.rat = true
         local cachedMouse = localPlayer:GetMouse()
         local MOUSE_KEYS = { Hit = true, Target = true, TargetFilter = true, UnitRay = true, X = true, Y = true }
@@ -24436,14 +24450,6 @@ config.funcs.yesh = function()
     editDone.ZIndex = 9
     editDone.Active = true
     editDone.Parent = gui
-    local editDoneCorner = Instance.new("UICorner")
-    editDoneCorner.CornerRadius = UDim.new(0, 8)
-    editDoneCorner.Parent = editDone
-    local editDoneStroke = Instance.new("UIStroke")
-    editDoneStroke.Color = Color3.fromRGB(255, 255, 255)
-    editDoneStroke.Thickness = 1
-    editDoneStroke.Transparency = isMono() and 0.3 or 1
-    editDoneStroke.Parent = editDone
     local root = Instance.new("Frame")
     root.Name = "Root"
     root.BackgroundTransparency = 1
@@ -24524,7 +24530,6 @@ config.funcs.yesh = function()
         tw(jumpStroke, { Color = COLORS.Stroke, Transparency = JumpIdle.Stroke })
         for _, b in ipairs(bars) do tw(b, { BackgroundColor3 = COLORS.Icon }) end
         tw(editDone, { BackgroundColor3 = isMono() and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(40, 40, 40), BackgroundTransparency = isMono() and 0.35 or 0.1 })
-        tw(editDoneStroke, { Transparency = isMono() and 0.3 or 1 })
     end
     local ringGrabPad = Instance.new("TextButton")
     ringGrabPad.Name = config.rngifynames.instname("ring_grab_pad")
@@ -24852,13 +24857,11 @@ function config.funcs.CreateQT()
         main.Draggable = false
         main.Visible = config.selectedQuickToggles[name] or false
         main.Parent = container
-        local mainCorner = Instance.new("UICorner")
-        mainCorner.CornerRadius = UDim.new(0, 6)
-        mainCorner.Parent = main
         local mainStroke = Instance.new("UIStroke")
         mainStroke.Color = Color3.fromRGB(255, 255, 255)
         mainStroke.Thickness = 1
         mainStroke.Transparency = P0.strokeT
+        mainStroke.LineJoinMode = Enum.LineJoinMode.Miter
         mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         mainStroke.Parent = main
         local label = Instance.new("TextButton")
@@ -27297,6 +27300,165 @@ function config.funcs.rng4()
     end)
     
     task.wait()
+function config.funcs.killFpsOverlay()
+    local o = config.varibz.fpsOverlay
+    config.varibz.fpsOverlay = nil
+    if not o then return end
+    o.conn:Disconnect()
+    o.moveConn:Disconnect()
+    o.endConn:Disconnect()
+    o.gui:Destroy()
+end
+function config.funcs.showFpsOverlay()
+    local RunService, Stats = excusemesir.RunService, game:GetService("Stats")
+    local screen = Instance.new("ScreenGui")
+    screen.Name = config.rngifynames.instname("fps_overlay")
+    screen.ResetOnSpawn = false
+    screen.DisplayOrder = 50
+    screen.Parent = excusemesir.CoreGui
+
+    local P = config.funcs.qtPal()
+    local main = Instance.new("TextButton")
+    main.Text = ""
+    main.AutoButtonColor = false
+    main.AnchorPoint = Vector2.new(1, 0)
+    main.Position = config.varibz.fpsOverlayPos or UDim2.new(1, -10, 0, 60)
+    main.Size = UDim2.new(0, 190, 0, 0)
+    main.AutomaticSize = Enum.AutomaticSize.Y
+    main.BackgroundColor3, main.BackgroundTransparency = P.bg, P.bgT
+    main.BorderSizePixel = 0
+    main.Active = true
+    main.Parent = screen
+    local stroke = Instance.new("UIStroke", main)
+    stroke.Color, stroke.Transparency = Color3.fromRGB(255, 255, 255), P.strokeT
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.LineJoinMode = Enum.LineJoinMode.Miter
+    Instance.new("UIScale", main).Scale = config.QTScale or 1
+    local pad = Instance.new("UIPadding", main)
+    pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
+    pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+    local text = Instance.new("TextLabel", main)
+    text.BackgroundTransparency = 1
+    text.Size = UDim2.new(1, 0, 0, 0)
+    text.AutomaticSize = Enum.AutomaticSize.Y
+    text.Font = Enum.Font.GothamSemibold
+    text.TextSize = 13
+    text.TextColor3 = P.label
+    text.TextXAlignment = Enum.TextXAlignment.Left
+    text.Text = "^_^/"
+
+    local UIS = game:GetService("UserInputService")
+    local drag, from, start
+    main.InputBegan:Connect(function(i)
+        if drag or i.UserInputState ~= Enum.UserInputState.Begin then return end
+        if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+            drag, from, start = i, i.Position, main.Position
+        end
+    end)
+    local moveConn = UIS.InputChanged:Connect(function(i)
+        if not drag then return end
+        local mouse = drag.UserInputType == Enum.UserInputType.MouseButton1
+            and i.UserInputType == Enum.UserInputType.MouseMovement
+        if i == drag or mouse then
+            local d = i.Position - from
+            main.Position = UDim2.new(start.X.Scale, start.X.Offset + d.X, start.Y.Scale, start.Y.Offset + d.Y)
+            config.varibz.fpsOverlayPos = main.Position
+        end
+    end)
+    local endConn = UIS.InputEnded:Connect(function(i)
+        if drag and (i == drag or i.UserInputType == drag.UserInputType and i.UserInputType == Enum.UserInputType.MouseButton1) then
+            drag = nil
+        end
+    end)
+
+    local function read(fn, fmt)
+        local ok, v = pcall(fn)
+        return (ok and type(v) == "number") and string.format(fmt, v) or "n/a"
+    end
+    local frames, total, worst = 0, 0, 0
+    local conn = RunService.Heartbeat:Connect(function(dt)
+        frames += 1
+        total += dt
+        worst = math.max(worst, dt)
+        if total < 1 then return end
+        local pal = config.funcs.qtPal()
+        main.BackgroundColor3, main.BackgroundTransparency = pal.bg, pal.bgT
+        stroke.Transparency, text.TextColor3 = pal.strokeT, pal.label
+        text.Text = table.concat({
+            string.format("FPS: %.0f", frames / total),
+            string.format("Frame: %.1fms (worst %.1f)", total / frames * 1000, worst * 1000),
+            "CPU: " .. read(function() return Stats.PerformanceStats.CPU:GetValue() end, "%.1fms"),
+            "GPU: " .. read(function() return Stats.PerformanceStats.GPU:GetValue() end, "%.1fms"),
+            "Heartbeat: " .. read(function() return Stats.HeartbeatTimeMs end, "%.1fms"),
+            "Physics: " .. read(function() return Stats.PhysicsStepTimeMs end, "%.1fms")
+                .. " @ " .. read(function() return workspace:GetRealPhysicsFPS() end, "%.0f"),
+            "Ping: " .. read(function() return config.funcs.ping.get() end, "%.0fms"),
+            "Memory: " .. read(function() return Stats:GetTotalMemoryUsageMb() end, "%.0f MB"),
+            "Lua heap: " .. string.format("%.1f MB", gcinfo() / 1024),
+            "Instances: " .. read(function() return Stats.InstanceCount end, "%.0f"),
+            "Net: " .. read(function() return Stats.DataReceiveKbps end, "%.0f") .. " down / "
+                .. read(function() return Stats.DataSendKbps end, "%.0f") .. " up KB/s",
+        }, "\n")
+        frames, total, worst = 0, 0, 0
+    end)
+    config.varibz.fpsOverlay = { gui = screen, conn = conn, moveConn = moveConn, endConn = endConn }
+end
+function config.funcs.bindFpsTag(tag)
+    local main = config.state.Window and config.state.Window.UIElements and config.state.Window.UIElements.Main
+    if not main then return end
+    config.funcs.findLabel(main, function(d)
+        return d:IsA("TextLabel") and d.Text:match("^FPS: %d+\nP: %d+ms$") ~= nil
+    end, function(label)
+        if not label then return end
+        local back = label.Parent
+        while back and back ~= main and not (back:IsA("ImageLabel") or back:IsA("ImageButton")) do
+            back = back.Parent
+        end
+        if not back or back == main then back = label.Parent end
+        local saved
+        local function paint(on)
+            local info = TweenInfo.new(0.3)
+            local function tween(obj, prop, value)
+                excusemesir.TweenService:Create(obj, info, { [prop] = value }):Play()
+            end
+            if on then
+                saved = {}
+                local list = back:GetDescendants()
+                table.insert(list, back)
+                for _, obj in ipairs(list) do
+                    local prop = (obj:IsA("ImageLabel") or obj:IsA("ImageButton")) and "ImageColor3"
+                        or obj:IsA("TextLabel") and "TextColor3"
+                    if prop then
+                        table.insert(saved, { obj, prop, obj[prop] })
+                        tween(obj, prop, obj == back and Color3.new(0, 0, 0) or Color3.new(1, 1, 1))
+                    end
+                end
+            elseif saved then
+                for _, e in ipairs(saved) do tween(e[1], e[2], e[3]) end
+                saved = nil
+            end
+        end
+        back.Active = true
+        back.InputBegan:Connect(function(i)
+            if i.UserInputType ~= Enum.UserInputType.Touch and i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+            local from = i.Position
+            local conn
+            conn = i.Changed:Connect(function()
+                if i.UserInputState ~= Enum.UserInputState.End then return end
+                conn:Disconnect()
+                if (i.Position - from).Magnitude > 10 then return end
+                if config.varibz.fpsOverlay then
+                    config.funcs.killFpsOverlay()
+                    paint(false)
+                else
+                    config.funcs.showFpsOverlay()
+                    paint(true)
+                end
+            end)
+        end)
+    end, 10)
+end
+
 local sewagetag = config.state.Window:Tag({
     Title = "FPS: 0\nP: 0ms",
     Icon = "clock",
@@ -27305,6 +27467,7 @@ local sewagetag = config.state.Window:Tag({
 if sewagetag then
     local frameCount = 0
     local lastUpdate = tick()
+    local lastTitle = ""
     local fpsConn = excusemesir.RunService.Heartbeat:Connect(function()
         frameCount = frameCount + 1
         local currentTime = tick()
@@ -27316,12 +27479,15 @@ if sewagetag then
             pcall(function()
                 ping = math.round(config.funcs.ping.get())
             end)
-            if sewagetag.SetTitle then
-                sewagetag:SetTitle("FPS: " .. fps .. "\nP: " .. ping .. "ms")
+            local title = "FPS: " .. fps .. "\nP: " .. (math.floor(ping / 5 + 0.5) * 5) .. "ms"
+            if sewagetag.SetTitle and title ~= lastTitle and not config.funcs.subside_I_I_I_I_I_() then
+                lastTitle = title
+                sewagetag:SetTitle(title)
             end
         end
     end)
     config.varibz.fpsTagConnection = fpsConn
+    config.funcs.bindFpsTag(sewagetag)
 end
     return rng4.tag
 end
@@ -28724,6 +28890,20 @@ lazyTab(MainTab, "Main", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     
+MainTab:Slider({
+    Title = "Startup Hook Delay",
+    Desc = "a delay 4 uhhhh startup hooking :o",
+    IsTextbox = true,
+    Step = 1,
+    Value = {
+        Min = 0,
+        Max = 120,
+        Default = config.varibz.hookDelay
+    },
+    Callback = function(value)
+        config.varibz.hookDelay = math.clamp(tonumber(value) or 10, 0, 120)
+    end
+})
 MainTab:Toggle({
     Title = "Client AntiKick",
     Desc = "go away evil localspirit",
@@ -28747,6 +28927,8 @@ config.uiAutoRefresh("antikickStatusLoop", 1, 3, function()
     elseif M and M.installed then
         local upSec = M.installedSince and math.floor(os.clock() - M.installedSince) or 0
         desc = ("hook active, up %ds\nKicks blocked: %d"):format(upSec, M.kicksBlocked or 0)
+    elseif not config.varibz.hooksReady then
+        desc = "on, waiting for the startup hook delay"
     else
         desc = "on, but the hook isn't installed (unsupported or it failed)"
     end
@@ -30110,7 +30292,7 @@ end
 
 HUDTab:Slider({
     Title = "Backdrop FPS",
-    Desc = "how smooth the ASCII backdrops animate\n\nhigher can cause hitches or lag spikes.. especially with many backdrops or in heavy games but can make the backdrop smoother ig :p",
+    Desc = "how smooth the ASCII backdrops and UI stroke animate\n\nhigher can cause hitches or lag spikes.. especially with many backdrops or in heavy games but can make the backdrop smoother ig :p",
     IsTextbox = true,
     Step = 1,
     Value = {
@@ -32893,7 +33075,7 @@ SilentAimTab:Dropdown({
     Desc = "where's my raycat, remote, mousey & hitbox\n\nbtw mouse.hit might crash/freeze in certain games D:",
     Values = {"Raycast", "FireServer", "InvokeServer", "Mouse.Hit", "CFrameCam", "Hitbox"},
     LockedOptions = config.Compat.hookMethodLocks(),
-    Value = config.SA2_AimMethods or {"Raycast"},
+    Value = config.SA2_AimMethods or {"CFrameCam"},
     Multi = true,
     Callback = function(choices)
         local hadHb = config.funcs.hbSelected()
@@ -32905,7 +33087,7 @@ SilentAimTab:Dropdown({
             end
         end
         if #list == 0 then
-            list[1] = hooksOk and "Raycast" or "Hitbox"
+            list[1] = "CFrameCam"
         end
         config.SA2_AimMethods = list
         if hadHb and not config.funcs.hbSelected() then
@@ -33184,6 +33366,7 @@ do
     OWN[S.ui] = true
     OWN[API] = true
     table.insert(S.conns, config.funcs.HB("gunDeepScan", 0.1, function(dt)
+        if not (GM.enabled or S.scanning) then return end
         local pf = config.perf and config.perf.fps
         S.lastDt = (pf and pf > 0) and (1 / pf) or dt
         S.hbAcc = 0
@@ -34299,7 +34482,7 @@ do
 
     config.funcs.task_("gunDeepScanLoop", function()
         while true do
-            task.wait(0.25)
+            task.wait((GM.enabled or S.scanning) and 0.25 or 1)
             local okT, errT = pcall(function()
                 if S.scanning and S.scanThread and coroutine.status(S.scanThread) == "dead" then
                     S.scanning = false
@@ -38562,7 +38745,7 @@ lazyTab(DevTab, "Dev", function()
             config.prof.t0 = os.clock()
         end
     })
-    config.uiAutoRefresh("profilerLoop", 1, 3, function()
+    config.uiAutoRefresh("profilerLoop", 3, 5, function()
         local prof = config.prof
         if not prof.on then return false end
         local el = os.clock() - prof.t0
@@ -38677,8 +38860,8 @@ config.funcs.task_("devStatsLoop", function()
     config.varibz.devFpsConnection = fpsConn
 
     while config.devStats.updateLoopRunning do
-        task.wait(math.max(0.1, 0.5 / config.funcs.paraSpeed()))
-        if config.funcs.subside_I_I_I_I_I_() then continue end
+        task.wait(math.max(1, 1 / config.funcs.paraSpeed()))
+        if config.funcs.subside_I_I_I_I_I_() or not config.funcs.inTab("dev") then continue end
         local now = tick()
         local fps = lastFps
         local ping = 0
@@ -41640,6 +41823,7 @@ function config.funcs.buhbyegravellllllll________()
         local c = config.varibz.fpsTagConnection
         if c then pcall(function() c:Disconnect() end) end
         config.varibz.fpsTagConnection = nil
+        config.funcs.killFpsOverlay()
     end)
     step("dev fps", function()
         local c = config.varibz.devFpsConnection
