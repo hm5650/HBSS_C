@@ -27468,6 +27468,7 @@ function config.funcs.bindFpsTag(tag)
                 excusemesir.TweenService:Create(obj, info, { [prop] = value }):Play()
             end
             if on then
+                if saved then return end
                 saved = {}
                 local list = back:GetDescendants()
                 table.insert(list, back)
@@ -27484,6 +27485,7 @@ function config.funcs.bindFpsTag(tag)
                 saved = nil
             end
         end
+        local lastClick = 0
         back.Active = true
         back.InputBegan:Connect(function(i)
             if i.UserInputType ~= Enum.UserInputType.Touch and i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
@@ -27493,6 +27495,8 @@ function config.funcs.bindFpsTag(tag)
                 if i.UserInputState ~= Enum.UserInputState.End then return end
                 conn:Disconnect()
                 if (i.Position - from).Magnitude > 10 then return end
+                if os.clock() - lastClick < 0.6 then return end
+                lastClick = os.clock()
                 if config.varibz.fpsOverlay then
                     config.funcs.killFpsOverlay()
                     paint(false)
@@ -27500,6 +27504,7 @@ function config.funcs.bindFpsTag(tag)
                     config.funcs.showFpsOverlay()
                     paint(true)
                 end
+                if config.varibz.fpsTagShow then config.varibz.fpsTagShow() end
             end)
         end)
     end, 10)
@@ -27514,6 +27519,15 @@ if sewagetag then
     local frameCount = 0
     local lastUpdate = tick()
     local lastTitle = ""
+    local liveTitle = "FPS: 0\nP: 0ms"
+    local function showTitle()
+        local title = config.varibz.fpsOverlay and ";w;" or liveTitle
+        if sewagetag.SetTitle and title ~= lastTitle then
+            lastTitle = title
+            sewagetag:SetTitle(title)
+        end
+    end
+    config.varibz.fpsTagShow = showTitle
     local fpsConn = excusemesir.RunService.Heartbeat:Connect(function()
         frameCount = frameCount + 1
         local currentTime = tick()
@@ -27525,10 +27539,9 @@ if sewagetag then
             pcall(function()
                 ping = math.round(config.funcs.ping.get())
             end)
-            local title = "FPS: " .. fps .. "\nP: " .. (math.floor(ping / 5 + 0.5) * 5) .. "ms"
-            if sewagetag.SetTitle and title ~= lastTitle and not config.funcs.subside_I_I_I_I_I_() then
-                lastTitle = title
-                sewagetag:SetTitle(title)
+            liveTitle = "FPS: " .. fps .. "\nP: " .. (math.floor(ping / 5 + 0.5) * 5) .. "ms"
+            if not config.funcs.subside_I_I_I_I_I_() then
+                showTitle()
             end
         end
     end)
@@ -27966,6 +27979,19 @@ config.lazyTabsState.run = function(entry, sync)
             end
             fastWin = w
         end
+        local function holdIfAway()
+            if entry.force or type(tab.Selected) ~= "boolean" or tab.Selected then return end
+            if entry.hurry then
+                entry.hurry = false
+                config.lazyTabsState.hurrying = math.max(config.lazyTabsState.hurrying - 1, 0)
+            end
+            if not entry.onOpen then return end
+            config.perf.building = math.max((config.perf.building or 1) - 1, 0)
+            while not tab.Selected and not entry.force do task.wait(0.1) end
+            config.perf.building = (config.perf.building or 0) + 1
+            setHurry(entry)
+            count, t0 = 0, os.clock()
+        end
         local function breathe(cost, budget)
             if entry.hurry then
                 config.lazyTabsState.adapt(hb:Wait())
@@ -28023,6 +28049,7 @@ config.lazyTabsState.run = function(entry, sync)
                 local ok = pcall(function()
                     tab[name] = function(...)
                         local mine = coroutine.running() == me
+                        if mine then holdIfAway() end
                         local chunked = mine and chunking()
                         if mine and count > 0 and not chunked then
                             local budget = limits()
@@ -28110,23 +28137,18 @@ local function buildLazyTab(entry, sync)
         config.lazyTabsState.run(entry, true)
         return
     end
+    entry.onOpen = true
     setHurry(entry)
-    table.insert(config.lazyTabsState.queue, entry)
-    if config.lazyTabsState.working then return end
-    config.lazyTabsState.working = true
-    config.funcs.task_("lazyBuildLoop", function()
-        while #config.lazyTabsState.queue > 0 do
-            local nextEntry = table.remove(config.lazyTabsState.queue, 1)
-            task.wait((tonumber(config.lazySettleSec) or 0.05) * (config.perf and config.perf.scale or 1))
-            config.lazyTabsState.run(nextEntry, false)
-        end
-        config.lazyTabsState.working = false
+    config.funcs.task_("lazyBuild_" .. tostring(entry.name), function()
+        task.wait((tonumber(config.lazySettleSec) or 0.05) * (config.perf and config.perf.scale or 1))
+        config.lazyTabsState.run(entry, false)
     end)
 end
 config.funcs.tabReady = function(tab, timeout)
     for _, e in ipairs(config.lazyTabsState.entries) do
         if e.tab == tab then
             if e.done then return true end
+            e.force = true
             buildLazyTab(e)
             local t0 = os.clock()
             while not e.done and os.clock() - t0 < (timeout or 20) do task.wait(0.05) end
@@ -37670,7 +37692,7 @@ lazyTab(ServerTab, "Server", function()
 
     config.hideMeEl = ServerTab:Toggle({
         Title = "↳ Hide Me",
-        Desc = "tps ur server pos extremely far away so nobody can find/hit u\n\nDesync (PostSimulation): hidden the whole time\nPosition Stutter (PostSimulation): hidden only while a stutter freeze happens\nboth on PostSimulation = both hide",
+        Desc = "tps ur server pos extremely far away so nobody can find/hit u\n\nDesync (PostSimulation): hidden the whole time\nPosition Stutter (PostSimulation): hidden only while a stutter freeze happens :p",
         Locked = not (config.faknet and ((config.desync and config.desyncMethod == "PostSimulation") or (config.fakePing and config.fakePingMethod == "PostSimulation"))),
         LockedTitle = ((config.desyncMethod == "PostSimulation") or (config.fakePingMethod == "PostSimulation")) and "Needs FakNet and Desync or Position Stutter turned on" or "Needs ''PostSimulation'' on Desync or Position Stutter",
         Value = config.hideMe or false,
@@ -40594,7 +40616,7 @@ InfoTab:Space()
         Desc = "we moved in n' rearranged the furniture.. and then cleaned it up too much :p\nAdded: Home, Runtime, HUD, Config, Farm & Server Tabs\nMerged: SilentAim (HB) & (HK) into one SilentAim Tab\nAdded: CFrameCam Aim Method to SilentAimTab\nAdded: Guidelines & Updatelog pinning in the InfoTab\nFixed: Client Antikick in the MainTab (it didn't work b4)\nAdded: new ascii backdrops in the hudtab in UI Animation drop-down :3\nUpdated: The devtab console\nAdded: Skeleton & Chams ESP\nAdded: Executor & Game Compatibility checks\nAdded: Panic button ('End')\nAdded: Banish to MiscTab\nAdded: Detect Staffs & FakNet in ServerTab\nAdded: more Methods for Noclip, Flight, Walkspeed & Jump\nAdded: Task Manager\nFixed: pretty big lag fix ig idk\nAdded: Herobrine\nRemoved: Herobrine\n\nNote: i had forgot to keep track of my stuff being added.. so this is based of my memory and what i have in my txt file to keep track in things so uhh srry ig :p\n\nBugs Fixed: yes",
     })
     UpdateLog:Flush()
-end)
+end, true)
 config.state.tabsLanded = true
 config.lazyTabsState.prewarm()
 
