@@ -16043,6 +16043,32 @@ do
         if k >= 2 then return target end
         return nil
     end
+    local necks = setmetatable({}, {__mode = "k"})
+    local deadFlags = { "Dead", "IsDead", "Died" }
+    local corpseFolders = { dead = true, deadbodies = true, corpses = true, ragdolls = true, debris = true }
+    function config.funcs.isDead(model, h)
+        h = h or H.humanoid(model)
+        if not h or h.Health <= 0 then return true end
+        if h:GetState() == Enum.HumanoidStateType.Dead then return true end
+        for i = 1, #deadFlags do
+            local name = deadFlags[i]
+            if model:GetAttribute(name) == true or h:GetAttribute(name) == true then return true end
+            local v = model:FindFirstChild(name) or h:FindFirstChild(name)
+            if v and v:IsA("BoolValue") and v.Value then return true end
+        end
+        local folder = model.Parent
+        if folder and folder ~= excusemesir.Workspace and corpseFolders[string.lower(folder.Name)] then return true end
+        local neck = necks[model]
+        if neck then
+            if not neck.Parent or not neck.Part0 or not neck.Part1 then return true end
+        else
+            local head = model:FindFirstChild("Head")
+            local torso = model:FindFirstChild("Torso")
+            neck = (head and head:FindFirstChild("Neck")) or (torso and torso:FindFirstChild("Neck"))
+            if neck and neck:IsA("Motor6D") then necks[model] = neck end
+        end
+        return false
+    end
     function config.funcs.plralive(target)
         if not target then return false end
         local k = H.kindOf(target)
@@ -16051,11 +16077,11 @@ do
             local c = target.Character
             if not c then return false end
             local h = H.humanoid(c)
-            return h ~= nil and h.Health > 0
+            return h ~= nil and not config.funcs.isDead(c, h)
         end
         if k == 2 then
             local h = H.humanoid(target)
-            return h ~= nil and h.Health > 0
+            return h ~= nil and not config.funcs.isDead(target, h)
         end
         return false
     end
@@ -18265,7 +18291,7 @@ function config.funcs.dothethangcframe()
         if not model or not model:IsA("Model") then return false end
         if Players:GetPlayerFromCharacter(model) then return false end
         local humanoid = model:FindFirstChildOfClass("Humanoid")
-        if not humanoid or humanoid.Health <= 0 then return false end
+        if not humanoid or config.funcs.isDead(model, humanoid) then return false end
         if not (model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head")) then return false end
         return config.funcs.npcTeamMatches(model)
     end
@@ -19566,7 +19592,7 @@ local function checkTargetHealth(target)
         return false
     end
     
-    return humanoid.Health > 0
+    return not config.funcs.isDead(char, humanoid)
 end
 function config.funcs.autoFarmProcess()
     if config.autoFarmLoop then
@@ -23946,6 +23972,23 @@ local function triggerBotUpdate()
         end
     end
 end
+function config.funcs.triggerBotStep()
+    if config.varibz.tbotBusy then return end
+    local camera = excusemesir.Workspace.CurrentCamera
+    local sa = config.varibz.sa2cam
+    local snapped
+    if camera and sa and sa.old then
+        snapped = camera.CFrame
+        camera.CFrame = sa.old
+    end
+    config.varibz.tbotBusy = true
+    task.spawn(function()
+        local ok, err = pcall(triggerBotUpdate)
+        config.varibz.tbotBusy = false
+        if not ok then config.funcs.Gerror("TriggerBot", tostring(err)) end
+    end)
+    if snapped then camera.CFrame = snapped end
+end
 local function createTriggerBotFOV()
     if config.tbot.fovCircle and config.tbot.fovCircle.ScreenGui and config.tbot.fovCircle.ScreenGui.Parent then
         config.tbot.fovCircle.ScreenGui:Destroy()
@@ -24013,7 +24056,7 @@ function config.funcs.toggleTriggerBot(state)
     if state then
         createTriggerBotFOV()
         if not config.varibz.triggerBotConnection then
-            config.varibz.triggerBotConnection = config.funcs.HB("triggerBot", 0, triggerBotUpdate)
+            config.varibz.triggerBotConnection = config.funcs.HB("triggerBot", 0, config.funcs.triggerBotStep)
         end
     else
         if config.tbotPressed then
