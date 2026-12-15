@@ -2,6 +2,8 @@
 local TweenService = game:GetService("TweenService")
 local CoreGui = game:GetService("CoreGui")
 local Lighting = game:GetService("Lighting")
+local TextService = game:GetService("TextService")
+local RunService = game:GetService("RunService")
 local normiee = "rbxassetid://107415934558527"
 local glitchy = {
     "rbxassetid://126903901230171",
@@ -24,7 +26,7 @@ local rngTitles = {
     "GravelGravelGravel.cc", "I like gravel", "Gravel.cheatcheat",
     "Gravel.yes", "Gravel.no", "Gravel.lua", "GRAVEL GRAVEL.CC",
     "rock solid ui", "gravel is not sand", "is gravel just sand",
-    "gravel cute :3", "gravel go brr", "Gpssickle's child",
+    "gravel cute :3", "gravel go brr",
     "shovel upgrade 1+", "crushed rocks simulator", "the gravel experience"
 }
 local ScreenGui = Instance.new("ScreenGui")
@@ -63,8 +65,12 @@ mainImg.BackgroundTransparency = 1
 mainImg.ImageTransparency = 1
 mainImg.Parent = ScreenGui
 local originalPos = UDim2.new(0.5, 0, 0.5, 0)
+local morphing = false
+local badgeHooks = {}
 local function glitch(offset)
+    if morphing then return end
     if offset and offset > 0 then
+        for _, hook in ipairs(badgeHooks) do hook(offset) end
         mainImg.Position = UDim2.new(
             0.5,
             (random(0, 1) == 0 and -offset or offset),
@@ -234,17 +240,17 @@ local function makeOptionButton(text, desc, yPos)
 end
 local legacyBtn, lLegacy1, lLegacy2 = makeOptionButton(
     "LEGACY VERSION",
-    "Good old days, won't be updated\n(bad injectors work here)",
+    "ts is super old ignore ts & also It won't get updates",
     75
 )
 local newBtn, lNew1, lNew2 = makeOptionButton(
     "NEW VERSION",
-    "New bs & updated regularly\n(bad injectors NOT recommended)",
+    "new bs and more new bs and stabler",
     145
 )
 local testBtn, lTest1, lTest2 = makeOptionButton(
     "TESTING VERSION",
-    "Newest stuff, WARNING: buggy &\na little untested (use at ur own risk)",
+    "newer bs, expect it's buggy, unfinished & lil bit untested",
     215
 )
 lTest2.TextColor3 = Color3.fromRGB(255, 170, 60)
@@ -252,6 +258,9 @@ lTest2.TextColor3 = Color3.fromRGB(255, 170, 60)
 local function readIndex(file)
     local n = 0
     pcall(function()
+        if writefile and isfile and not isfile(file) then
+            writefile(file, "0")
+        end
         if isfile and isfile(file) then
             n = tonumber((readfile(file):match("%d+"))) or 0
         end
@@ -265,29 +274,79 @@ local newUpdated = newIndex > testIndex
 local testUpdated = testIndex > newIndex
 print(newUpdated and "[HBSS] New Version is the recently updated one" or testUpdated and "[HBSS] Testing Version is the recently updated one" or "[HBSS] no version is ahead of the other")
 
-local function makeBadge(btn, label)
-    local badge = Instance.new("ImageLabel")
+local BADGE_TEXT = "[ UPD ]"
+local BADGE_GLITCH = {"[ UP? ]", "[ #PD ]", "[ U_D ]", "[ UPD_", "[ 0PD ]", "[UPD  ]", "[ UP\\ ]", "[ !PD ]"}
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+local function makeBadge(btn, line1)
+    local huge = Vector2.new(1e4, 1e4)
+    local font, size = Enum.Font.Code, 10
+    local tsz = TextService:GetTextSize(BADGE_TEXT, size, font, huge)
+    local w, h = math.ceil(tsz.X) + 8, math.ceil(tsz.Y) + 4
+    local titleW = TextService:GetTextSize(line1.Text, line1.TextSize, line1.Font, huge).X
+    local baseX = math.floor(titleW) + 10
+    local badge = Instance.new("TextLabel")
     badge.Name = "UPD"
+    badge.Text = BADGE_TEXT
+    badge.Font = font
+    badge.TextSize = size
+    badge.TextColor3 = WHITE
+    badge.BackgroundColor3 = BLACK
     badge.BackgroundTransparency = 1
-    badge.Image = "rbxassetid://101381008262353"
-    badge.Size = UDim2.fromOffset(22, 22)
-    badge.AnchorPoint = Vector2.new(0, 0.5)
-    local baseX = math.max(label.TextBounds.X, #label.Text * 7) + 10
-    local baseY = 7
-    badge.Position = UDim2.fromOffset(baseX, baseY)
-    badge.ImageTransparency = 1
+    badge.TextTransparency = 1
+    badge.BorderSizePixel = 0
+    badge.Active = false
+    badge.Size = UDim2.fromOffset(w, h)
+    badge.Position = UDim2.fromOffset(baseX, 0)
     badge.ZIndex = 6
     badge.Parent = btn
-    task.spawn(function()
-        local steps = {0, -2, -4, -5, -4, -2, 0, 2, 3, 2}
-        local i = 0
-        while badge.Parent do
-            i = i % #steps + 1
-            badge.Position = UDim2.fromOffset(baseX, baseY + steps[i])
-            task.wait(0.12)
+    local S = {hovered = false, energy = 0, flash = 0, hop = 0, t = random() * 10}
+    local lastInv
+    local conn
+    conn = RunService.Heartbeat:Connect(function(dt)
+        if not badge.Parent then conn:Disconnect() return end
+        S.t += dt
+        S.energy = math.max(0, S.energy - dt * 2.5)
+        S.flash = math.max(0, S.flash - dt)
+        S.hop = S.hop * math.exp(-dt * 7)
+        local speed = S.hovered and 5 or 2.2
+        local amp = S.hovered and 3 or 2
+        local x = math.sin(S.t * speed * 0.5) * 0.8
+        local y = math.sin(S.t * speed) * amp + math.sin(S.t * speed * 2.3) * 0.6 - S.hop
+        local e = S.energy
+        if e > 0.05 then
+            x += (random() - 0.5) * 2 * e * 7
+            y += (random() - 0.5) * 2 * e * 4
+            badge.Text = random() < 0.5 and BADGE_GLITCH[random(1, #BADGE_GLITCH)] or BADGE_TEXT
+            badge.Rotation = (random() - 0.5) * e * 6
+        else
+            if badge.Text ~= BADGE_TEXT then badge.Text = BADGE_TEXT end
+            badge.Rotation = 0
+        end
+        badge.Position = UDim2.fromOffset(baseX + math.floor(x + 0.5), math.floor(y + 0.5))
+        local inv = S.hovered ~= (S.flash > 0)
+        if inv ~= lastInv then
+            lastInv = inv
+            badge.BackgroundColor3 = inv and WHITE or BLACK
+            badge.TextColor3 = inv and BLACK or WHITE
         end
     end)
-    return badge
+    table.insert(badgeHooks, function(offset)
+        S.energy = math.max(S.energy, math.clamp(offset / 12, 0.25, 1))
+        if offset >= 5 and random() < 0.6 then S.flash = 0.06 end
+    end)
+    return {label = badge, state = S}
+end
+local function badgeHover(b, on)
+    if not b then return end
+    b.state.hovered = on
+    b.state.hop = on and 4 or 0
+    b.state.energy = math.max(b.state.energy, 0.4)
+    b.state.flash = 0.06
+end
+local force = getgenv().HBSS_BadgeTest
+if force then
+    newUpdated = force == "new" or force == "both"
+    testUpdated = force == "test" or force == "both"
 end
 local newBadge = newUpdated and makeBadge(newBtn, lNew1) or nil
 local testBadge = testUpdated and makeBadge(testBtn, lTest1) or nil
@@ -309,14 +368,19 @@ end)
 legacyBtn.MouseLeave:Connect(function() onHover(lLegacy1, lLegacy2, false) end)
 newBtn.MouseEnter:Connect(function()
     onHover(lNew1, lNew2, true)
+    badgeHover(newBadge, true)
     playSound(soundhover, 0.15)
     playHoverGlitch()
     glitch(random(2, 6))
     task.delay(0.1, function() glitch(0) end)
 end)
-newBtn.MouseLeave:Connect(function() onHover(lNew1, lNew2, false) end)
+newBtn.MouseLeave:Connect(function()
+    onHover(lNew1, lNew2, false)
+    badgeHover(newBadge, false)
+end)
 testBtn.MouseEnter:Connect(function()
     onHover(lTest1, lTest2, true)
+    badgeHover(testBadge, true)
     lTest2.TextColor3 = Color3.fromRGB(255, 210, 120)
     playSound(soundhover, 0.15)
     playHoverGlitch()
@@ -325,6 +389,7 @@ testBtn.MouseEnter:Connect(function()
 end)
 testBtn.MouseLeave:Connect(function()
     onHover(lTest1, lTest2, false)
+    badgeHover(testBadge, false)
     TweenService:Create(lTest2, TweenInfo.new(0.15), {TextColor3 = Color3.fromRGB(255, 170, 60)}):Play()
 end)
 closeBtn.MouseEnter:Connect(function()
@@ -392,26 +457,95 @@ local function idk()
     TweenService:Create(lTest1, TweenInfo.new(0.4), {TextTransparency = 0}):Play()
     TweenService:Create(lTest2, TweenInfo.new(0.4), {TextTransparency = 0}):Play()
     for _, b in ipairs({newBadge or false, testBadge or false}) do
-        if b then TweenService:Create(b, TweenInfo.new(0.4), {ImageTransparency = 0}):Play() end
+        if b then TweenService:Create(b.label, TweenInfo.new(0.4), {TextTransparency = 0, BackgroundTransparency = 0}):Play() end
     end
 end
-local function get(url)
-    local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-    TweenService:Create(blur, info, {Size = 0}):Play()
-    TweenService:Create(mainImg, info, {ImageTransparency = 1}):Play()
-    TweenService:Create(bg, info, {BackgroundTransparency = 1}):Play()
+local LOADER_SIZE = UDim2.new(0, 557, 0, 254)
+local function morphToLoader()
+    morphing = true
+    mainImg.Position = originalPos
+    local fade = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
     for _, v in ipairs(mainImg:GetDescendants()) do
         if v:IsA("TextLabel") or v:IsA("TextButton") then
-            TweenService:Create(v, info, {TextTransparency = 1}):Play()
-        end
-        if v:IsA("ImageLabel") then
-            TweenService:Create(v, info, {ImageTransparency = 1}):Play()
+            TweenService:Create(v, fade, {TextTransparency = 1, BackgroundTransparency = 1}):Play()
+        elseif v:IsA("ImageLabel") then
+            TweenService:Create(v, fade, {ImageTransparency = 1}):Play()
         end
     end
-    task.wait(0.5)
-    ScreenGui:Destroy()
-    blur:Destroy()
-    loadstring(game:HttpGet(url))()
+    mainImg.BackgroundColor3 = Color3.new(0, 0, 0)
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.new(1, 1, 1)
+    stroke.Thickness = 2
+    stroke.LineJoinMode = Enum.LineJoinMode.Miter
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Transparency = 1
+    stroke.Parent = mainImg
+    TweenService:Create(mainImg, fade, {ImageTransparency = 1, BackgroundTransparency = 0}):Play()
+    TweenService:Create(stroke, fade, {Transparency = 0}):Play()
+    TweenService:Create(blur, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = 0}):Play()
+    task.wait(0.28)
+    for _, v in ipairs(mainImg:GetDescendants()) do
+        if v:IsA("GuiObject") then v.Visible = false end
+    end
+    local grow = TweenService:Create(mainImg, TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut), {
+        Size = LOADER_SIZE,
+        Position = originalPos,
+    })
+    grow:Play()
+    grow.Completed:Wait()
+end
+local busy = false
+local function get(url, morph)
+    if busy then return end
+    busy = true
+    if morph == false then
+        local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        TweenService:Create(blur, info, {Size = 0}):Play()
+        TweenService:Create(mainImg, info, {ImageTransparency = 1}):Play()
+        TweenService:Create(bg, info, {BackgroundTransparency = 1}):Play()
+        for _, v in ipairs(mainImg:GetDescendants()) do
+            if v:IsA("TextLabel") or v:IsA("TextButton") then
+                TweenService:Create(v, info, {TextTransparency = 1}):Play()
+            end
+            if v:IsA("ImageLabel") then
+                TweenService:Create(v, info, {ImageTransparency = 1}):Play()
+            end
+        end
+        task.wait(0.5)
+        ScreenGui:Destroy()
+        blur:Destroy()
+        loadstring(game:HttpGet(url))()
+        return
+    end
+    local src, srcErr
+    task.spawn(function()
+        local ok, res = pcall(function() return game:HttpGet(url) end)
+        if ok then src = res else srcErr = res end
+    end)
+    morphToLoader()
+    while not src and not srcErr do task.wait() end
+    if srcErr then
+        warn("[HBSS] download failed: " .. tostring(srcErr))
+        ScreenGui:Destroy()
+        blur:Destroy()
+        return
+    end
+    local handed = false
+    local conn
+    conn = CoreGui.ChildAdded:Connect(function(c)
+        if c:IsA("ScreenGui") and c ~= ScreenGui and c.DisplayOrder == 2147483647 then
+            handed = true
+        end
+    end)
+    task.spawn(function()
+        local t0 = tick()
+        while not handed and tick() - t0 < 20 do task.wait() end
+        task.wait(0.25)
+        conn:Disconnect()
+        ScreenGui:Destroy()
+        blur:Destroy()
+    end)
+    loadstring(src)()
 end
 local function closeGui()
     local info = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -432,7 +566,7 @@ local function closeGui()
 end
 legacyBtn.MouseButton1Click:Connect(function()
     playSound(soundclick, 0.3)
-    get("https://raw.githubusercontent.com/hm5650/HBSS/refs/heads/main/HBSS_Old.lua")
+    get("https://raw.githubusercontent.com/hm5650/HBSS/refs/heads/main/HBSS_Old.lua", false)
 end)
 newBtn.MouseButton1Click:Connect(function()
     playSound(soundclick, 0.3)
