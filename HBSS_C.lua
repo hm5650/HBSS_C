@@ -8619,6 +8619,12 @@ do
             for i = 2, 4 do if tonumber(raw.maxDist[i - 1]) then t.maxDist[i] = raw.maxDist[i - 1] end end
         end
     end
+    function config.funcs.gndIsDyn(key)
+        local m = config.runtimeMode
+        if m == "Manual" then return false end
+        if m == "Both" then return not RT.touched[key] end
+        return true
+    end
     if config.loaderAutoSkip then
         task.defer(function()
             local t0 = os.clock()
@@ -10246,7 +10252,22 @@ do
         job.wake = clock() + sec
         coroutine.yield()
     end
+    local dynState = { r = { f = 1, t = os.clock() }, i = { f = 1, t = os.clock() } }
+    local function dynStep(st, target, upTau, downTau)
+        local now = os.clock()
+        local dt = math.min(now - st.t, 1)
+        st.t = now
+        local tau = target > st.f and upTau or downTau
+        st.f = st.f + (target - st.f) * (1 - math.exp(-dt / tau))
+        return st.f
+    end
     local function getInterval()
+        if config.funcs.gndIsDyn("gndInterval") then
+            local P = config.perf
+            local sc = P and P.tune and P.tune.scale
+            local f = dynStep(dynState.i, (sc and sc[(P.level or 0) + 1]) or 1, 0.5, 8)
+            return math.max(2 * f, 0.25)
+        end
         return math.max(config.perf.feat(tonumber(config.gndInterval) or CFG.refreshEvery), 0.25)
     end
 
@@ -10521,6 +10542,12 @@ do
         return dn
     end
     local function getRadius(opts)
+        if not (opts and opts.radius) and config.funcs.gndIsDyn("gndRadius") then
+            local P = config.perf
+            local ft = P and P.tune and P.tune.featRadius
+            local f = dynStep(dynState.r, (ft and ft[(P.level or 0) + 1]) or 1, 8, 0.5)
+            return math.max(math.floor(1000 * f / 50 + 0.5) * 50, CFG.minRadius)
+        end
         return math.max(config.perf.featRadius(tonumber(opts and opts.radius or config.gndRadius) or CFG.radius), CFG.minRadius)
     end
     local function buildBody()
@@ -16348,7 +16375,13 @@ config.Priority = (function()
         return p
     end
     function P.begin(key)
-        getPool(key).n = 0
+        local p = getPool(key)
+        local items = p.items
+        for i = 1, p.n do
+            local e = items[i]
+            e.inst, e.char, e.hum, e.part, e.ref, e.cc, e.hc = nil, nil, nil, nil, nil, nil, nil
+        end
+        p.n = 0
     end
     function P.push(key, inst, char, hum, part, dist, ref)
         local p = getPool(key)
@@ -16805,8 +16838,7 @@ local function GetClosestPlayer()
     end
     local rangeNow = config.funcs.effRange(config.SA2_TargetRange)
     local multiPartNow = #config.funcs.normParts(config.SA2_TargetPart) > 1
-    local keyMemo = config.varibz.sa2KeyMemo
-    if not keyMemo then keyMemo = setmetatable({}, { __mode = "k" }); config.varibz.sa2KeyMemo = keyMemo end
+    local sdCache = config.varibz.sa2dump.cache
     local rayLeft = math.max(3, math.ceil(10 * (config.perf.loadScale and config.perf.loadScale() or 1)))
     local rayUsed = 0
     local validPlayers = config.varibz.sa2dump.validPlayers
@@ -16909,21 +16941,9 @@ local function GetClosestPlayer()
                                 continue
                             end
                             if config.SA2_Wallcheck then
-                                local km = keyMemo[p]
-                                if not km or km.r ~= rangeNow then
-                                    km = km or {}
-                                    km.r = rangeNow
-                                    if isPlayer then
-                                        km.k = "player_" .. tostring(p.UserId) .. "_" .. tostring(rangeNow)
-                                    else
-                                        km.k = "npc_" .. tostring(p) .. "_" .. tostring(rangeNow)
-                                    end
-                                    keyMemo[p] = km
-                                end
-                                local cacheKey = km.k
-                                local cached = config.varibz.sa2dump.cache[cacheKey]
+                                local cached = sdCache[p]
                                 local visible = false
-                                if cached and (currentTime - cached.time) < (cached.ttl or 0.2) then
+                                if cached and cached.r == rangeNow and (currentTime - cached.time) < (cached.ttl or 0.2) then
                                     visible = cached.visible
                                 else
                                     local isCur = (p == config.SA2_currentTarget)
@@ -16933,13 +16953,9 @@ local function GetClosestPlayer()
                                         visible = IsPlayerVisible(p, rangeNow)
                                         local jt = 0.15 + math.random() * 0.15
                                         if cached then
-                                            cached.visible, cached.time, cached.ttl = visible, currentTime, jt
+                                            cached.visible, cached.time, cached.ttl, cached.r = visible, currentTime, jt, rangeNow
                                         else
-                                            config.varibz.sa2dump.cache[cacheKey] = {
-                                                visible = visible,
-                                                time = currentTime,
-                                                ttl = jt
-                                            }
+                                            sdCache[p] = { visible = visible, time = currentTime, ttl = jt, r = rangeNow }
                                         end
                                     elseif cached and (currentTime - cached.time) < 2 then
                                         visible = cached.visible
@@ -16980,23 +16996,6 @@ local function GetClosestPlayer()
         return nil
     end
     bestTarget = config.Priority.resolve("sa2", targetMode, seenMode and "Closest To Crosshair" or "Closest", seenMode and config.SA2_currentTarget or nil)
-    if didSweep then
-        local aliveIds = config.varibz.sa2dump.aliveIds
-        if not aliveIds then aliveIds = {}; config.varibz.sa2dump.aliveIds = aliveIds end
-        table.clear(aliveIds)
-        for p, valid in pairs(validPlayers) do
-            if valid == true and p.ClassName == "Player" then aliveIds[tostring(p.UserId)] = true end
-        end
-        local sd = config.varibz.sa2dump
-        for cacheKey in pairs(sd.data) do
-            local playerId = cacheKey:match("^player_(%d+)")
-            if playerId and not aliveIds[playerId] then sd.data[cacheKey] = nil end
-        end
-        for cacheKey in pairs(sd.cache) do
-            local playerId = cacheKey:match("^player_(%d+)")
-            if playerId and not aliveIds[playerId] then sd.cache[cacheKey] = nil end
-        end
-    end
     if bestTarget then
         if seenMode and bestTarget ~= config.SA2_currentTarget then
             if shouldSwitch or not config.SA2_currentTarget then
@@ -17427,7 +17426,7 @@ end
     local WB_KEYS = set("hitthroughwall", "ignorewalls", "wallbang", "penetrate")
     local defnames = config.defaultRemoteNames
     local lastMethods, fRay, fFire, fInvoke = nil, false, false, false
-    local lastNames, lowerNames, nameMatch = nil, nil, {}
+    local lastNames, lowerNames, nameMatch, nameMatchN = nil, nil, {}, 0
     local function refreshMethods(methods)
         lastMethods = methods
         fRay, fFire, fInvoke = false, false, false
@@ -17444,6 +17443,7 @@ end
         local src = (type_(names) == "table" and #names > 0) and names or defnames
         lowerNames = {}
         nameMatch = {}
+        nameMatchN = 0
         for i = 1, #src do
             lowerNames[i] = lower_(tostring(src[i]))
         end
@@ -17629,7 +17629,9 @@ end
                         break
                     end
                 end
+                if nameMatchN >= 512 then nameMatch = {}; nameMatchN = 0 end
                 nameMatch[selfName] = matched
+                nameMatchN = nameMatchN + 1
             end
             if not matched then return old(...) end
         end
@@ -17743,12 +17745,17 @@ function __e7qYcsEyhseg()
             if t < oldestTime then oldestTime, oldestKey = t, key end
         end
     end
-    if count > 30 and oldestKey then cache[oldestKey] = nil end
+    if count > 200 and oldestKey then cache[oldestKey] = nil end
     if folkenstein______ and not folkenstein______.Parent then
         folkenstein______ = nil
     end
-    local refresh = config.varibz.sa2RefreshHook
-    if refresh then refresh() end
+    local nowc = os.clock()
+    local sdv = config.varibz.sa2dump
+    if nowc - (sdv.hookRefreshAt or 0) >= 10 then
+        sdv.hookRefreshAt = nowc
+        local refresh = config.varibz.sa2RefreshHook
+        if refresh then refresh() end
+    end
 end
 ScreenGui.Name = config.rngifynames.instname("sa2_fov_gui")
 ScreenGui.Parent = excusemesir.CoreGui
@@ -29642,13 +29649,14 @@ local function lockState(el)
         if config.runtimeMode ~= "Automatic" then el:Unlock() else el:Lock() end
     end)
 end
-local function rtSlider(title, desc, key, mn, mx, step, suffix)
+local function rtSlider(title, desc, key, mn, mx, step, suffix, onSet)
     local el = RuntimeTab:Slider({
         Title = title, Desc = desc, IsTextbox = true, Step = step, Suffix = suffix,
         Value = { Min = mn, Max = mx, Default = tonumber(config[key]) or rt.defaults[key] },
         Callback = function(v)
             config[key] = v
             if config.runtimeMode ~= "Automatic" and not rt.syncing then rt.touched[key] = true end
+            if onSet then onSet(v) end
         end
     })
     config.manualEls[#config.manualEls + 1] = { el = el, key = key }
@@ -29880,52 +29888,21 @@ RuntimeTab:Toggle({
         Desc = "GetDescendants stuff",
         Color = config.Gradow.uicolor.lightGreen
     })
-    RuntimeTab:Slider({
-        Title = "GetDescendants Radii",
-        Desc = "how far da scanner looks around ya :3\nalso caps players + Target Range sliders\n\nhigher = lag but more accuracy :p",
-        IsTextbox = true,
-        Step = 50,
-        Value = {
-            Min = 250,
-            Max = 5000,
-            Default = config.gndRadius or 1000
-        },
-        Callback = function(value)
-            config.gndRadius = value
+    rt.defaults.gndRadius, rt.defaults.gndInterval, rt.defaults.gndKeepWarm = 1000, 2, 20
+    rtSlider("GetDescendants Radii",
+        "how far da scanner looks around ya :3\nalso caps players + Target Range sliders",
+        "gndRadius", 250, 5000, 50, nil, function(value)
             config.varibz._allTargetsMemo = nil
             for _, sl in pairs(config.varibz.rangeSliders) do
                 if sl and sl.SetMax then pcall(sl.SetMax, sl, value) end
             end
-        end
-    })
-    RuntimeTab:Slider({
-        Title = "↳ GetDescendants Interval",
-        Desc = "how often da scanner re-sorts stuff\nhigher = less lag but less accurate :p",
-        IsTextbox = true,
-        Step = 0.25,
-        Value = {
-            Min = 0.25,
-            Max = 10,
-            Default = config.gndInterval or 2
-        },
-        Callback = function(value)
-            config.gndInterval = value
-        end
-    })
-    RuntimeTab:Slider({
-        Title = "↳ GetDescendants Keep Warm",
-        Desc = "seconds the scanner stays built\nafter its last use :v",
-        IsTextbox = true,
-        Step = 1,
-        Value = {
-            Min = 3,
-            Max = 120,
-            Default = config.gndKeepWarm or 20
-        },
-        Callback = function(value)
-            config.gndKeepWarm = value
-        end
-    })
+        end)
+    rtSlider("↳ GetDescendants Interval",
+        "how often da scanner re-sorts stuff :p",
+        "gndInterval", 0.25, 10, 0.25)
+    rtSlider("↳ GetDescendants Keep Warm",
+        "seconds the scanner stays built\nafter its last use :v",
+        "gndKeepWarm", 3, 120, 1)
     
     RuntimeTab:Paragraph({
         Title = "Updaters",
