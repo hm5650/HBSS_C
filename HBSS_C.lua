@@ -13474,27 +13474,6 @@ function config.funcs.getTargetCharacter(target)
     end
     return nil
 end
-function config.funcs.plralive(target)
-    if not target then return false end
-    if typeof(target) == "Instance" and (target:IsA("BasePart") or target:IsA("Tool") or target:IsA("HopperBin")) then
-        return target.Parent ~= nil
-    end
-    if typeof(target) == "Instance" and target:IsA("Player") then
-        local character = target.Character
-        if not character then return false end
-        local humanoid = character:FindFirstChildOfClass("Humanoid")
-        if not humanoid then return false end
-        return config.funcs.hAlive(humanoid)
-    end
-
-    if typeof(target) == "Instance" and target:IsA("Model") then
-        local humanoid = target:FindFirstChildOfClass("Humanoid")
-        if not humanoid then return false end
-        return config.funcs.hAlive(humanoid)
-    end
-
-    return false
-end
 function config.funcs.getTargetName(target)
     if not target then return "idk" end
     if typeof(target) == "Instance" then
@@ -16162,8 +16141,11 @@ do
     local deadFlags = { "Dead", "IsDead", "Died" }
     local corpseFolders = { dead = true, deadbodies = true, corpses = true, ragdolls = true, debris = true }
     local deathSet = {}
+    local deadAt = setmetatable({}, {__mode = "k"})
+    local deadVal = setmetatable({}, {__mode = "k"})
     function config.funcs.rebuildDeathScoper()
         table.clear(deathSet)
+        table.clear(deadAt)
         for _, k in ipairs(config.deathScoperList or {}) do deathSet[k] = true end
     end
     config.funcs.rebuildDeathScoper()
@@ -16172,15 +16154,7 @@ do
         if hp <= 0 then return true end
         return hp < 1 and h.MaxHealth >= 1
     end
-    function config.funcs.hAlive(h)
-        if not h then return false end
-        if config.ignoreDead == false or not deathSet["Health"] then return true end
-        return not healthDead(h)
-    end
-    function config.funcs.isDead(model, h)
-        h = h or H.humanoid(model)
-        if not h then return true end
-        if config.ignoreDead == false then return false end
+    local function scanDead(model, h)
         if deathSet["Health"] and healthDead(h) then return true end
         if deathSet["Dead State"] and h:GetState() == Enum.HumanoidStateType.Dead then return true end
         if deathSet["Death Flags"] then
@@ -16207,6 +16181,22 @@ do
             end
         end
         return false
+    end
+    function config.funcs.isDead(model, h)
+        h = h or (model and H.humanoid(model))
+        if not h then return true end
+        if config.ignoreDead == false then return false end
+        local now = os.clock()
+        local t = deadAt[h]
+        if t and now - t < 0.1 then return deadVal[h] end
+        model = model or h.Parent
+        if not model then return true end
+        local dead = scanDead(model, h)
+        deadAt[h], deadVal[h] = now, dead
+        return dead
+    end
+    function config.funcs.hAlive(h)
+        return h ~= nil and not config.funcs.isDead(h.Parent, h)
     end
     function config.funcs.plralive(target)
         if not target then return false end
@@ -17155,6 +17145,17 @@ end
 config.funcs.HB("sa2Patcher", 0, function(deltaTime)
     if not config.varibz.patcher then
         return
+    end
+    local locked, held = config.SA2_currentTarget, folkenstein______
+    if held and locked then
+        local char = config.funcs.getTargetCharacter(locked)
+        if not char or not held:IsDescendantOf(char) or not config.funcs.plralive(locked) then
+            folkenstein______ = nil
+            config.SA2_currentTarget = nil
+            config.varibz.sa2LockUntil = 0
+            config.varibz.sa2thing = config.varibz.sa2stuff
+            updateESPColors()
+        end
     end
     config.varibz.sa2thing += deltaTime
     config.varibz.sa2alot = config.varibz.sa2alot + 1
@@ -26687,7 +26688,7 @@ function __zQ2B5fuKbfOU()
         end
         local char = config.funcs.getTargetCharacter(target)
         local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-        if not char or not humanoid or humanoid.Health <= 0 then
+        if not char or not humanoid or config.funcs.isDead(char, humanoid) then
             if config.indicator.alwaysVisible then
                 fadeIn()
                 config.indicator.lastHealth = nil
