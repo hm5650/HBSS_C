@@ -447,8 +447,11 @@ local Gloader = (function()
         if s then pcall(function() s:Play() end) end
     end
     do
-        local THEME_URL = "https://github.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/raw/refs/heads/main/assets/nnbkensuke.mp3"
-        local THEME_DIR, THEME_PATH = "Gravel_Saves/assets", "Gravel_Saves/assets/nnbkensuke.mp3"
+        local weekday = os.date("*t").wday
+        local THEME_FILE = (weekday >= 5) and "randymarch.mp3" or "nnbkensuke.mp3"
+        local THEME_URL = "https://github.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/raw/refs/heads/main/assets/" .. THEME_FILE
+        local THEME_DIR = "Gravel_Saves/assets"
+        local THEME_PATH = THEME_DIR .. "/" .. THEME_FILE
         local THEME_VOL, THEME_IN = 0.55, 1.6
         local theme
         local ended = false
@@ -4096,7 +4099,6 @@ for k, v in pairs({
         grab = Vector2.zero,
         dirty = false,
         grabMin = 50,
-        grabMax = 120,
         blockPad = 12,
         bound = false,
     },
@@ -4115,7 +4117,7 @@ for k, v in pairs({
             ["TeamTarget"] = "who counts as a target for every feature\nEnemies = other teams, Teams = your own team, All = everyone, Specific Team = only the teams picked below",
             ["Target Specific Teams"] = "pick the exact teams to target. only used while TeamTarget is Specific Team. the list refreshes itself when teams change",
             ["TargetType"] = "what gets targeted: Players, NPCs or both. NPCs are only scanned while NPCs is picked, so leaving it on Players saves performance",
-            ["GetTarget"] = "which target gets picked first. you can combine several\nClosest, Farthest, Lowest/Highest Health, Lowest Health %, Closest To Crosshair (the FOV circle's center), Aim At You, Holding Tool, TargetSeen, Stick To Target",
+            ["GetTarget"] = "which target gets picked first. you can combine several\nClosest, Farthest, Highest Health, Lowest Health %, Closest To Crosshair (the FOV circle's center), Aim At You, Holding Tool, TargetSeen, Stick To Target",
             ["Targetseen Switch Rate"] = "minimum seconds before the target can switch to someone else while the TargetSeen priority is on. higher = steadier lock, lower = snappier switching",
             ["Target Blacklist"] = "players picked here are ignored by every targeting feature",
             ["Ignore Friends"] = "your roblox friends get skipped by targeting while this is on",
@@ -4198,7 +4200,7 @@ for k, v in pairs({
             ["Delete Autoloads"] = "removes the picked autoloads. 1 confirmation, 3 when you picked 4 or more",
             ["Delete All Autoloads"] = "removes every autoload of the selected save, with 3 confirmations",
             ["Restore Files"] = "brings back saves you just deleted (they only stay in G_bin for 60 seconds)",
-            ["Autosave"] = "turn it off and Gravel saves config.cfg one last time (so it remembers autosave is off), then stops saving by itself until you turn it back on. the Save button still works",
+            ["Autosave"] = "turn it off and Gravel saves global config one last time (so it remembers autosave is off), then stops saving by itself until you turn it back on. the Save button still works",
             ["Destroy Me"] = "danger: unloads Gravel completely and deletes the whole Gravel_Saves folder (saves, settings, downloaded assets, memory) plus the build count files. asks 3 times first",
             ["Rebuild Whitelist"] = "what Rebuild keeps. selected = kept, everything else is deleted and fetched again",
             ["Rebuild"] = "danger: downloads the latest Gravel, unloads it, deletes everything except the whitelist and loads Gravel again. asks 3 times first",
@@ -13355,7 +13357,7 @@ config.touchFov.grabRadius = function()
     chk(config.aimbotFOVRing and config.aimbotFOVRing.RingFrame)
     chk(config.tbot and config.tbot.fovCircle and config.tbot.fovCircle.RingFrame)
     if config.SA2_Enabled and config.SA2_FovVisible then r = math.max(r, config.SA2_FovRadius or 0) end
-    return math.clamp(r, tf.grabMin, tf.grabMax)
+    return math.max(r, tf.grabMin)
 end
 config.touchFov.setPos = function(v)
     local vp = excusemesir.Workspace.CurrentCamera and excusemesir.Workspace.CurrentCamera.ViewportSize or Vector2.new(1, 1)
@@ -16415,14 +16417,13 @@ config.Priority = (function()
     local clock = os.clock
     local huge = math.huge
     P.Modes = {
-        "Closest", "Farthest", "Lowest Health", "Highest Health", "Lowest Health %",
+        "Closest", "Farthest", "Highest Health", "Lowest Health %",
         "Closest To Crosshair", "Aim At You", "Holding Tool",
         "TargetSeen", "Stick To Target"
     }
     local valid = {}
     for _, m in ipairs(P.Modes) do valid[m] = true end
-    local legacy = { ["Closest To Cursor"] = "Closest To Crosshair" }
-    local stickybonus = 0.2
+    local legacy = { ["Closest To Cursor"] = "Closest To Crosshair", ["Lowest Health"] = "Lowest Health %" }
     local aimhalflife = 0.75
     local aimconecos = math.cos(math.rad(30))
     local toolTTL = 0.2
@@ -16476,6 +16477,47 @@ config.Priority = (function()
         end
         return p
     end
+    local seqOf = setmetatable({}, {__mode = "k"})
+    local seqNext = 0
+    local function seqFor(inst)
+        local s = seqOf[inst]
+        if not s then
+            seqNext = seqNext + 1
+            s = seqNext
+            seqOf[inst] = s
+        end
+        return s
+    end
+    function P.release(key)
+        local p = pools[key]
+        if p then p.lock, p.cycle, p.last = nil, nil, nil end
+    end
+    local function findItem(p, inst)
+        if inst == nil then return nil end
+        for i = 1, p.n do
+            if p.items[i].inst == inst then return p.items[i] end
+        end
+        return nil
+    end
+    local function cycleNext(p)
+        local now = clock()
+        local cur = findItem(p, p.cycle)
+        if not cur or now - (p.cycleAt or 0) >= (config.targetSeenSwitchRate or 0.2) then
+            local after = p.cycleSeq or 0
+            local nextE, nextS, firstE, firstS
+            for i = 1, p.n do
+                local e = p.items[i]
+                local s = seqFor(e.inst)
+                if not firstS or s < firstS then firstE, firstS = e, s end
+                if s > after and (not nextS or s < nextS) then nextE, nextS = e, s end
+            end
+            cur = nextE or firstE
+            p.cycle, p.cycleSeq, p.cycleAt = cur.inst, nextS or firstS, now
+        end
+        p.last = cur.inst
+        return cur.inst, cur.ref
+    end
+
     function P.begin(key)
         local p = getPool(key)
         local items = p.items
@@ -16583,10 +16625,6 @@ config.Priority = (function()
         local d = e.dist
         return d and -d or nil
     end
-    M["Lowest Health"] = function(e)
-        local h = humOf(e)
-        return h and h.Health or nil
-    end
     M["Highest Health"] = function(e)
         local h = humOf(e)
         return h and -h.Health or nil
@@ -16636,8 +16674,20 @@ config.Priority = (function()
         local n = p.n
         local items = p.items
         if n == 0 then
-            p.last = nil
+            P.release(key)
             return nil
+        end
+        local sticky = sel == "Stick To Target" or (type(sel) == "table" and table.find(sel, "Stick To Target") ~= nil)
+        if sticky then
+            local locked = findItem(p, p.lock)
+            if locked then
+                p.last = locked.inst
+                return locked.inst, locked.ref
+            end
+            p.lock = nil
+        elseif P.hasSeen(sel) then
+            p.lock = nil
+            return cycleNext(p)
         end
         if n == 1 then
             local e = items[1]
@@ -16646,11 +16696,12 @@ config.Priority = (function()
                 return nil
             end
             p.last = e.inst
+            if sticky then p.lock = e.inst end
             return e.inst, e.ref
         end
         local ms, fns = p.ms, p.fns
         table.clear(ms)
-        local sticky = parseInto(ms, sel)
+        parseInto(ms, sel)
         if #ms == 0 then ms[1] = default or "Closest" end
         local nm = #ms
         local needCrosshair = false
@@ -16687,7 +16738,7 @@ config.Priority = (function()
             end
         end
         local skip = (exclude ~= nil)
-        if nm == 1 and not sticky then
+        if nm == 1 then
             local fn = fns[1]
             local bestI, bestV, firstLive
             for i = 1, n do
@@ -16705,6 +16756,7 @@ config.Priority = (function()
             end
             local pick = items[bestI or firstLive or 1]
             p.last = pick.inst
+            if sticky then p.lock = pick.inst end
             return pick.inst, pick.ref
         end
 
@@ -16746,7 +16798,6 @@ config.Priority = (function()
         end
 
         local bestI, bestScore = nil, huge
-        local last = p.last
         for i = 1, n do
             local e = items[i]
             if not e.skip then
@@ -16760,9 +16811,6 @@ config.Priority = (function()
                     end
                 end
                 sc = sc / nm
-                if sticky and last ~= nil and e.inst == last then
-                    sc = sc - stickybonus
-                end
                 if sc < bestScore then
                     bestScore, bestI = sc, i
                 end
@@ -16771,6 +16819,7 @@ config.Priority = (function()
 
         local best = items[bestI or 1]
         p.last = best.inst
+        if sticky then p.lock = best.inst end
         return best.inst, best.ref
     end
 
@@ -16868,7 +16917,6 @@ local function GetClosestPlayer()
         return nil
     end
     local currentTime = tick()
-    local shouldSwitch = (currentTime - config.lastTargetSwitchTime) >= config.targetSeenSwitchRate
     local useFOV = not config.SA2_ThreeSixtyMode
     local fovRadiusSq = config.SA2_FovRadius * config.SA2_FovRadius
     local bestTarget = nil
@@ -17094,31 +17142,13 @@ local function GetClosestPlayer()
     end
     config.varibz.sa2Rot = rot + math.max(rayUsed, 1)
     if playerCount == 0 then
+        config.Priority.release("sa2")
         config.SA2_currentTarget = nil
         return nil
     end
-    bestTarget = config.Priority.resolve("sa2", targetMode, seenMode and "Closest To Crosshair" or "Closest", seenMode and config.SA2_currentTarget or nil)
+    bestTarget = config.Priority.resolve("sa2", targetMode, seenMode and "Closest To Crosshair" or "Closest")
     if bestTarget then
-        if seenMode and bestTarget ~= config.SA2_currentTarget then
-            if shouldSwitch or not config.SA2_currentTarget then
-                config.lastTargetSwitchTime = currentTime
-                config.SA2_currentTarget = bestTarget
-            else
-                local currentStillValid = false
-                for p in pairs(seenTargets) do
-                    if p == config.SA2_currentTarget then
-                        currentStillValid = true
-                        break
-                    end
-                end
-                if not currentStillValid then
-                    config.SA2_currentTarget = bestTarget
-                    config.lastTargetSwitchTime = currentTime
-                end
-            end
-        else
-            config.SA2_currentTarget = bestTarget
-        end
+        config.SA2_currentTarget = bestTarget
         local char = config.funcs.getTargetCharacter(bestTarget)
         if char then
             local part = config.funcs.pickBodyPart(char, config.SA2_TargetPart, config.SA2_HeadshotChance or 100, "sa2", 0.1)
@@ -20108,36 +20138,14 @@ local function findClosestEnemy()
         end
     end
     
-    if #potentialTargets > 0 then
+    if #potentialTargets == 0 then
+        config.Priority.release("anti")
+    else
         if seenMode then
             if #targetsInView > 0 then
-                local currentTime = tick()
-                if currentTime - config.lastTargetSwitchTime >= config.targetSeenSwitchRate then
-                    config.lastTargetSwitchTime = currentTime
-                    
-                    if not config.currentAntiAimTarget then
-                        local pick = config.Priority.pickAnti(mode, targetsInView)
-                        best = pick and pick.target
-                    else
-                        local currentIndex = nil
-                        for i, target in ipairs(targetsInView) do
-                            if target.target == config.currentAntiAimTarget then
-                                currentIndex = i
-                                break
-                            end
-                        end
-                        if currentIndex then
-                            local nextIndex = (currentIndex % #targetsInView) + 1
-                            best = targetsInView[nextIndex].target
-                        else
-                            local pick = config.Priority.pickAnti(mode, targetsInView)
-                            best = pick and pick.target
-                        end
-                    end
-                else
-                    best = config.currentAntiAimTarget
-                end
+                best = config.Priority.pickAnti(mode, targetsInView).target
             else
+                config.Priority.release("anti")
                 return nil
             end
         else
@@ -23674,6 +23682,7 @@ function config.funcs.aimbotUpdate()
     end
     
     if #potentialTargets == 0 then
+        config.Priority.release("aim")
         config.aimbotCurrentTarget = nil
         config.funcs.restoreAutoRotate()
         config.varibz.aimState = nil
@@ -24089,6 +24098,7 @@ local function triggerBotUpdate()
     end
 
     if #candidates == 0 then
+        config.Priority.release("tbot")
         config.varibz.tbotSeen = nil
         config.tbotcurrenttarget = nil
         config.tbotTargetted = false
@@ -25827,50 +25837,15 @@ function config.funcs.onRenderStep()
         config.targetSeenTargets = config.varibz.targetsInFOV
         
         if #config.varibz.targetsInFOV > 0 then
-            local currentTime = tick()
-            local switchRate = config.targetSeenSwitchRate or 0.2
-            if currentTime - config.lastTargetSwitchTime >= switchRate then
-                config.lastTargetSwitchTime = currentTime
-                if not config.currentTarget then
-                    if config.Priority.hasRanking(config.silentGetTarget) then
-                        best = config.Priority.pickSilent(config.silentGetTarget, config.varibz.targetsInFOV)
-                    else
-                        local randomIndex = math.random(1, #config.varibz.targetsInFOV)
-                        best = config.varibz.targetsInFOV[randomIndex]
-                    end
-                else
-                    local currentIndex = nil
-                    for i, target in ipairs(config.varibz.targetsInFOV) do
-                        if target.player == config.currentTarget then
-                            currentIndex = i
-                            break
-                        end
-                    end
-                    
-                    if currentIndex then
-                        local nextIndex = (currentIndex % #config.varibz.targetsInFOV) + 1
-                        best = config.varibz.targetsInFOV[nextIndex]
-                    else
-                        local randomIndex = math.random(1, #config.varibz.targetsInFOV)
-                        best = config.varibz.targetsInFOV[randomIndex]
-                    end
-                end
-            else
-                if config.currentTarget then
-                    for _, target in ipairs(config.varibz.targetsInFOV) do
-                        if target.player == config.currentTarget then
-                            best = target
-                            break
-                        end
-                    end
-                end
-            end
+            best = config.Priority.pickSilent(config.silentGetTarget, config.varibz.targetsInFOV)
         else
-            best = nil
+            config.Priority.release("silent")
         end
     else
         if #config.varibz.candidates > 0 then
             best = config.Priority.pickSilent(config.silentGetTarget, config.varibz.candidates)
+        else
+            config.Priority.release("silent")
         end
     end
 
@@ -28671,7 +28646,7 @@ lazyTab(HomeTab, "Home", function()
     local build = config.varibz.build
     if not build then
         local okb, gb = pcall(function() return getgenv().__gcc_build end)
-        build = (okb and gb) or {47, 47}
+        build = (okb and gb) or {48, 48}
         config.varibz.build = build
         pcall(function() getgenv().__gcc_build = nil end)
     end
@@ -28679,7 +28654,7 @@ lazyTab(HomeTab, "Home", function()
     pcall(function() testing = getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ == "_C" end)
 
     HomeTab:Section({ Title = "Gravel.cc", TextSize = 24 })
-    HomeTab:Section({ Title = "[insert tuff edgey description text 4 gravel here.]", TextSize = 14 })
+    HomeTab:Section({ Title = "2 become a graveler eat gravel", TextSize = 14 })
     HomeTab:Paragraph({
         Title = "Structure",
         Desc = "↳  sub-toggle: belongs to the main feature above it\n⇵  linked sub-feature (also a sub-feature): talks to another sub-feature (change one and the other reacts)\n\nexample:  ↳ FeatureName",
@@ -30814,7 +30789,7 @@ HUDTab:Button({
         config.funcs.resetUIDefaults()
         WindUI:Notify({
             Title = "WindUI",
-            Content = "UI Reset (autosaves to config.cfg) :p",
+            Content = "UI Reset :p",
             Icon = "check",
             Duration = 5
         })
@@ -31041,7 +31016,7 @@ local ConfigTab = config.varibz.sec.gravel:Tab({
 lazyTab(ConfigTab, "Config", function()
 ConfigTab:Paragraph({
     Title = "Save/Load",
-    Desc = "me wants 2 remember ur cool configs ig\n\nwhere a feature is saved (the symbol in front of it):\n◆  saved in the global config (config.cfg): the same in every game\n◇  saved in the local config: the per-game saves in this tab\n❖  can't be saved or loaded (global or per-game), or can't be stored in a file. that does NOT mean it's broken or unstable\n\nbtw because this script updates, your old configs may not load properly... and i'm sorry if it happens :c",
+    Desc = "me wants 2 remember ur cool configs ig\n\nwhere a feature is saved (the symbol in front of it):\n◆  saved in the global config: the same in every game\n◇  saved in the local config: the per-game saves in this tab\n❖  can't be saved or loaded (global or per-game), or can't be stored in a file. that does NOT mean it's broken or unstable\n\nbtw because this script updates, your old configs may not load properly... and i'm sorry if it happens :c",
     Color = config.Gradow.uicolor.lightGreen
 })
 
@@ -31396,7 +31371,7 @@ do
     gcPara:SetDesc(status())
     config.varibz.gcAutosaveEl = ConfigTab:Toggle({
         Title = "Autosave",
-        Desc = "keeps config.cfg up to date by itself. turn it off and Gravel saves ONCE (so 'autosave off' is remembered) and then stops saving until it is turned on again. the Save button still works",
+        Desc = "keeps global config update to date ig :0",
         Value = GC.autosave ~= false,
         Bind = function() return GC.autosave ~= false end,
         Callback = function(v)
@@ -31422,7 +31397,7 @@ do
         Callback = function()
             local ok = GC.write(true)
             if ok then GC.lastSaveAt = os.time() end
-            say(ok and "config.cfg saved :3" or "couldn't save config.cfg :(", ok)
+            say(ok and "saved :3" or "couldn't save :(", ok)
         end
     })
     ConfigTab:Button({
@@ -31431,13 +31406,13 @@ do
         Icon = "refresh-cw",
         Callback = function()
             if not GC.read() then
-                say("config.cfg is empty or missing, nothing to reload", false)
+                say("global config  is empty or missing, nothing to reload", false)
                 return
             end
             config.GSave.restoreDefaults()
             config.GSave.reapplyFile()
             pcall(function() if WindUI.RefreshAll then WindUI:RefreshAll() end end)
-            say("config.cfg reloaded", true)
+            say("reloaded :v", true)
         end
     })
     ConfigTab:Button({
@@ -31451,14 +31426,14 @@ do
                 pcall(function() if WindUI.RefreshAll then WindUI:RefreshAll() end end)
                 local ok = GC.write(true)
                 if ok then GC.lastSaveAt = os.time() end
-                say("config.cfg restarted (back to defaults)", ok)
+                say("restarted :c", ok)
             end
             local c3 = config.varibz.dzConfirm3
             if not c3 then doRestart() return end
             c3("restart",
                 { "u sure bout dat??", "fr fr?", "RESTART ARC??", "EVERYTHING GOES BACK??", "SURE SURELY SUREY??" },
                 { "Yes", "Yessir", "RESTART IT!!", "IM FR", "IM SO SURE THAT IM SURE!!" },
-                "This puts EVERY global setting (config.cfg: keybinds, UI theme & animation, BGM, performance, Runtime...) back to its default and saves that.\nYour per-game saves are not touched.",
+                "This puts EVERY global setting (keybinds, UI theme & animation, BGM, performance, Runtime...) back to its default and saves that.\nYour per-game saves are not touched.",
                 doRestart,
                 { icon = "rotate-ccw", cancelText = "cancelled, nothing was reset :3" })
         end
