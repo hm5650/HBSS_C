@@ -56,8 +56,8 @@ getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ = "_C" --type '_C' for da testing 
 
 -- build count
 do
-    local Index = 47
-    local Index_C = 47
+    local Index = 48
+    local Index_C = 48
     pcall(function() getgenv().__gcc_build = {Index, Index_C} end)
     pcall(function()
         if not (writefile and isfile and readfile) then return end
@@ -754,6 +754,11 @@ local Gloader = (function()
     end
 
     local skipBtn, fastBtn, confirmShade
+    local function skipReady()
+        local g = L.skipGate
+        if g then return g() end
+        return clock() - L.t0 > 90
+    end
     local confirmState, confirmPendingClose = "closed", false
     local confirmPopup
     local CONF_W, CONF_H, CONF_TILE = 360, 120, 24
@@ -920,6 +925,7 @@ local Gloader = (function()
     local function openConfirm(mode)
         mode = (mode == "fast") and "fast" or "skip"
         if confirmState ~= "closed" or L.skipped or L.ending or not L.active then return end
+        if mode == "skip" and L.skipQueued then return end
         if mode == "fast" and L.fast then return end
         confirmState, confirmPendingClose = "opening", false
         local shade = mk("Frame", {
@@ -937,12 +943,15 @@ local Gloader = (function()
             LineJoinMode = Enum.LineJoinMode.Miter, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         }, box)
         local parts = {}
+        local notReady = mode ~= "fast" and not skipReady()
         local msgLbl = mk("TextLabel", {
             BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 12), Size = UDim2.new(1, -24, 0, 48),
             Font = Enum.Font.Code, TextSize = 14, TextWrapped = true, TextColor3 = Color3.fromRGB(255, 255, 255),
             Text = mode == "fast"
                 and "Changes gravel's work schedule for this loader to Chunks instead of Slices/Batching\nmight LAG!1! while loading :p"
-                or "skipping this might cause hitches/lag-spikes while using the script or maybe it's the other way around, idk lmfao",
+                or (notReady
+                    and "u need to wait till the main stuff loaded first\nqueue it and ill skip by myself once its ready :p"
+                    or "skipping this might cause hitches/lag-spikes while using the script or maybe it's the other way around, idk lmfao"),
             ZIndex = 602, TextTransparency = 1,
         }, box)
         parts[#parts + 1] = {inst = msgLbl, lx = 12, ly = 12, w = CONF_W - 24, h = 48, tile = 16,
@@ -975,7 +984,7 @@ local Gloader = (function()
             end)
             popBtn("[ nah normal :/ ]", 0.7, closeConfirm)
         else
-            popBtn("[ js skip gng :1 ]", 0.3, function()
+            popBtn(notReady and "[ queue it :1 ]" or "[ js skip gng :1 ]", 0.3, function()
                 closeConfirm()
                 L.skip()
             end)
@@ -1052,6 +1061,11 @@ local Gloader = (function()
         Text = UIS.KeyboardEnabled and "[ skip (space) ]" or "[ skip ]", ZIndex = 50,
     }, bg)
     conns[#conns + 1] = skipBtn.Activated:Connect(function() openConfirm("skip") end)
+    skipBtn.TextTransparency = 0.55
+    task.spawn(function()
+        while alive() and L.active and not skipReady() do task.wait(0.1) end
+        if skipBtn and skipBtn.Parent then skipBtn.TextTransparency = 0 end
+    end)
     fastBtn = mk("TextButton", {
         Name = "fast", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -(18 + skipW + 10), 1, -22),
         Size = UDim2.fromOffset(UIS.KeyboardEnabled and 190 or 130, 28), BackgroundColor3 = Color3.new(0, 0, 0),
@@ -1378,6 +1392,21 @@ local Gloader = (function()
     end
     function L.skip()
         if L.skipped or L.ending or not L.active then return end
+        if not L.skipGo and not L.skipQueued and not skipReady() then
+            L.skipQueued = true
+            closeConfirm()
+            skipBtn.Text = "[ queued ]"
+            task.spawn(function()
+                while alive() and L.active and not L.skipped and not L.ending
+                    and not skipReady() do
+                    task.wait(0.05)
+                end
+                L.skipGo = true
+                L.skip()
+            end)
+            return
+        end
+        if L.skipQueued and not L.skipGo then return end
         L.skipped = true
         L.ending = true
         closeConfirm()
@@ -3518,6 +3547,8 @@ for k, v in pairs({
     lazyAdaptive = true,
     lazyHitchMult = 1.3,
     lazyPreload = true,
+    rectCulling = true,
+    rectCullPadding = 160,
     lazyPreloadDelaySec = 8,
     lazyPreloadGapSec = 2,
     lazyPreloadBudgetMs = 2,
@@ -3541,6 +3572,7 @@ for k, v in pairs({
     loaderFastStrain = 3,
     loaderMaxSec = 45,
     fovMode = "Fixed",
+    fovBlockInteractions = true,
     fovCalcRate = 0.5,
     fovX = 0,
     fovY = 0,
@@ -3569,6 +3601,7 @@ for k, v in pairs({
     SA2_Wallcheck = false,
     SA2_TargetPart = "Head",
     SA2_HitChance = 100,
+    SA2_Jitter = 0,
     SA2_HeadshotChance = 100,
     SA2_FovRadius = 100,
     SA2_FovVisible = true,
@@ -3776,6 +3809,8 @@ for k, v in pairs({
     autoFarmLastRefresh = 0,
     ignoreForcefield = true,
     ignoreTranslucent = false,
+    ignoreDead = true,
+    deathScoperList = { "Health", "Dead State", "Death Flags", "Corpse Folders", "Broken Joints" },
     transparencyCap = 0.5,
     wallFilter = {
         noCollision = true,
@@ -3914,6 +3949,7 @@ for k, v in pairs({
     desyncHiddenPos = nil,
     desyncMethod = "Seat&Weld",
     desyncPost = false,
+    anchorMe = false,
     hideMe = false,
     hideMethod = "UnderSync",
     networkDelay = 0,
@@ -4094,6 +4130,9 @@ for k, v in pairs({
             ["Hitbox Visualizer Material"] = "the material of the hitbox visualizer",
             ["Reach Visualizer Material"] = "the material of the reach visualizer",
             ["Fov Mode"] = "Fixed = every FOV circle stays at the screen center\nCursor = they follow your mouse\nTouch = drag the circle with your finger (phone)",
+            ["Block Other Interactions"] = "dragging the FOV circle (Touch mode) blocks other touch stuff like moving the camera. turn off to let touches through",
+            ["Ignore Dead"] = "skips targets that are dead. what counts as dead is picked in Death Scoper",
+            ["Death Scoper"] = "pick what gravel treats as dead: Health, Dead State, Death Flags, Corpse Folders, Broken Joints. empty = nothing counts as dead",
             ["Fov X-axis"] = "moves every FOV circle (aimbot, silent aim, triggerbot) left or right of the screen center. only used in Fixed mode",
             ["Fov Y-axis"] = "moves every FOV circle up or down from the screen center. only used in Fixed mode",
             ["Reset Touch FOV"] = "puts the Touch mode FOV circle back in the middle of the screen after you dragged it away",
@@ -4409,6 +4448,7 @@ for k, v in pairs({
             ["Stutter Length"] = "the longest a single freeze can last, in ms",
             ["Auto Replication"] = "nudges your real position a tiny bit while you stand still so it keeps replicating to the server",
             ["Network Visualizer"] = "shows a ghost of your character where other players see you in server",
+            ["Anchor Me"] = "anchors your root part right after PostSimulation moves it (Position Stutter / Delay / Desync), then unanchors before physics. less server shaking. the Network Visualizer drops its shake while on",
             ["Network Visualizer Material"] = "the material of the network ghost",
             ["Play Music"] = "turns the background music on or off",
             ["New Music ID"] = "the asset id of a song you want to add",
@@ -4561,6 +4601,9 @@ for k, v in pairs({
             ["main::client antikick"] = "◇⚠",
             ["gunmods::firerate"] = "◇⚠", ["gunmods::full auto"] = "◇⚠", ["gunmods::damage"] = "◇⚠", ["gunmods::range"] = "◇⚠", ["gunmods::bullets speed"] = "◇⚠", ["gunmods::no recoil"] = "◇⚠", ["gunmods::no spread"] = "◇⚠", ["gunmods::no bullet drop"] = "◇⚠", ["gunmods::infinite ammo"] = "◇⚠", ["gunmods::instant reload"] = "◇⚠", ["gunmods::detected params"] = "◇", ["gunmods::param value"] = "◇⚠", ["gunmods::apply value"] = "◇⚠",
             ["main::fov mode"] = "◇",
+            ["main::block other interactions"] = "◇",
+            ["main::ignore dead"] = "◇",
+            ["main::death scoper"] = "◇",
             ["main::fov x-axis"] = "◇",
             ["main::fov y-axis"] = "◇",
             ["main::gettarget"] = "◇",
@@ -4611,6 +4654,7 @@ for k, v in pairs({
             ["server::hide method"] = "◇",
             ["server::min group rank"] = "◇",
             ["server::network visualizer"] = "◇",
+            ["server::anchor me"] = "◇⚠",
             ["server::position delay"] = "◇",
             ["server::position stutter"] = "◇",
             ["server::server"] = "◇",
@@ -4622,6 +4666,7 @@ for k, v in pairs({
             ["silentaim::bullet teleport"] = "◇⚠",
             ["silentaim::fov radius"] = "◇",
             ["silentaim::headshot chance"] = "◇",
+            ["silentaim::jitter"] = "◇",
             ["silentaim::hit chance"] = "◇",
             ["silentaim::hitbox transparency"] = "◇",
             ["silentaim::max phases"] = "◇",
@@ -4736,6 +4781,9 @@ for k, v in pairs({
             ["flight speed"] = "◇",
             ["fov"] = "◇",
             ["fov mode"] = "◇",
+            ["block other interactions"] = "◇",
+            ["ignore dead"] = "◇",
+            ["death scoper"] = "◇",
             ["fov radius"] = "◇",
             ["fov value"] = "◇",
             ["fov x-axis"] = "◇",
@@ -4782,6 +4830,7 @@ for k, v in pairs({
             ["min group rank"] = "◇",
             ["mobile controls"] = "◇",
             ["network visualizer"] = "◇",
+            ["anchor me"] = "◇⚠",
             ["network visualizer material"] = "◆",
             ["noclip"] = "◇",
             ["noclip method"] = "◇",
@@ -8549,7 +8598,7 @@ do
     config.dynTaskExtended = true
     if config.lazyPreload == nil then config.lazyPreload = true end
     if config.prewarm == nil then config.prewarm = true end
-    local items = { { "lazyPreload", def = true }, { "prewarm", def = true }, { "runtimeMode", def = "Automatic" }, { "perfForceLevel", def = -1 }, { "loaderAutoSkip", def = false }, { "dynTaskExtended", def = true } }
+    local items = { { "lazyPreload", def = true }, { "rectCulling", def = true }, { "prewarm", def = true }, { "runtimeMode", def = "Automatic" }, { "perfForceLevel", def = -1 }, { "loaderAutoSkip", def = false }, { "dynTaskExtended", def = true } }
     for k, v in pairs(RT.defaults) do
         if config[k] == nil then config[k] = v end
         items[#items + 1] = { k, def = v }
@@ -8625,6 +8674,9 @@ do
         if m == "Both" then return not RT.touched[key] end
         return true
     end
+    Gloader.skipGate = function()
+        return config.state ~= nil and config.state.tabsLanded == true
+    end
     if config.loaderAutoSkip then
         task.defer(function()
             local t0 = os.clock()
@@ -8674,6 +8726,13 @@ do
             if config.funcs.onTargetingChanged then config.funcs.onTargetingChanged() end
         end },
         { "transparencyCap", on = function()
+            if config.funcs.onTargetingChanged then config.funcs.onTargetingChanged() end
+        end },
+        { "ignoreDead", def = true, on = function()
+            if config.funcs.onTargetingChanged then config.funcs.onTargetingChanged() end
+        end },
+        { "deathScoperList", on = function()
+            if config.funcs.rebuildDeathScoper then config.funcs.rebuildDeathScoper() end
             if config.funcs.onTargetingChanged then config.funcs.onTargetingChanged() end
         end },
         { "banishIgnoreSitting", def = true },
@@ -8796,7 +8855,7 @@ do
     )
     S.add(
         "SA2_Wallcheck", "SA2_Wallbang", { "SA2_MaxPhases", def = 0 }, { "SA2_RenderStepPriority", def = 0 }, "SA2_BulletTeleport", "SA2_ThreeSixtyMode",
-        "SA2_TargetPart", "SA2_HitChance", "SA2_FovRadius", "SA2_HeadshotChance", "SA2_Prediction",
+        "SA2_TargetPart", "SA2_HitChance", { "SA2_Jitter", def = 0 }, "SA2_FovRadius", "SA2_HeadshotChance", "SA2_Prediction",
         "SA2_TargetRange", "SA2_TeamTarget", "SA2_GetTarget",
         { "SA2_AimMethods", kind = "list", def = { "CFrameCam" }, on = function()
             pcall(config.funcs.sa2CFrameCam)
@@ -8888,6 +8947,7 @@ do
             if config.funcs.desyncMethodApply then task.defer(config.funcs.desyncMethodApply) end
         end },
         { "hideMethod", def = "UnderSync" },
+        { "anchorMe", def = false },
         { "hideMe", def = false, on = function()
             if config.funcs.netVisRefresh then task.defer(config.funcs.netVisRefresh) end
         end },
@@ -8987,6 +9047,7 @@ do
         "varibz.hbinterval", "varibz.paraSpeed", "varibz.cleanerScope", "varibz.cleanerGcSize", "varibz.cleanerMemMb",
         { "fovCalcRate", def = 0.5, ok = function(v) return type(v) == "number" end },
         { "fovMode", ok = function(v) return v == "Fixed" or v == "Cursor" or v == "Touch" end },
+        { "fovBlockInteractions", def = true, ok = function(v) return type(v) == "boolean" end },
         "fovX", "fovY"
     )
 
@@ -9084,6 +9145,7 @@ config.Compat = (function()
     fn.hookmetamethod = pick("hookmetamethod")
     fn.hookfunction = pick("hookfunction", "replaceclosure")
     fn.getnamecallmethod = pick("getnamecallmethod", "get_namecall_method")
+    fn.setnamecallmethod = pick("setnamecallmethod", "set_namecall_method")
     fn.checkcaller = pick("checkcaller")
     fn.newcclosure = pick("newcclosure")
     fn.firetouchinterest = pick("firetouchinterest")
@@ -11011,7 +11073,7 @@ config.funcs.inTab = function(tab)
 end
 config.varibz.loopTabs = {
     antikickStatusLoop = "main", teamListLoop = "main", blacklistListLoop = "main", cleanerStatusLoop = "runtime", spikeStatusLoop = "runtime",
-    saveListLoop = "config", autoloadListLoop = "config", remoteScannerLoop = "silentaim",
+    saveListLoop = "config", autoloadListLoop = "config", saveSelectorLoop = "config", remoteScannerLoop = "silentaim",
     gunParamListLoop = "gunmods", banishPlayersLoop = "misc", banishNpcsLoop = "misc",
     serverStatusLoop = "server", profilerLoop = "dev", taskMgrLoop = "runtime", gameTraceLoop = "runtime", gameCompatLoop = "dev", gameCompatInfoLoop = "info",
 }
@@ -11124,6 +11186,7 @@ do
     local M = { installed = false, orig = nil, kick = false, sa = nil, saWant = false, kicksBlocked = 0, installedSince = nil }
     config.funcs.hookMgr = M
     local gncm = config.Compat.fn.getnamecallmethod
+    local setncm = config.Compat.fn.setnamecallmethod
     local function dispatch(...)
         local method = gncm and gncm() or ""
         if M.kick and (method == "Kick" or method == "kick") and (...) == localPlayer then
@@ -11132,7 +11195,16 @@ do
         end
         if M.saWant and (method == "Raycast" or method == "FireServer" or method == "InvokeServer") then
             local sa = M.sa
-            if sa then return sa(M.orig, method, ...) end
+            if sa then
+                if setncm then
+                    local orig = M.orig
+                    return sa(function(...)
+                        setncm(method)
+                        return orig(...)
+                    end, method, ...)
+                end
+                return sa(M.orig, method, ...)
+            end
         end
         return M.orig(...)
     end
@@ -13299,6 +13371,7 @@ end
 config.touchFov.handler = function(_, state, input)
     local tf = config.touchFov
     local pass = Enum.ContextActionResult.Pass
+    local sink = config.fovBlockInteractions ~= false and Enum.ContextActionResult.Sink or pass
     if config.fovEffectiveMode() ~= "Touch" then
         tf.touch = nil
         return pass
@@ -13314,14 +13387,14 @@ config.touchFov.handler = function(_, state, input)
         if tf.bat(finger.X, finger.Y, true) then return pass end
         tf.touch = input
         tf.grab = c - finger
-        return Enum.ContextActionResult.Sink
+        return sink
     elseif input == tf.touch then
         if state == Enum.UserInputState.Change then
             tf.move(input)
         else
             tf.touch = nil
         end
-        return Enum.ContextActionResult.Sink
+        return sink
     end
     return pass
 end
@@ -13411,13 +13484,13 @@ function config.funcs.plralive(target)
         if not character then return false end
         local humanoid = character:FindFirstChildOfClass("Humanoid")
         if not humanoid then return false end
-        return humanoid.Health > 0
+        return config.funcs.hAlive(humanoid)
     end
 
     if typeof(target) == "Instance" and target:IsA("Model") then
         local humanoid = target:FindFirstChildOfClass("Humanoid")
         if not humanoid then return false end
-        return humanoid.Health > 0
+        return config.funcs.hAlive(humanoid)
     end
 
     return false
@@ -15889,32 +15962,47 @@ function __XEyy3zqmviYL()
         remoteNames = config.defaultRemoteNames
     end
     local canYield = coroutine.isyieldable()
-    local t0 = os.clock()
-    local stack = {excusemesir.ReplicatedStorage, excusemesir.Workspace}
-    while #stack > 0 do
-        local parent = table.remove(stack)
-        for _, child in ipairs(parent:GetChildren()) do
+    local clock = os.clock
+    local t0 = clock()
+    local stack = { excusemesir.ReplicatedStorage, excusemesir.Workspace }
+    local dstack = { 0, 0 }
+    local sp = 2
+    local nNames = #remoteNames
+    while sp > 0 do
+        local parent, depth = stack[sp], dstack[sp]
+        stack[sp], dstack[sp] = nil, nil
+        sp = sp - 1
+        local kids = parent:GetChildren()
+        for i = 1, #kids do
+            local child = kids[i]
             if child:IsA("RemoteEvent") or child:IsA("RemoteFunction") or child:IsA("UnreliableRemoteEvent") then
-                local nameLower = string.lower(child.Name)
-                for _, pattern in ipairs(remoteNames) do
-                    if string.find(nameLower, pattern, 1, true) then
-                        detected[child.Name] = true
-                        break
+                local nm = child.Name
+                if not detected[nm] then
+                    local nameLower = string.lower(nm)
+                    for p = 1, nNames do
+                        if string.find(nameLower, remoteNames[p], 1, true) then
+                            detected[nm] = true
+                            break
+                        end
                     end
                 end
+            elseif depth < 8 and (child:IsA("Folder") or (child:IsA("Model") and not child:FindFirstChildOfClass("Humanoid"))) then
+                sp = sp + 1
+                stack[sp], dstack[sp] = child, depth + 1
             end
-            if child:IsA("Folder") or child:IsA("Model") then
-                stack[#stack + 1] = child
+            if canYield and i % 64 == 0 and clock() - t0 > 0.002 then
+                task.wait()
+                t0 = clock()
             end
         end
-        if canYield and os.clock() - t0 > 0.002 then
+        if canYield and clock() - t0 > 0.002 then
             task.wait()
-            t0 = os.clock()
+            t0 = clock()
         end
     end
     local detectedList = {}
-    for name, _ in pairs(detected) do
-        table.insert(detectedList, name)
+    for name in pairs(detected) do
+        detectedList[#detectedList + 1] = name
     end
     table.sort(detectedList)
     config.detectedRemotes = detectedList
@@ -16073,26 +16161,50 @@ do
     local necks = setmetatable({}, {__mode = "k"})
     local deadFlags = { "Dead", "IsDead", "Died" }
     local corpseFolders = { dead = true, deadbodies = true, corpses = true, ragdolls = true, debris = true }
+    local deathSet = {}
+    function config.funcs.rebuildDeathScoper()
+        table.clear(deathSet)
+        for _, k in ipairs(config.deathScoperList or {}) do deathSet[k] = true end
+    end
+    config.funcs.rebuildDeathScoper()
+    local function healthDead(h)
+        local hp = h.Health
+        if hp <= 0 then return true end
+        return hp < 1 and h.MaxHealth >= 1
+    end
+    function config.funcs.hAlive(h)
+        if not h then return false end
+        if config.ignoreDead == false or not deathSet["Health"] then return true end
+        return not healthDead(h)
+    end
     function config.funcs.isDead(model, h)
         h = h or H.humanoid(model)
-        if not h or h.Health <= 0 then return true end
-        if h:GetState() == Enum.HumanoidStateType.Dead then return true end
-        for i = 1, #deadFlags do
-            local name = deadFlags[i]
-            if model:GetAttribute(name) == true or h:GetAttribute(name) == true then return true end
-            local v = model:FindFirstChild(name) or h:FindFirstChild(name)
-            if v and v:IsA("BoolValue") and v.Value then return true end
+        if not h then return true end
+        if config.ignoreDead == false then return false end
+        if deathSet["Health"] and healthDead(h) then return true end
+        if deathSet["Dead State"] and h:GetState() == Enum.HumanoidStateType.Dead then return true end
+        if deathSet["Death Flags"] then
+            for i = 1, #deadFlags do
+                local name = deadFlags[i]
+                if model:GetAttribute(name) == true or h:GetAttribute(name) == true then return true end
+                local v = model:FindFirstChild(name) or h:FindFirstChild(name)
+                if v and v:IsA("BoolValue") and v.Value then return true end
+            end
         end
-        local folder = model.Parent
-        if folder and folder ~= excusemesir.Workspace and corpseFolders[string.lower(folder.Name)] then return true end
-        local neck = necks[model]
-        if neck then
-            if not neck.Parent or not neck.Part0 or not neck.Part1 then return true end
-        else
-            local head = model:FindFirstChild("Head")
-            local torso = model:FindFirstChild("Torso")
-            neck = (head and head:FindFirstChild("Neck")) or (torso and torso:FindFirstChild("Neck"))
-            if neck and neck:IsA("Motor6D") then necks[model] = neck end
+        if deathSet["Corpse Folders"] then
+            local folder = model.Parent
+            if folder and folder ~= excusemesir.Workspace and corpseFolders[string.lower(folder.Name)] then return true end
+        end
+        if deathSet["Broken Joints"] then
+            local neck = necks[model]
+            if neck then
+                if not neck.Parent or not neck.Part0 or not neck.Part1 then return true end
+            else
+                local head = model:FindFirstChild("Head")
+                local torso = model:FindFirstChild("Torso")
+                neck = (head and head:FindFirstChild("Neck")) or (torso and torso:FindFirstChild("Neck"))
+                if neck and neck:IsA("Motor6D") then necks[model] = neck end
+            end
         end
         return false
     end
@@ -16898,7 +17010,7 @@ local function GetClosestPlayer()
         local char = config.funcs.getTargetCharacter(p)
         if char then
             local humanoid = char:FindFirstChildOfClass("Humanoid")
-            if humanoid and humanoid.Health > 0 then
+            if humanoid and config.funcs.hAlive(humanoid) then
                 if config.ignoreForcefield and config.funcs.hasForcefield(char) then
                     validPlayers[p] = false
                     continue
@@ -17078,6 +17190,7 @@ do
     config.varibz.partDD = {}
     config.varibz.headLocks = {}
     config.varibz.jit = { x = 0, y = 0, tx = 0, ty = 0, nextAt = 0, last = os.clock() }
+    config.varibz.sa2jit = { x = 0, y = 0, tx = 0, ty = 0, nextAt = 0, last = os.clock() }
 
     local function normParts(sel, default)
         local ty = type(sel)
@@ -17195,10 +17308,9 @@ do
         return false
     end
 
-    function config.funcs.aimJitter(pos, camPos)
-        local amt = config.aimbotJitter or 0
+    local v3cross = Vector3.zero.Cross
+    function config.funcs.jitterPos(j, amt, pos, camPos)
         if amt <= 0 then return pos end
-        local j = config.varibz.jit
         local now = os.clock()
         if now >= j.nextAt then
             j.nextAt = now + 0.04 + math.random() * 0.14
@@ -17214,11 +17326,15 @@ do
         local dist = d.Magnitude
         if dist < 0.001 then return pos end
         local fwd = d / dist
-        local right = fwd:Cross(Vector3.yAxis)
+        local right = v3cross(fwd, Vector3.yAxis)
         if right.Magnitude < 0.001 then right = Vector3.xAxis else right = right.Unit end
-        local up = right:Cross(fwd)
+        local up = v3cross(right, fwd)
         local rad = dist * math.tan(math.rad(amt / 100 * 4))
         return pos + right * (j.x * rad) + up * (j.y * rad)
+    end
+
+    function config.funcs.aimJitter(pos, camPos)
+        return config.funcs.jitterPos(config.varibz.jit, config.aimbotJitter or 0, pos, camPos)
     end
 
     function config.funcs.refreshHeadLocks()
@@ -17251,13 +17367,20 @@ local function predictthatpos(targetPart, velocityOverride)
 
     local pos = targetPart.Position
     local predTime = tonumber(config.SA2_Prediction) or 0
-    if predTime <= 0 then
-        return pos
-    end
     if predTime > 0.5 then
         predTime = 0.5
     end
-    return pos + ((velocityOverride or targetPart.Velocity) * predTime)
+    if predTime > 0 then
+        pos = pos + ((velocityOverride or targetPart.Velocity) * predTime)
+    end
+    local jit = tonumber(config.SA2_Jitter) or 0
+    if jit > 0 then
+        local cam = excusemesir.Workspace.CurrentCamera
+        if cam then
+            pos = config.funcs.jitterPos(config.varibz.sa2jit, jit, pos, cam.CFrame.Position)
+        end
+    end
+    return pos
 end
 
 --WILL THIS FIX FREEZE/CRASH ON LOAD... IDK????
@@ -18323,7 +18446,7 @@ function config.funcs.dothethangcframe()
                     and isEnemy(plr)
                 then
                     local humanoid = plr.Character:FindFirstChildOfClass("Humanoid")
-                    if humanoid and humanoid.Health > 0 then
+                    if humanoid and config.funcs.hAlive(humanoid) then
                         if (not config.ignoreForcefield or not config.funcs.hasForcefield(plr.Character)) and not config.funcs.isTranslucent(plr.Character) then
                             local targetRoot = plr.Character:FindFirstChild("HumanoidRootPart")
                             if targetRoot then
@@ -18348,7 +18471,7 @@ function config.funcs.dothethangcframe()
                     local rootPart = obj:FindFirstChild("HumanoidRootPart") or obj:FindFirstChild("Head")
                     if rootPart then
                         local humanoid = obj:FindFirstChildOfClass("Humanoid")
-                        if humanoid and humanoid.Health > 0 then
+                        if humanoid and config.funcs.hAlive(humanoid) then
                             if (not config.ignoreForcefield or not config.funcs.hasForcefield(obj)) and not config.funcs.isTranslucent(obj) then
                                 local distance = (localRoot.Position - rootPart.Position).Magnitude
                                 if distance < nearestDistance then
@@ -18381,14 +18504,14 @@ function config.funcs.dothethangcframe()
                 and char:FindFirstChild("HumanoidRootPart") ~= nil
                 and not config.isBlacklisted(t.instance)
                 and isEnemy(t.instance)
-                and hum ~= nil and hum.Health > 0
+                and hum ~= nil and config.funcs.hAlive(hum)
         elseif t.type == "npc" then
             local npc = t.instance
             local hum = npc.Parent and npc:FindFirstChildOfClass("Humanoid")
             return npc.Parent ~= nil
                 and npc:FindFirstChild("HumanoidRootPart") ~= nil
                 and isNPCEnemy(npc)
-                and hum ~= nil and hum.Health > 0
+                and hum ~= nil and config.funcs.hAlive(hum)
         end
         return false
     end
@@ -18777,14 +18900,32 @@ do
     local RS = excusemesir.RunService
     local function delayMs()
         if not config.faknet or not config.networkDelayEnabled then return 0 end
-        return math.clamp(tonumber(config.networkDelay) or 0, 0, 50000)
+        return math.clamp(tonumber(config.networkDelay) or 0, 0, 5000)
     end
     local function restore()
+        local aroot = nv.aroot
         local old = nv.dold
-        if not old then return end
+        if not old and not aroot then return end
         local root = nv.droot
         nv.dold, nv.droot = nil, nil
-        if root and root.Parent then root.CFrame = old end
+        if old and root and root.Parent then root.CFrame = old end
+        if aroot then
+            local vl, va = nv.avel, nv.aang
+            nv.aroot, nv.avel, nv.aang = nil, nil, nil
+            if aroot.Parent then
+                aroot.Anchored = false
+                if vl then
+                    aroot.AssemblyLinearVelocity = vl
+                    aroot.AssemblyAngularVelocity = va
+                end
+            end
+        end
+    end
+    local function anchorNow(root)
+        if nv.aroot == root or root.Anchored then return end
+        nv.avel, nv.aang = root.AssemblyLinearVelocity, root.AssemblyAngularVelocity
+        root.Anchored = true
+        nv.aroot = root
     end
     function config.funcs.netUndo(v)
         local old, root = nv.dold, nv.droot
@@ -18796,6 +18937,10 @@ do
     local function hideVisual()
         local part = nv.part
         nv.part, nv.gparts, nv.ghostHidden = nil, nil, nil
+        local ac = nv.addConn
+        nv.addConn = nil
+        if ac then pcall(function() ac:Disconnect() end) end
+        nv.dirty = false
         if part then pcall(part.Destroy, part) end
     end
     function config.funcs.netVisStop()
@@ -18840,6 +18985,10 @@ do
         nv.part = model
         nv.gparts = map
         nv.char = char
+        nv.dirty = false
+        nv.addConn = char.ChildAdded:Connect(function(c)
+            if c:IsA("BasePart") or c:IsA("Accessory") then nv.dirty = true end
+        end)
         config.funcs.netVisStyle()
         return model
     end
@@ -18935,8 +19084,15 @@ do
             seated = true
         end
         local gshown = shown
+        if hide then
+            nv.wasHide = true
+        elseif nv.wasHide then
+            nv.wasHide = false
+            nv.noAnchorUntil = now + 1.2
+        end
+        local anchoring = (config.anchorMe and (post or stut) and now >= (nv.noAnchorUntil or 0)) and true or false
         if config.netVis.enabled then
-            if shown and (post or stut or (delay > 0 and not seated)) then
+            if shown and not anchoring and (post or stut or (delay > 0 and not seated)) then
                 shown = shown + shakeOffset(root, now)
             end
             local pt = pingTarget()
@@ -18954,7 +19110,7 @@ do
             end
         end
         if config.netVis.enabled and gshown then
-            if not nv.part or not nv.part.Parent or nv.char ~= char then
+            if not nv.part or not nv.part.Parent or nv.char ~= char or nv.dirty then
                 hideVisual()
                 makePart(char)
             end
@@ -19013,7 +19169,29 @@ do
             restore()
             nv.posOverridden = false
         end
+        if anchoring and nv.posOverridden and not hide and root.Parent then
+            anchorNow(root)
+        end
     end
+    localPlayer.CharacterRemoving:Connect(function()
+        restore()
+    end)
+    localPlayer.CharacterAdded:Connect(function()
+        restore()
+        hideVisual()
+        nv.pcf, nv.fcf, nv.hideDepth, nv.char = nil, nil, nil, nil
+        nv.wasHide, nv.noAnchorUntil = false, nil
+        nv.nudge, nv.syncUntil, nv.posOverridden = nil, nil, false
+        table.clear(nv.ht)
+        table.clear(nv.hc)
+        table.clear(nv.gt)
+        table.clear(nv.gc)
+        nv.gh, nv.gl, nv.head, nv.tail, nv.pingS = 1, 0, 1, 0, nil
+        if config.desyncActive then config.desyncSavedCFrame = nil end
+        task.defer(function()
+            if config.funcs.netVisRefresh then pcall(config.funcs.netVisRefresh) end
+        end)
+    end)
     function config.funcs.netVisRefresh()
         local delayOn = delayMs() > 0
         local postOn = (config.desyncPost and config.desyncActive) or (config.hideMe and config.faknet and config.desync and config.desyncMethod == "PostSimulation")
@@ -19279,16 +19457,23 @@ end
 function config.funcs.desyncMethodApply()
     local isPost = config.desyncMethod == "PostSimulation"
     local stutPost = config.fakePingMethod == "PostSimulation"
-    local hideOk = config.faknet and ((config.desync and isPost) or (config.fakePing and stutPost)) and true or false
+    local hideOk = ((config.desync and isPost) or (config.fakePing and stutPost)) and true or false
     local el = config.hideMeEl
     if el then
         pcall(function()
-            el.LockedTitle = (isPost or stutPost) and "Needs FakNet and Desync or Position Stutter turned on" or "Needs ''PostSimulation'' on Desync or Position Stutter"
+            el.LockedTitle = (isPost or stutPost) and "Needs Desync or Position Stutter\nturned on with PostSimulation" or "Needs ''PostSimulation'' on\nDesync or Position Stutter"
             if hideOk then el:Unlock() else el:Lock() end
         end)
     end
     local mel = config.hideMethodEl
     if mel then pcall(function() if isPost or stutPost then mel:Unlock() else mel:Lock() end end) end
+    local ael = config.anchorMeEl
+    if ael then
+        pcall(function()
+            ael.LockedTitle = (isPost or stutPost) and "Needs Desync or Position Stutter\nturned on with PostSimulation" or "Needs ''PostSimulation'' on\nDesync or Position Stutter"
+            if hideOk then ael:Unlock() else ael:Lock() end
+        end)
+    end
     if config.desyncActive and (config.desyncPost and true or false) ~= isPost then
         task.spawn(function()
             config.funcs.ineednextgenrep(false)
@@ -19297,14 +19482,26 @@ function config.funcs.desyncMethodApply()
     end
     if config.funcs.netVisRefresh then pcall(config.funcs.netVisRefresh) end
 end
+local function waitCharPart(char, names, timeout)
+    local t0 = os.clock()
+    while os.clock() - t0 < timeout do
+        if localPlayer.Character ~= char or not char.Parent then return nil end
+        for _, n in ipairs(names) do
+            local p = char:FindFirstChild(n)
+            if p then return p end
+        end
+        task.wait(0.05)
+    end
+    return nil
+end
 local function gonextgenrep()
     if not config.desyncActive then return end
     task.wait()
     local char = localPlayer.Character
     if not char then return end
-    local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
-    local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
-    if not root or not torso then return end
+    local root = waitCharPart(char, { "HumanoidRootPart", "Torso", "UpperTorso" }, 5)
+    local torso = waitCharPart(char, { "Torso", "UpperTorso" }, 5)
+    if not root or not torso or not config.desyncActive then return end
     if config.desyncPost then
         config.desyncSavedCFrame = root.CFrame
         return
@@ -19504,7 +19701,7 @@ local function getValidAutoFarmTargets()
                         shouldTarget = false
                     end
                 end
-                if shouldTarget and humanoid and humanoid.Health > 0 then
+                if shouldTarget and humanoid and config.funcs.hAlive(humanoid) then
                     if not config.autoFarmCompleted[t] then
                         local targetRoot = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
                         if targetRoot then
@@ -19881,7 +20078,7 @@ local function findClosestEnemy()
                     shouldTarget = false
                 end
                 
-                if shouldTarget and playerRoot and humanoid and humanoid.Health > 0 then
+                if shouldTarget and playerRoot and humanoid and config.funcs.hAlive(humanoid) then
                     local distance = (localRoot.Position - playerRoot.Position).Magnitude
                     local health = humanoid.Health
                     local isInView = true
@@ -20578,7 +20775,7 @@ do
         for _, target in ipairs(getTargetsInRange()) do
             local char = target.player.Character
             local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if hum and hum.Health > 0 then
+            if hum and config.funcs.hAlive(hum) then
                 local last = remoteState.last[target.player]
                 if not last or t - last >= delay then
                     remoteState.last[target.player] = t
@@ -22184,7 +22381,7 @@ function E.updateTarget(t, cam, vpX, vpY, camPos, lineFrom)
     local info = nil
     if char then info = E.getInfo(t, char) end
     local hum = info and info.hum or nil
-    if not info or not info.head or not info.root or not char.Parent or (hum and hum.Health <= 0) then
+    if not info or not info.head or not info.root or not char.Parent or (hum and not config.funcs.hAlive(hum)) then
         if d then E.hideAll(d) end
         if ld then E.hideLine(ld) end
         if sk then E.hideSkel(sk) end
@@ -23422,7 +23619,7 @@ function config.funcs.aimbotUpdate()
             if not char then continue end
             
             local humanoid = char:FindFirstChildOfClass("Humanoid")
-            if not humanoid or humanoid.Health <= 0 then continue end
+            if not humanoid or not config.funcs.hAlive(humanoid) then continue end
             if config.ignoreForcefield and config.funcs.hasForcefield(char) then continue end
             if config.funcs.isTranslucent(char) then continue end
             if not shouldTargetAimbot(target) then continue end
@@ -23831,7 +24028,7 @@ local function triggerBotUpdate()
 
                 if shouldTarget then
                     local humanoid = char:FindFirstChildOfClass("Humanoid")
-                    if humanoid and humanoid.Health > 0 then
+                    if humanoid and config.funcs.hAlive(humanoid) then
                         if not (config.ignoreForcefield and config.funcs.hasForcefield(char)) and not config.funcs.isTranslucent(char) then
                             local targetPart, tNeck = config.funcs.pickBodyPart(char, config.tbot.targetPart, nil, "tbot", 0.25)
                             local tPos = tNeck or (targetPart and targetPart.Position)
@@ -25528,7 +25725,7 @@ function config.funcs.onRenderStep()
             if config.funcs.hasForcefield(char) then continue end
             if config.funcs.isTranslucent(char) then continue end
         end
-        if bodyPart and humanoid and humanoid.Health > 0 then
+        if bodyPart and humanoid and config.funcs.hAlive(humanoid) then
             local skip = false
             local mode = config.masterTeamTarget or "Enemies"
             if config.specificTeamTarget and #config.targetedTeams > 0 then
@@ -28042,6 +28239,74 @@ config.lazyTabsState.run = function(entry, sync)
             setHurry(entry)
             count, t0 = 0, os.clock()
         end
+        local cs = { base = 0, since = 0, tries = 0 }
+        local function cullOn()
+            if cs.off or config.rectCulling == false then return false end
+            if entry.onOpen ~= true or entry.prewarm or entry.preloaded or entry.force then return false end
+            local skip = config.rectCullSkip or { Info = true }
+            return not skip[entry.name]
+        end
+        local function frameOf(obj)
+            if typeof(obj) == "Instance" then return obj end
+            if type(obj) ~= "table" then return nil end
+            local ok, f = pcall(function()
+                local ui = type(obj.UIElements) == "table" and obj.UIElements or nil
+                return obj.ElementFrame or obj.Frame or (ui and (ui.Main or ui.Container))
+            end)
+            if ok and typeof(f) == "Instance" and f:IsA("GuiObject") then return f end
+            return nil
+        end
+        local function probe(obj)
+            cs.tries = cs.tries + 1
+            cs.since = cs.since + 1
+            if cs.sf then return end
+            local f = frameOf(obj)
+            if f then
+                local best, bestH = nil, -1
+                local a = f.Parent
+                while a do
+                    if a:IsA("ScrollingFrame") then
+                        local h = a.AbsoluteWindowSize.Y
+                        if h >= bestH then best, bestH = a, h end
+                    end
+                    a = a.Parent
+                end
+                cs.sf = best
+            end
+            if not cs.sf and cs.tries >= 4 then cs.off = true end
+        end
+        local function cullHold()
+            local sf = cs.sf
+            if not sf or not cullOn() then return end
+            if not sf.Parent then cs.off = true return end
+            local pad = tonumber(config.rectCullPadding) or 160
+            local function viewEnd()
+                return sf.AbsoluteWindowSize.Y + sf.CanvasPosition.Y + pad
+            end
+            if sf.AbsoluteWindowSize.Y <= 0 then return end
+            local c = sf.AbsoluteCanvasSize.Y
+            local e = cs.base + cs.since * 64
+            if c >= e then cs.base, cs.since = c, 0; e = c end
+            if e < viewEnd() then return end
+            if not cs.said then
+                cs.said = true
+                config.funcs.Grint("Tabs", entry.name .. " rectculling: holding the rest of the tab until you scroll")
+            end
+            entry.parked = true
+            if entry.hurry then
+                entry.hurry = false
+                config.lazyTabsState.hurrying = math.max(config.lazyTabsState.hurrying - 1, 0)
+            end
+            config.perf.building = math.max((config.perf.building or 1) - 1, 0)
+            while cullOn() and sf.Parent and sf.AbsoluteWindowSize.Y > 0 and sf.AbsoluteCanvasSize.Y >= viewEnd() do
+                task.wait(0.1)
+            end
+            config.perf.building = (config.perf.building or 0) + 1
+            entry.parked = false
+            cs.base, cs.since = sf.AbsoluteCanvasSize.Y, 0
+            setHurry(entry)
+            count, t0 = 0, os.clock()
+        end
         local function breathe(cost, budget)
             if entry.hurry then
                 config.lazyTabsState.adapt(hb:Wait())
@@ -28100,6 +28365,7 @@ config.lazyTabsState.run = function(entry, sync)
                     tab[name] = function(...)
                         local mine = coroutine.running() == me
                         if mine then holdIfAway() end
+                        if mine then cullHold() end
                         local chunked = mine and chunking()
                         if mine and count > 0 and not chunked then
                             local budget = limits()
@@ -28112,6 +28378,7 @@ config.lazyTabsState.run = function(entry, sync)
                         local res = table.pack(orig(...))
                         if mine then
                             count = count + 1
+                            if cullOn() then probe(res[1]) end
                             config.lazyTabsState.tally(entry, name)
                             if config.lazyTabsState.featureNames[name] then
                                 entry.features = (entry.features or 0) + 1
@@ -28179,7 +28446,7 @@ end
 local function buildLazyTab(entry, sync)
     if entry.done then return end
     if entry.claimed then
-        setHurry(entry)
+        if not entry.parked then setHurry(entry) end
         return
     end
     entry.claimed = true
@@ -29328,6 +29595,28 @@ end)
             config.funcs.onTargetingChanged()
         end
     })
+    MainTab:Toggle({
+        Title = "Ignore Dead",
+        Desc = "I hate dat uhhhhhhhhh corpse",
+        Value = config.ignoreDead ~= false,
+        Bind = function() return config.ignoreDead end,
+        Callback = function(v)
+            config.ignoreDead = v
+            config.funcs.onTargetingChanged()
+        end
+    })
+    MainTab:Dropdown({
+        Title = "↳ Death Scoper",
+        Desc = "wat counts ''ded''",
+        Values = { "Health", "Dead State", "Death Flags", "Corpse Folders", "Broken Joints" },
+        Value = config.deathScoperList or { "Health", "Dead State", "Death Flags", "Corpse Folders", "Broken Joints" },
+        Multi = true,
+        Callback = function(selected)
+            config.deathScoperList = table.clone(selected or {})
+            config.funcs.rebuildDeathScoper()
+            config.funcs.onTargetingChanged()
+        end
+    })
     MainTab:Paragraph({
         Title = "Wallcheck Filter",
         Desc = "...hmmmm is dat a wall... or is dat not a wall",
@@ -29413,6 +29702,15 @@ config.varibz.fovModeDropdown = MainTab:Dropdown({
     Callback = function(Option)
         config.fovMode = Option
         pcall(config.applyFovMode)
+    end
+})
+
+MainTab:Toggle({
+    Title = "↳ Block Other Interactions",
+    Desc = "available 4 touch mode.. basically let's you interact stuff in the game without it consuming your touchys :T",
+    Value = config.fovBlockInteractions ~= false,
+    Callback = function(v)
+        config.fovBlockInteractions = v and true or false
     end
 })
 
@@ -29890,7 +30188,7 @@ RuntimeTab:Toggle({
     })
     rt.defaults.gndRadius, rt.defaults.gndInterval, rt.defaults.gndKeepWarm = 1000, 2, 20
     rtSlider("GetDescendants Radii",
-        "how far da scanner looks around ya :3\nalso caps players + Target Range sliders",
+        "how far da scanner looks around ya :3\nalso caps players + Target Range sliders\n\nAutomatic: shrinks and grows by itself when fps changes :p\nManual/Both: locked in 'til ya pick Manual (or touch it in Both)",
         "gndRadius", 250, 5000, 50, nil, function(value)
             config.varibz._allTargetsMemo = nil
             for _, sl in pairs(config.varibz.rangeSliders) do
@@ -29898,7 +30196,7 @@ RuntimeTab:Toggle({
             end
         end)
     rtSlider("↳ GetDescendants Interval",
-        "how often da scanner re-sorts stuff :p",
+        "how often da scanner re-sorts stuff\nAutomatic: slows down by itself when fps drops :p",
         "gndInterval", 0.25, 10, 0.25)
     rtSlider("↳ GetDescendants Keep Warm",
         "seconds the scanner stays built\nafter its last use :v",
@@ -30301,6 +30599,12 @@ RuntimeTab:Toggle({
     Title = "↳ Preloading", Desc = "I uhh... build tabs in the background",
     Value = config.lazyPreload ~= false, Bind = function() return config.lazyPreload end,
     Callback = function(v) config.lazyPreload = v and true or false end
+})
+RuntimeTab:Toggle({
+    Title = "↳ Rectculling",
+    Desc = "when a tab opens, only builds what's on screen :3",
+    Value = config.rectCulling ~= false, Bind = function() return config.rectCulling end,
+    Callback = function(v) config.rectCulling = v and true or false end
 })
 rtSlider("↳ Preload Delay", "seconds before preloading starts", "lazyPreloadDelaySec", 0, 60, 1, " s")
 rtSlider("↳ Preload Gap", "seconds between preloaded tabs", "lazyPreloadGapSec", 0, 20, 0.5, " s")
@@ -30795,7 +31099,9 @@ local function refreshAll(force)
     if selectedSave ~= sel then selectedSave = sel; selectedAutoGames = {} end
     local vals = #names > 0 and names or { PH_SAVE }
     local key = table.concat(vals, "\n") .. "|" .. tostring(sel)
+    local changed = false
     if saveDD and (force or key ~= lastListKey) then
+        changed = true
         lastListKey = key
         pcall(function() saveDD:Refresh(vals) end)
         setDD(saveDD, sel or PH_SAVE)
@@ -30810,6 +31116,7 @@ local function refreshAll(force)
     end
     local akey = tostring(sel) .. "|" .. table.concat(labels, "\n")
     if autoDD and (force or akey ~= lastAutoKey) then
+        changed = true
         lastAutoKey = akey
         local keep, keepIds = {}, {}
         for l, id in pairs(config.autoMap) do
@@ -30821,9 +31128,11 @@ local function refreshAll(force)
     end
     local info = buildInfo(sel, entries)
     if infoPara and (force or info ~= lastInfo) then
+        changed = true
         lastInfo = info
         pcall(function() infoPara:SetDesc(info) end)
     end
+    return changed
 end
 config.varibz.savesParagraph = { SetDesc = function() task.defer(refreshAll, true) end }
 config.varibz.autoloadParagraph = config.varibz.savesParagraph
@@ -31024,7 +31333,7 @@ ConfigTab:Button({
         })
     end
 })
-config.uiAutoRefresh("saveSelectorLoop", 2, 10, function() refreshAll(false) return true end)
+config.uiAutoRefresh("saveSelectorLoop", 2, 10, function() return refreshAll(false) end)
 task.defer(refreshAll, true)
 
 ConfigTab:Paragraph({
@@ -33086,7 +33395,7 @@ lazyTab(SilentAimTab, "SilentAim", function()
                 else lock = false break end
             end
         end
-        local lockMsg = table.concat(names, " & ") .. ((#names > 1) and " don't support this" or " doesn't support this")
+        local lockMsg = table.concat(names, " & ") .. ((#names > 1) and " don't support this\nchange it in the AimMethod" or " doesn't support this\nchange it in the AimMethod")
         for _, el in pairs(sa2LockEls) do
             pcall(function()
                 el.LockedTitle = lockMsg
@@ -33105,7 +33414,7 @@ lazyTab(SilentAimTab, "SilentAim", function()
                 end
             end
             pcall(function()
-                sa2BulletEl.LockedTitle = table.concat(bNames, " & ") .. ((#bNames > 1) and " don't support this" or " doesn't support this")
+                sa2BulletEl.LockedTitle = table.concat(bNames, " & ") .. ((#bNames > 1) and " don't support this\nchange it in the AimMethod" or " doesn't support this\nchange it in the AimMethod")
                 if bLock then sa2BulletEl:Lock() else sa2BulletEl:Unlock() end
             end)
         end
@@ -33318,7 +33627,7 @@ config.varibz.headLocks.sa2 = {
 
 SilentAimTab:Slider({
     Title = "↳ Prediction",
-    Desc = "predict da future",
+    Desc = "predict da future\n\n0 = off",
     Step = 0.01,
     Suffix = "s",
     Value = {
@@ -33332,8 +33641,23 @@ SilentAimTab:Slider({
 })
 
 SilentAimTab:Slider({
+    Title = "↳ Jitter",
+    Desc = ".. ig vro just adds jitter to its aim direction lmfao :p\n\n0 = off",
+    Step = 1,
+    Suffix = "%",
+    Value = {
+        Min = 0,
+        Max = 100,
+        Default = config.SA2_Jitter or 0
+    },
+    Callback = function(value)
+        config.SA2_Jitter = value
+    end
+})
+
+SilentAimTab:Slider({
     Title = "↳ Responsiveness",
-    Desc = "Higher = More Performance\nLower = More Responsiveness",
+    Desc = "Higher = More Performance\nLower = More Responsiveness :3",
     Step = 0.01,
     Suffix = "s",
     Value = {
@@ -36811,7 +37135,7 @@ MiscTab:Slider({
 
     local function banishFling(target, char)
         local hum = char and char:FindFirstChildOfClass("Humanoid")
-        if not hum or hum.Health <= 0 then return false end
+        if not hum or not config.funcs.hAlive(hum) then return false end
         local seatState = banishSeatState(hum)
         if seatState == "sitting" or seatState == "anchored" then return false end
         local part = banishPickPart(hum, char)
@@ -37688,7 +38012,7 @@ lazyTab(ServerTab, "Server", function()
     })
     ServerTab:Toggle({
         Title = "Desync",
-        Desc = "it's not raknet desync it's uhhh smth-smth that still desyncs u",
+        Desc = "it's not raknet desync it's uhhh smth-smth that still desyncs u\n\nnmight clash with features in ClientTab",
         Value = config.desync or false,
         Bind = function() return config.desync end,
         Callback = function(v)
@@ -37699,7 +38023,7 @@ lazyTab(ServerTab, "Server", function()
 
     ServerTab:Dropdown({
         Title = "↳ Desync Method",
-        Desc = "Seat&Weld = the old seat trick that still works lmfao\n\nPostSimulation = freezes ur pos for others basically like Position Delay at infinite",
+        Desc = "Seat&Weld = the old seat trick that still works lmfao XD\n\nPostSimulation = freezes ur pos for others basically like Position Delay at infinite :p",
         Values = { "Seat&Weld", "PostSimulation" },
         Value = config.desyncMethod or "Seat&Weld",
         Multi = false,
@@ -37712,9 +38036,9 @@ lazyTab(ServerTab, "Server", function()
 
     config.hideMeEl = ServerTab:Toggle({
         Title = "↳ Hide Me",
-        Desc = "tps ur server pos extremely far away so nobody can find/hit u\n\nDesync (PostSimulation): hidden the whole time\nPosition Stutter (PostSimulation): hidden only while a stutter freeze happens :p",
-        Locked = not (config.faknet and ((config.desync and config.desyncMethod == "PostSimulation") or (config.fakePing and config.fakePingMethod == "PostSimulation"))),
-        LockedTitle = ((config.desyncMethod == "PostSimulation") or (config.fakePingMethod == "PostSimulation")) and "Needs FakNet and Desync or Position Stutter turned on" or "Needs ''PostSimulation'' on Desync or Position Stutter",
+        Desc = "tps ur server pos extremely far away so nobody can find/hit u\n\nDesync: hidden the whole time\nPosition Stutter: hidden only while a stutter freeze happens :p",
+        Locked = not ((config.desync and config.desyncMethod == "PostSimulation") or (config.fakePing and config.fakePingMethod == "PostSimulation")),
+        LockedTitle = ((config.desyncMethod == "PostSimulation") or (config.fakePingMethod == "PostSimulation")) and "Needs Desync or Position Stutter\nturned on" or "Needs ''PostSimulation'' on\nDesync or Position Stutter",
         Value = config.hideMe or false,
         Bind = function() return config.hideMe end,
         Callback = function(v)
@@ -37730,12 +38054,25 @@ lazyTab(ServerTab, "Server", function()
         Value = config.hideMethod or "UnderSync",
         Multi = false,
         Locked = not (config.desyncMethod == "PostSimulation" or config.fakePingMethod == "PostSimulation"),
-        LockedTitle = "Needs ''PostSimulation'' on Desync or Position Stutter",
+        LockedTitle = "Needs ''PostSimulation'' on\nDesync or Position Stutter",
         Callback = function(Option)
             if type(Option) == "table" then Option = Option[1] end
             config.hideMethod = Option or "FarSync"
         end
     })
+    do
+        local lastLock
+        config.uiAutoRefresh("hideLockLoop", 0.5, 3, function()
+            local isPost = config.desyncMethod == "PostSimulation"
+            local stutPost = config.fakePingMethod == "PostSimulation"
+            local ok = ((config.desync and isPost) or (config.fakePing and stutPost)) and true or false
+            local key = (ok and "1" or "0") .. (isPost and "1" or "0") .. (stutPost and "1" or "0") .. (config.hideMeEl and "1" or "0") .. (config.anchorMeEl and "1" or "0")
+            if key == lastLock then return false end
+            lastLock = key
+            if config.funcs.desyncMethodApply then pcall(config.funcs.desyncMethodApply) end
+            return true
+        end)
+    end
 
     ServerTab:Toggle({
         Title = "Position Delay",
@@ -37755,8 +38092,8 @@ lazyTab(ServerTab, "Server", function()
         Suffix = " ms",
         Value = {
             Min = 0,
-            Max = 50000,
-            Default = math.clamp(config.networkDelay or 0, 0, 50000)
+            Max = 5000,
+            Default = math.clamp(config.networkDelay or 0, 0, 5000)
         },
         Callback = function(value)
             config.networkDelay = value
@@ -37776,7 +38113,7 @@ lazyTab(ServerTab, "Server", function()
 
     ServerTab:Dropdown({
         Title = "↳ Stutter Method",
-        Desc = "PostSimulation: freezes the pos others get for a bit\nSeat&Weld: the old seat trick",
+        Desc = "PostSimulation: freezes the pos others get for a bit\nSeat&Weld: the old seat trick :p",
         Values = { "PostSimulation", "Seat&Weld" },
         Value = config.fakePingMethod or "PostSimulation",
         Multi = false,
@@ -37810,6 +38147,18 @@ lazyTab(ServerTab, "Server", function()
         Bind = function() return config.autoReplication end,
         Callback = function(v)
             config.funcs.autoReplicationSet(v)
+        end
+    })
+    config.anchorMeEl = ServerTab:Toggle({
+        Title = "↳ Anchor Me",
+        Desc = "anchors ur root in the server not client which can make ur ''high'' ping more believable ig :p\n\ncan be detectable also might break stuff",
+        Locked = not ((config.desync and config.desyncMethod == "PostSimulation") or (config.fakePing and config.fakePingMethod == "PostSimulation")),
+        LockedTitle = ((config.desyncMethod == "PostSimulation") or (config.fakePingMethod == "PostSimulation")) and "Needs Desync or Position Stutter\nturned on" or "Needs ''PostSimulation'' on\nDesync or Position Stutter",
+        Value = config.anchorMe or false,
+        Bind = function() return config.anchorMe end,
+        Callback = function(v)
+            config.anchorMe = v and true or false
+            if not config.anchorMe and config.funcs.netVisRefresh then config.funcs.netVisRefresh() end
         end
     })
     ServerTab:Space()
@@ -40237,7 +40586,31 @@ local InfoTab = config.varibz.sec.extras:Tab({
     Icon = "info",
     IconColor = config.Gradow.uicolor.lightGray
 })
+config.funcs.task_("infoThumbPrefetch", function()
+    task.wait(1)
+    pcall(config.funcs.prefetchImgs, { { "maintab", "thumbone.png" }, { "runtimetab", "thumbnailtwenty.png" }, { "hudtab", "thumbnailnineteen.png" }, { "configtab", "thumbtwo.png" }, { "visualstab", "thumbthree.png" }, { "antiaimtab", "thumbfour.png" }, { "aimbottab", "thumbfive.png" }, { "tbottab", "thumbsix.png" }, { "silentaim", "thumbseven.png" }, { "gunmodstab", "thumbeight.png" }, { "hitboxtab", "thumbnine.png" }, { "reachtab", "thumbten.png" }, { "clienttab", "thumbeleven.png" }, { "worldtab", "thumbtwelve.png" }, { "farmtab", "thumbfourteen.png" }, { "misctab", "thumbthirteen.png" }, { "servertab", "thumbfifteen.png" }, { "bgmtab", "thumbsixteen.png" }, { "devtab", "thumbseventeen.png" }, { "infotab", "thumbeighteen.png" } }, 90)
+end)
 lazyTab(InfoTab, "Info", function()
+do
+    local w0 = config.state and config.state.Window
+    local orig = w0 and w0.RectCulling
+    local forced = false
+    config.uiAutoRefresh("infoCullLoop", 0.3, 2, function()
+        local win = config.state and config.state.Window
+        if not win or orig == nil then return false end
+        local want = InfoTab.Selected == true
+        if want and not forced then
+            forced = true
+            win.RectCulling = false
+            return true
+        elseif not want and forced then
+            forced = false
+            win.RectCulling = orig
+            return true
+        end
+        return false
+    end)
+end
 InfoTab:Paragraph({
     Title = "Executor Check",
     Desc = (function()
@@ -40334,7 +40707,7 @@ InfoTab:Space()
         for _, t in ipairs(guideTabs) do
             if t[4] then jobs[#jobs + 1] = { t[1], t[4] } end
         end
-        config.funcs.prefetchImgs(jobs, 6)
+        config.funcs.prefetchImgs(jobs, 20)
     end
     local thumbH = 80
     do
@@ -40635,8 +41008,12 @@ InfoTab:Space()
         Title = "Gravel (13/12/2026)",
         Desc = "we moved in n' rearranged the furniture.. and then cleaned it up too much :p\nAdded: Home, Runtime, HUD, Config, Farm & Server Tabs\nMerged: SilentAim (HB) & (HK) into one SilentAim Tab\nAdded: CFrameCam Aim Method to SilentAimTab\nAdded: Guidelines & Updatelog pinning in the InfoTab\nFixed: Client Antikick in the MainTab (it didn't work b4)\nAdded: new ascii backdrops in the hudtab in UI Animation drop-down :3\nUpdated: The devtab console\nAdded: Skeleton & Chams ESP\nAdded: Executor & Game Compatibility checks\nAdded: Panic button ('End')\nAdded: Banish to MiscTab\nAdded: Detect Staffs & FakNet in ServerTab\nAdded: more Methods for Noclip, Flight, Walkspeed & Jump\nAdded: Task Manager\nFixed: pretty big lag fix ig idk\nAdded: Herobrine\nRemoved: Herobrine\n\nNote: i had forgot to keep track of my stuff being added.. so this is based of my memory and what i have in my txt file to keep track in things so uhh srry ig :p\n\nBugs Fixed: yes",
     })
+    UpdateLog:Paragraph({
+        Title = "Gravel (17/12/2026)",
+        Desc = "lowk idk\nFixed: Wallcheck cache lag\nFixed: reduce some tasks workload ig\nAdded: Rectculling in the RuntimeTab\nChanged: GetDescendants is now automatic from runtime\nAdded: Block Other Interactions in the MainTab\nAdded: Ignore Dead & Death Scoper in the MainTab\nChanged: Tabs Building mechanic against skips\nChanged: Skip now queues for gravel core stuff to load\nAdded: Jitter to SilentAimTab.. cuz y not\nAdded: Anchor Me in the Servertab\n\nBug Fixed: somewhere like... 6 to 7.... 6777",
+    })
     UpdateLog:Flush()
-end, true)
+end)
 config.state.tabsLanded = true
 config.lazyTabsState.prewarm()
 
@@ -40644,7 +41021,7 @@ end
 --tsu
 --[[
     UpdateLog:Paragraph({
-        Title = "Gravel (DD/11/2026)",
+        Title = "Gravel (DD/12/2026)",
         Desc = "",
     })
 ]]
@@ -41723,7 +42100,7 @@ config.funcs.task_("hitboxUpdaterLoop", function()
                     local key, model = entry.key, entry.model
                     if not config.hitboxEnabled then break end
                     local hum = model:FindFirstChildOfClass("Humanoid")
-                    if not hum or hum.Health <= 0 then
+                    if not hum or not config.funcs.hAlive(hum) then
                         if config.hitboxExpandedParts[key] then
                             pcall(config.funcs.restoreTorso, key)
                         end
