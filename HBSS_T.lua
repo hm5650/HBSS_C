@@ -1,3 +1,11 @@
+if type(getgenv) ~= "function" or type(loadstring) ~= "function" then
+    warn("[Gravel]: ur executor is missing getgenv/loadstring so gravel cant run at all :(")
+    return
+end
+if getgenv().Graaaaaaaaaaaaaaaaaaaaaaavel_ then
+    return
+end
+
 --me wants 2 choose dat a 1
 local TweenService = game:GetService("TweenService")
 local CoreGui = game:GetService("CoreGui")
