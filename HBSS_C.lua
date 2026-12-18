@@ -3576,6 +3576,7 @@ for k, v in pairs({
     loaderMaxSec = 45,
     fovMode = "Fixed",
     fovBlockInteractions = true,
+    touchCursor = false,
     fovCalcRate = 0.5,
     fovX = 0,
     fovY = 0,
@@ -9050,6 +9051,7 @@ do
         { "fovCalcRate", def = 0.5, ok = function(v) return type(v) == "number" end },
         { "fovMode", ok = function(v) return v == "Fixed" or v == "Cursor" or v == "Touch" end },
         { "fovBlockInteractions", def = true, ok = function(v) return type(v) == "boolean" end },
+        { "touchCursor", def = false, ok = function(v) return type(v) == "boolean" end },
         "fovX", "fovY"
     )
 
@@ -13269,7 +13271,7 @@ config.getFovCenter = function(viewport)
 end
 config.fovTree.visible = function()
     local v = {}
-    local sa2 = config.SA2_Enabled and config.SA2_FovVisible and not config.SA2_ThreeSixtyMode
+    local sa2 = config.SA2_Enabled and config.SA2_FovVisible
     v.sa2 = sa2 and true or false
     local ab = config.aimbotFOVRing
     v.aim = (ab and ab.RingFrame and ab.RingFrame.Visible) and true or false
@@ -13313,12 +13315,121 @@ config.fovTree.step = function(dt)
     end
     return true
 end
+config.fovShape = { arm = 6, gap = 3, size = 15 }
+config.fovShape.radius = function(name)
+    if name == "aim" then return tonumber(config.aimbotFOVSize) or 0 end
+    if name == "tbot" then return tonumber(config.tbot and config.tbot.fovRadius) or 0 end
+    return tonumber(config.SA2_FovRadius) or 0
+end
+config.fovShape.is360 = function(name)
+    if name == "aim" then return config.aimbot360Enabled == true end
+    if name == "tbot" then return config.tbot ~= nil and config.tbot.threeSixty == true end
+    return config.SA2_ThreeSixtyMode == true
+end
+config.fovShape.isFull = function(name)
+    return config.fovShape.radius(name) <= 0 or config.fovShape.is360(name)
+end
+config.fovShape.attach = function(ring)
+    local F = config.fovShape
+    if ring.Cross or not ring.RingFrame then return ring end
+    local cross = Instance.new("Frame")
+    cross.Name = config.rngifynames.instname("fov_cross")
+    cross.BackgroundTransparency = 1
+    cross.BorderSizePixel = 0
+    cross.Size = UDim2.fromOffset(F.size, F.size)
+    cross.Visible = false
+    cross.Parent = ring.RingFrame
+    local mid, far = F.arm + F.gap // 2, F.arm + F.gap
+    local defs = {
+        { 0, mid, F.arm, 1 },
+        { far, mid, F.arm, 1 },
+        { mid, 0, 1, F.arm },
+        { mid, far, 1, F.arm },
+    }
+    local arms = {}
+    for i, d in ipairs(defs) do
+        local a = Instance.new("Frame")
+        a.Name = config.rngifynames.instname("fov_cross_arm")
+        a.BorderSizePixel = 0
+        a.BackgroundColor3 = Color3.new(0, 0, 0)
+        a.Position = UDim2.fromOffset(d[1], d[2])
+        a.Size = UDim2.fromOffset(d[3], d[4])
+        a.Parent = cross
+        arms[i] = a
+    end
+    ring.Cross, ring.CrossArms = cross, arms
+    return ring
+end
+config.fovShape.layout = function(ring, name, c)
+    local frame, stroke = ring and ring.RingFrame, ring and ring.RingStroke
+    if not frame or not stroke then return end
+    local F = config.fovShape
+    local cam = excusemesir.Workspace.CurrentCamera
+    local vp = cam and cam.ViewportSize or Vector2.zero
+    local L = ring.L
+    if not L then L = {}; ring.L = L end
+    local r = F.radius(name)
+    local t60 = F.is360(name)
+    local full = (r <= 0 or t60) and vp.X > 0 and vp.Y > 0
+    if stroke.Enabled == t60 then stroke.Enabled = not t60 end
+    local m = math.ceil(stroke.Thickness or 1)
+    if full then
+        local vx, vy = config.snapPx(vp.X), config.snapPx(vp.Y)
+        if L.full ~= true or L.vx ~= vx or L.vy ~= vy or L.m ~= m then
+            L.full, L.vx, L.vy, L.m = true, vx, vy, m
+            frame.AnchorPoint = Vector2.zero
+            frame.Position = UDim2.fromOffset(m, m)
+            frame.Size = UDim2.fromOffset(vx - m * 2, vy - m * 2)
+            if ring.RingCorner then ring.RingCorner.CornerRadius = UDim.new(0, 0) end
+        end
+    else
+        c = c or config.getFovCenter(vp)
+        if L.full ~= false or L.r ~= r or L.cx ~= c.X or L.cy ~= c.Y then
+            if L.full ~= false then
+                frame.AnchorPoint = Vector2.new(0.5, 0.5)
+                if ring.RingCorner then ring.RingCorner.CornerRadius = UDim.new(1, 0) end
+            end
+            L.full, L.r, L.cx, L.cy = false, r, c.X, c.Y
+            frame.Position = UDim2.fromOffset(c.X, c.Y)
+            frame.Size = UDim2.fromOffset(r * 2, r * 2)
+        end
+    end
+    local cross = ring.Cross
+    if not cross then return end
+    local mode = config.fovEffectiveMode()
+    local show = full and (mode == "Cursor" or mode == "Touch")
+    if L.cross ~= show then
+        L.cross = show
+        cross.Visible = show
+    end
+    if not show then return end
+    local cc = config.getFovCenter(vp)
+    local h = F.size // 2
+    local px, py = cc.X - m - h, cc.Y - m - h
+    if L.px ~= px or L.py ~= py then
+        L.px, L.py = px, py
+        cross.Position = UDim2.fromOffset(px, py)
+    end
+    local col, tr = stroke.Color, stroke.Transparency
+    if L.col ~= col or L.tr ~= tr then
+        L.col, L.tr = col, tr
+        for _, a in ipairs(ring.CrossArms) do
+            a.BackgroundColor3 = col
+            a.BackgroundTransparency = tr
+        end
+    end
+end
 config.setFovRingPos = function(frame, name)
     if not frame then return end
+    local ring = (name == "aim" and config.aimbotFOVRing) or (name == "tbot" and config.tbot and config.tbot.fovCircle) or nil
     local c = name and config.fovTree.pos[name]
     if not c then
         local cam = excusemesir.Workspace.CurrentCamera
         c = config.getFovCenter(cam and cam.ViewportSize or Vector2.new(0, 0))
+    end
+    if ring and ring.RingFrame == frame then
+        config.fovShape.layout(ring, name, c)
+        return
     end
     local want = UDim2.fromOffset(c.X, c.Y)
     if frame.Position ~= want then frame.Position = want end
@@ -13348,14 +13459,51 @@ end
 config.touchFov.bat = function(vx, vy, full)
     return false
 end
+config.touchFov.avoid = function(vx, vy)
+    local tf = config.touchFov
+    local inset = tf.inset()
+    local px, py = vx - inset.X, vy - inset.Y
+    local cam = excusemesir.Workspace.CurrentCamera
+    local vp = cam and cam.ViewportSize or Vector2.new(1, 1)
+    local limit = vp.X * vp.Y * 0.4
+    local function check(list)
+        for _, o in ipairs(list) do
+            if o:IsA("GuiButton") or (o.Active and o.AbsoluteSize.X * o.AbsoluteSize.Y < limit) then
+                if tf.hitObj(o, vx, vy, 4) then return true end
+            end
+        end
+        return false
+    end
+    local lp = excusemesir.Players.LocalPlayer
+    local pg = lp and lp:FindFirstChildOfClass("PlayerGui")
+    for _, root in ipairs({ pg or false, excusemesir.CoreGui }) do
+        if root then
+            local ok, a = pcall(root.GetGuiObjectsAtPosition, root, px, py)
+            if ok and check(a) then return true end
+            if inset.Y > 0 or inset.X > 0 then
+                local ok2, b = pcall(root.GetGuiObjectsAtPosition, root, vx, vy)
+                if ok2 and check(b) then return true end
+            end
+        end
+    end
+    local tg = pg and pg:FindFirstChild("TouchGui")
+    local tcf = tg and tg.Enabled and tg:FindFirstChild("TouchControlFrame")
+    if tcf and tcf.Visible then
+        for _, n in ipairs({ "ThumbstickFrame", "DynamicThumbstickFrame", "JumpButton" }) do
+            local o = tcf:FindFirstChild(n)
+            if o and o.Visible and tf.hitObj(o, vx, vy, tf.blockPad) then return true end
+        end
+    end
+    return false
+end
 config.touchFov.grabRadius = function()
     local tf = config.touchFov
     local r = 0
-    local function chk(f)
-        if f and f.Visible then r = math.max(r, f.AbsoluteSize.X / 2) end
+    local function chk(f, name)
+        if f and f.Visible and not config.fovShape.isFull(name) then r = math.max(r, f.AbsoluteSize.X / 2) end
     end
-    chk(config.aimbotFOVRing and config.aimbotFOVRing.RingFrame)
-    chk(config.tbot and config.tbot.fovCircle and config.tbot.fovCircle.RingFrame)
+    chk(config.aimbotFOVRing and config.aimbotFOVRing.RingFrame, "aim")
+    chk(config.tbot and config.tbot.fovCircle and config.tbot.fovCircle.RingFrame, "tbot")
     if config.SA2_Enabled and config.SA2_FovVisible then r = math.max(r, config.SA2_FovRadius or 0) end
     return math.max(r, tf.grabMin)
 end
@@ -13384,6 +13532,13 @@ config.touchFov.handler = function(_, state, input)
         if not cam then return pass end
         local inset = tf.inset()
         local finger = Vector2.new(input.Position.X + inset.X, input.Position.Y + inset.Y)
+        if config.touchCursor then
+            if tf.avoid(finger.X, finger.Y) then return pass end
+            tf.touch = input
+            tf.grab = Vector2.zero
+            tf.setPos(finger)
+            return sink
+        end
         local c = config.getFovCenter(cam.ViewportSize)
         if (finger - c).Magnitude > tf.grabRadius() then return pass end
         if tf.bat(finger.X, finger.Y, true) then return pass end
@@ -15211,12 +15366,12 @@ function config.funcs.applyConfigData(cfg, saveName, isImport)
     end)
     pcall(function()
         if config.aimbotFOVRing and config.aimbotFOVRing.RingFrame then
-            config.aimbotFOVRing.RingFrame.Size = UDim2.new(0, config.aimbotFOVSize * 2, 0, config.aimbotFOVSize * 2)
-            if config.aimbotEnabled and not config.aimbot360Enabled then
+            if config.aimbotEnabled then
                 config.aimbotFOVRing.RingFrame.Visible = true
             else
                 config.aimbotFOVRing.RingFrame.Visible = false
             end
+            config.setFovRingPos(config.aimbotFOVRing.RingFrame, "aim")
         end
     end)
     pcall(function()
@@ -16919,6 +17074,7 @@ local function GetClosestPlayer()
     local currentTime = tick()
     local useFOV = not config.SA2_ThreeSixtyMode
     local fovRadiusSq = config.SA2_FovRadius * config.SA2_FovRadius
+    local fullFov = (config.SA2_FovRadius or 0) <= 0
     local bestTarget = nil
     local bestScore = nil
     local seenTargets = config.varibz.sa2Seen
@@ -17081,7 +17237,7 @@ local function GetClosestPlayer()
                                     local distX = screenPos.X - center.X
                                     local distY = screenPos.Y - center.Y
                                     screenDist = distX * distX + distY * distY
-                                    inFOV = screenDist <= fovRadiusSq
+                                    inFOV = fullFov or screenDist <= fovRadiusSq
                                 end
                             else
                                 inFOV = true
@@ -17928,12 +18084,13 @@ UIStroke.Color = config.SA2_FovColor
 UIStroke.Thickness = 1
 UIStroke.Transparency = 1 - config.SA2_FovTransparency
 UIStroke.Parent = CircleFrame
+config.varibz.sa2Ring = config.fovShape.attach({ RingFrame = CircleFrame, RingStroke = UIStroke, RingCorner = UICorner })
 
 config.funcs.HB("sa2FovCircle", 0, function()
     if config.varibz.respawnLock then
         return
     end
-    if config.SA2_Enabled and config.SA2_FovVisible and not config.SA2_ThreeSixtyMode then
+    if config.SA2_Enabled and config.SA2_FovVisible then
         local viewportSize = Camera.ViewportSize
         if viewportSize.X == 0 then return end
         local screenCenter = config.fovTree.pos.sa2 or config.getFovCenter(viewportSize)
@@ -17946,15 +18103,6 @@ config.funcs.HB("sa2FovCircle", 0, function()
             CircleFrame.Visible = true
             st.vis = true
         end
-        local cx, cy, r = screenCenter.X, screenCenter.Y, config.snapPx(config.SA2_FovRadius or 0)
-        if cx ~= st.cx or cy ~= st.cy then
-            CircleFrame.Position = UDim2.new(0, cx, 0, cy)
-            st.cx, st.cy = cx, cy
-        end
-        if r ~= st.r then
-            CircleFrame.Size = UDim2.new(0, r * 2, 0, r * 2)
-            st.r = r
-        end
         local locked = folkenstein______ ~= nil or tick() < (config.varibz.sa2LockUntil or 0)
         local targetColor = locked and config.SA2_FovColourTarget or config.SA2_FovColor
         if targetColor ~= st.col then
@@ -17966,6 +18114,7 @@ config.funcs.HB("sa2FovCircle", 0, function()
             UIStroke.Transparency = tr
             st.tr = tr
         end
+        config.fovShape.layout(config.varibz.sa2Ring, "sa2", screenCenter)
     else
         local st = config.varibz.sa2fov
         if not st or st.vis ~= false then
@@ -22560,7 +22709,7 @@ function E.setChams(v)
 end
 function updateESPColors()
     local ring = config.aimbotFOVRing
-    if ring and ring.RingStroke and config.aimbotEnabled and not config.aimbot360Enabled then
+    if ring and ring.RingStroke and config.aimbotEnabled then
         if config.aimbotCurrentTarget then
             ring.RingStroke.Color = config.aimbotFOVTargetColor or Color3.fromRGB(255, 255, 0)
         else
@@ -23662,7 +23811,7 @@ function config.funcs.aimbotUpdate()
                 local fovRadius = config.aimbotFOVSize
                 local centerSq = fovRadius * fovRadius
                 
-                if distPxSq <= centerSq then
+                if fovRadius <= 0 or distPxSq <= centerSq then
                     if config.aimbotWallCheck then
                         local isVisible = aimbotWallCheck(aimPosV, cameraPos)
                         if not isVisible then continue end
@@ -23821,9 +23970,8 @@ function config.funcs.aimbotfov()
     ringFrame.Name = config.rngifynames.instname("sa2_ring_frame")
     ringFrame.AnchorPoint = Vector2.new(0.5, 0.5)
     ringFrame.Size = UDim2.new(0, config.aimbotFOVSize * 2, 0, config.aimbotFOVSize * 2)
-    config.setFovRingPos(ringFrame)
     ringFrame.BackgroundTransparency = 1
-    ringFrame.Visible = config.aimbotEnabled and not config.aimbot360Enabled
+    ringFrame.Visible = config.aimbotEnabled
     ringFrame.Parent = screenGui
     
     local ringCorner = Instance.new("UICorner")
@@ -23840,8 +23988,11 @@ function config.funcs.aimbotfov()
     config.aimbotFOVRing = {
         ScreenGui = screenGui,
         RingFrame = ringFrame,
-        RingStroke = ringStroke
+        RingStroke = ringStroke,
+        RingCorner = ringCorner
     }
+    config.fovShape.attach(config.aimbotFOVRing)
+    config.setFovRingPos(ringFrame, "aim")
     
     return config.aimbotFOVRing
 end
@@ -23859,11 +24010,7 @@ end
 
 function config.funcs.updateAimbotFOVRing()
     if config.aimbotFOVRing and config.aimbotFOVRing.RingFrame then
-        if config.aimbot360Enabled and config.aimbotEnabled then
-            config.aimbotFOVRing.RingFrame.Visible = false
-        elseif config.aimbotEnabled then
-            config.aimbotFOVRing.RingFrame.Size = UDim2.new(0, config.aimbotFOVSize * 2, 0, config.aimbotFOVSize * 2)
-            config.setFovRingPos(config.aimbotFOVRing.RingFrame)
+        if config.aimbotEnabled then
             config.aimbotFOVRing.RingFrame.Visible = true
             if config.aimbotCurrentTarget then
                 config.aimbotFOVRing.RingStroke.Color = config.aimbotFOVTargetColor or Color3.fromRGB(255, 255, 0)
@@ -23871,6 +24018,7 @@ function config.funcs.updateAimbotFOVRing()
                 config.aimbotFOVRing.RingStroke.Color = config.aimbotFOVColor or Color3.new(0, 0, 0)
             end
             config.funcs.applyAimbotFovTrans()
+            config.setFovRingPos(config.aimbotFOVRing.RingFrame, "aim")
         else
             config.aimbotFOVRing.RingFrame.Visible = false
         end
@@ -24058,7 +24206,7 @@ local function triggerBotUpdate()
                                             local ang = math.acos(math.clamp(camera.CFrame.LookVector:Dot(toT), -1, 1))
                                             distSq = (ang * 1000) ^ 2
                                         end
-                                        if is360 or distSq <= fovRadiusSq then
+                                        if is360 or fovRadius <= 0 or distSq <= fovRadiusSq then
                                             local passWall = true
                                             if config.tbot.wallCheck then
                                                 local origin = camera.CFrame.Position
@@ -24220,9 +24368,8 @@ local function createTriggerBotFOV()
     ringFrame.Name = config.rngifynames.instname("tbot_fov_ring")
     ringFrame.AnchorPoint = Vector2.new(0.5, 0.5)
     ringFrame.Size = UDim2.new(0, config.tbot.fovRadius * 2, 0, config.tbot.fovRadius * 2)
-    config.setFovRingPos(ringFrame)
     ringFrame.BackgroundTransparency = 1
-    ringFrame.Visible = config.tbot.enabled and config.tbot.fovVisible and not config.tbot.threeSixty
+    ringFrame.Visible = config.tbot.enabled and config.tbot.fovVisible
     ringFrame.Parent = screenGui
     
     local ringCorner = Instance.new("UICorner")
@@ -24239,8 +24386,11 @@ local function createTriggerBotFOV()
     config.tbot.fovCircle = {
         ScreenGui = screenGui,
         RingFrame = ringFrame,
-        RingStroke = ringStroke
+        RingStroke = ringStroke,
+        RingCorner = ringCorner
     }
+    config.fovShape.attach(config.tbot.fovCircle)
+    config.setFovRingPos(ringFrame, "tbot")
     
     return config.tbot.fovCircle
 end
@@ -24248,11 +24398,10 @@ end
 
 function config.funcs.updateTriggerBotFOV()
     if config.tbot.fovCircle and config.tbot.fovCircle.RingFrame then
-        config.tbot.fovCircle.RingFrame.Size = UDim2.new(0, config.tbot.fovRadius * 2, 0, config.tbot.fovRadius * 2)
-        config.setFovRingPos(config.tbot.fovCircle.RingFrame)
-        config.tbot.fovCircle.RingFrame.Visible = config.tbot.enabled and config.tbot.fovVisible and not config.tbot.threeSixty
+        config.tbot.fovCircle.RingFrame.Visible = config.tbot.enabled and config.tbot.fovVisible
         config.tbot.fovCircle.RingStroke.Color = config.tbot.fovColor
         config.funcs.applyTbotFovTrans()
+        config.setFovRingPos(config.tbot.fovCircle.RingFrame, "tbot")
     end
 end
 
@@ -25619,7 +25768,7 @@ function config.funcs.CreateQT()
     }
     updateContainerLayout()
     if config.aimbotFOVRing and config.aimbotFOVRing.RingFrame then
-        config.aimbotFOVRing.RingFrame.Visible = config.aimbotEnabled and not config.aimbot360Enabled
+        config.aimbotFOVRing.RingFrame.Visible = config.aimbotEnabled
     end
 end
 
@@ -25722,6 +25871,8 @@ function config.funcs.onRenderStep()
     local viewportSize = camera.ViewportSize
     local center = config.getFovCenter(viewportSize)
     local radiusPx = config.SA2_FovRadius or 100
+    local fullFov = radiusPx <= 0
+    local sizePx = fullFov and (viewportSize.Magnitude / 2) or radiusPx
     local memoRef = config.varibz._allTargetsMemo
     if memoRef and config.varibz.candidates == memoRef.list then config.varibz.candidates = {} end
     table.clear(config.varibz.candidates)
@@ -25796,10 +25947,10 @@ function config.funcs.onRenderStep()
                         screenPos = screenVec,
                         screenPos3 = screenPos3,
                         humanoid = humanoid,
-                        inFOV = distPx <= radiusPx
+                        inFOV = fullFov or distPx <= radiusPx
                     })
                     
-                    if distPx <= radiusPx then
+                    if fullFov or distPx <= radiusPx then
                         local targetPos = bodyPart.Position
                         if config.funcs.wallCheck(targetPos, camPos) then
                             table.insert(config.varibz.candidates, {
@@ -25884,13 +26035,13 @@ function config.funcs.onRenderStep()
         local vFovDeg = cam.FieldOfView
         local vFovRad = math.rad(vFovDeg)
         local halfVFov = vFovRad / 2
-        local alpha = (screenRadius / (H / 2)) * halfVFov
+        local alpha = math.min((screenRadius / (H / 2)) * halfVFov, math.rad(80))
         local worldHalf = worldDist * math.tan(alpha)
         local worldFull = worldHalf * 2
         return math.max(0.01, worldFull)
     end
     if best and config.funcs.plralive(best.player) then
-        local diameter = calculateDiameter(best.worldDist, radiusPx, camera)
+        local diameter = calculateDiameter(best.worldDist, sizePx, camera)
         diameter = math.max(0.01, diameter)
         local localChar = localPlayer.Character
         local targetChar = config.funcs.getTargetCharacter(best.player)
@@ -25967,7 +26118,7 @@ function config.funcs.onRenderStep()
     if config.Priority.hasSeen(config.silentGetTarget) then
         for _, target in ipairs(config.targetSeenTargets or {}) do
             if target.player ~= (best and best.player) and config.funcs.plralive(target.player) then
-                local diameter = calculateDiameter(target.worldDist, radiusPx, camera)
+                local diameter = calculateDiameter(target.worldDist, sizePx, camera)
                 diameter = math.max(0.01, diameter)
                 config.funcs.applySizeToPart(target.player, diameter, target.part)
             end
@@ -29682,6 +29833,15 @@ config.varibz.fovModeDropdown = MainTab:Dropdown({
 })
 
 MainTab:Toggle({
+    Title = "↳ Touch Cursor",
+    Desc = "available 4 touch mode.. the fov follows ur finger like a cursor and wouldn't interfere with other GUIs :p",
+    Value = config.touchCursor == true,
+    Callback = function(v)
+        config.touchCursor = v and true or false
+    end
+})
+
+MainTab:Toggle({
     Title = "↳ Block Other Interactions",
     Desc = "available 4 touch mode.. basically let's you interact stuff in the game without it consuming your touchys :T",
     Value = config.fovBlockInteractions ~= false,
@@ -32977,7 +33137,7 @@ lazyTab(AimbotTab, "Aimbot", function()
     })
     
     AimbotTab:Toggle({
-        Title = "↳ 360 Aimbot",
+        Title = "↳ 360 Mode",
         Desc = "i have eyes on everyone",
         Value = config.aimbot360Enabled or false,
         Bind = function() return config.aimbot360Enabled end,
@@ -33074,11 +33234,11 @@ AimbotTab:Slider({
 })
     AimbotTab:Slider({
         Title = "↳ FOV Radius",
-        Desc = "eyesight",
+        Desc = "eyesight\n\n0 = screen fov",
         IsTextbox = true,
         Step = 10,
         Value = {
-            Min = 1,
+            Min = 0,
             Max = 500,
             Default = config.aimbotFOVSize or 70
         },
@@ -33192,11 +33352,11 @@ lazyTab(TBotTab, "TBot", function()
 
     TBotTab:Slider({
         Title = "↳ FOV Radius",
-        Desc = "eyesight",
+        Desc = "eyesight\n\n0 = screen fov",
         IsTextbox = true,
         Step = 5,
         Value = {
-            Min = 10,
+            Min = 0,
             Max = 500,
             Default = config.tbot.fovRadius or 10
         },
@@ -33648,7 +33808,7 @@ SilentAimTab:Slider({
     
     SilentAimTab:Slider({
         Title = "↳ FOV Radius",
-        Desc = "eyesight\n\n''Hitbox'' Aim Method sizes the hitbox to this radius",
+        Desc = "eyesight\n\n0 = screen fov\n\n''Hitbox'' Aim Method sizes the hitbox to this radius",
         IsTextbox = true,
         Step = 10,
         Value = {
