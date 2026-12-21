@@ -4133,7 +4133,7 @@ for k, v in pairs({
         GuideNotes = {
             ["Client AntiKick"] = "blocks the game's local scripts from kicking you (hooks Player:Kick). needs an executor that can hook functions. kicks sent by the server itself can't be stopped",
             ["TeamTarget"] = "who counts as a target for every feature. pick several: Enemies = other teams, Teams = your own team, both = everyone with teams. All = everyone and Specific Team = only the teams picked below replace Enemies/Teams (picking them deselects those two)",
-            ["Ignore Teammates"] = "skips your own team for every feature except ESP, so you can have ESP on teams without aimbot/silent aim/hitbox/etc touching them",
+            ["Ignore Teammates"] = "skips your own team for every feature except ESP (picking All in TeamTarget overrides this), so you can have ESP on teams without aimbot/silent aim/hitbox/etc touching them",
             ["Target Specific Teams"] = "pick the exact teams to target. only used while TeamTarget is Specific Team. the list refreshes itself when teams change",
             ["TargetType"] = "what gets targeted: Players, NPCs or both. NPCs are only scanned while NPCs is picked, so leaving it on Players saves performance",
             ["GetTarget"] = "which target gets picked first. you can combine several\nClosest, Farthest, Highest Health, Lowest Health %, Closest To Crosshair (the FOV circle's center), Aim At You, Holding Tool, TargetSeen, Stick To Target",
@@ -11704,7 +11704,7 @@ end
 function config.funcs.effTeamMode()
     local m = config.masterTeamTarget or "Enemies"
     if config.ignoreTeammates then
-        if m == "All" then return "Enemies" end
+        if m == "All" then return config.masterTeamBoth and "Enemies" or "All" end
         if m == "Teams" then return "None" end
     end
     return m
@@ -35456,11 +35456,12 @@ do
             local foundF, supported = S.focusScan()
             local found, tables = foundF, 0
             local gcGap = os.clock() - S.lastGc
-            if mode == "Everything" and (manual or gcGap >= (tonumber(GM.deep.gcGap) or 120)) then
+            local due = manual or gcGap >= math.max(tonumber(GM.deep.interval) or 5, 2) - 0.5
+            if mode == "Everything" and due then
                 S.lastGc = os.clock()
                 local f2, t2 = S.gcScan(0)
                 found, tables = found + f2, t2
-            elseif manual and (not supported or foundF == 0) and S.refTotal == 0 and gcGap >= 0 then
+            elseif mode ~= "Everything" and due and (not supported or foundF == 0) and S.refTotal == 0 then
                 S.lastGc = os.clock()
                 local f2, t2 = S.gcScan(1)
                 found, tables = found + f2, t2
@@ -36079,7 +36080,7 @@ do
 
         GunModsTab:Button({
             Title = "↳ Forget Saved Guns",
-            Desc = "deletes the guns gravel remembered (saved in ur config), they get found again next scan :1",
+            Desc = "deletes the guns gravel remembered, they get found again next scan :1",
             Icon = "trash-2",
             Callback = function()
                 S.clearSavedGuns()
@@ -36100,7 +36101,7 @@ do
 
         S.ui.d_interval = GunModsTab:Slider({
             Title = "↳ Auto Scan Interval",
-            Desc = "seconds between auto deepscans :3\n(min 2s, works in Everything mode too)",
+            Desc = "seconds between auto deepscans :3",
             IsTextbox = true,
             Step = 0.5,
             Suffix = "s",
