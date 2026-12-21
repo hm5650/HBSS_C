@@ -17,7 +17,7 @@ print([[
                                        +###+   +#######+.          
                                      +###+.  +###+. ..             
                                    +###+.  +###+-                  
-                                 n+###+    ####-                    
+                                 +###+    ####-                    
                                +###+.   ####-                      
                   +##+       +###+-   +###+                        
                 +######+    ####-   +###+.                         
@@ -39,7 +39,9 @@ print([[
 
            “reviewers when they see this script, they'll go: 'CTRL+F'” 
                                            
-                                    - Gpssickle         (also is this shovel ASCII art peak :o)
+                                    - Gpssickle
+                                                                                            
+                                                    (also is this shovel ASCII art peak :o)
 ]])
 do
 --[[
@@ -56,8 +58,8 @@ getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ = "_C" --type '_C' for da testing 
 
 -- build count
 do
-    local Index = 48
-    local Index_C = 48
+    local Index = 49
+    local Index_C = 49
     pcall(function() getgenv().__gcc_build = {Index, Index_C} end)
     pcall(function()
         if not (writefile and isfile and readfile) then return end
@@ -953,7 +955,7 @@ local Gloader = (function()
             Text = mode == "fast"
                 and "Changes gravel's work schedule for this loader to Chunks instead of Slices/Batching\nmight LAG!1! while loading :p"
                 or (notReady
-                    and "u need to wait till the main stuff loaded first\nqueue it and ill skip by myself once its ready :p"
+                    and "u need to wait till the main stuff loaded first\nqueue it and ill skip by myself once its ready (or if it gets stuck) :p"
                     or "skipping this might cause hitches/lag-spikes while using the script or maybe it's the other way around, idk lmfao"),
             ZIndex = 602, TextTransparency = 1,
         }, box)
@@ -1400,8 +1402,19 @@ local Gloader = (function()
             closeConfirm()
             skipBtn.Text = "[ queued ]"
             task.spawn(function()
+                local qT0 = clock()
+                local maxWait = tonumber(config and config.loaderQueueTimeout) or 12
                 while alive() and L.active and not L.skipped and not L.ending
                     and not skipReady() do
+                    if clock() - qT0 >= maxWait then
+                        L.skipForced = true
+                        pcall(function()
+                            if config and config.funcs and config.funcs.Grint then
+                                config.funcs.Grint("Loader", "core stalled, queued skip bypassed it after " .. maxWait .. "s")
+                            end
+                        end)
+                        break
+                    end
                     task.wait(0.05)
                 end
                 L.skipGo = true
@@ -3711,6 +3724,9 @@ for k, v in pairs({
     perfSpikeNotify = false,
     gtMaxGames = 24,
     perfAdjustFeats = true,
+    perfTuneInternals = true,
+    frameBudgetMs = 4,
+    preloadQuietOnly = true,
     perfMemory = true,
     perfTrace = true,
     loadGov = true,
@@ -3778,6 +3794,7 @@ for k, v in pairs({
     antiAimOrbitHeight = 0,
     masterTeamTarget = "Enemies",
     specificTeamTarget = false,
+    ignoreTeammates = true,
     targetedTeams = {},
     autoFarmEnabled = false,
     autoFarmDistance = 10,
@@ -4115,7 +4132,8 @@ for k, v in pairs({
         guide = {},
         GuideNotes = {
             ["Client AntiKick"] = "blocks the game's local scripts from kicking you (hooks Player:Kick). needs an executor that can hook functions. kicks sent by the server itself can't be stopped",
-            ["TeamTarget"] = "who counts as a target for every feature\nEnemies = other teams, Teams = your own team, All = everyone, Specific Team = only the teams picked below",
+            ["TeamTarget"] = "who counts as a target for every feature. pick several: Enemies = other teams, Teams = your own team, both = everyone with teams. All = everyone and Specific Team = only the teams picked below replace Enemies/Teams (picking them deselects those two)",
+            ["Ignore Teammates"] = "skips your own team for every feature except ESP, so you can have ESP on teams without aimbot/silent aim/hitbox/etc touching them",
             ["Target Specific Teams"] = "pick the exact teams to target. only used while TeamTarget is Specific Team. the list refreshes itself when teams change",
             ["TargetType"] = "what gets targeted: Players, NPCs or both. NPCs are only scanned while NPCs is picked, so leaving it on Players saves performance",
             ["GetTarget"] = "which target gets picked first. you can combine several\nClosest, Farthest, Highest Health, Lowest Health %, Closest To Crosshair (the FOV circle's center), Aim At You, Holding Tool, TargetSeen, Stick To Target",
@@ -4184,7 +4202,9 @@ for k, v in pairs({
             ["Paragraph Refresh Rate"] = "how fast the live lists and status paragraphs (teams, blacklist, saves, server status, dev stats...) refresh. 1 = normal, higher = snappier, lower = lighter",
             ["Clean What"] = "pick what the cleaner drops: Targets (locked/seen targets, resets lock-on), Friends (left players), Aim Caches (stale silent aim data), Lists & Walls (dead npc/scope entries), Dead Entries (leftover per-target data). everything except Targets only prunes dead entries, live caches are reused",
             ["Clean At Memory"] = "also clean the moment Gravel's memory use passes this many MB, no matter the timer. 0 = off",
-            ["GC Step"] = "how much garbage collection work each cleanup does. 0 = none, higher = frees more memory but costs a tiny hitch",
+            ["Frame Budget"] = "how many milliseconds per frame gravel lets its own background work (nearby scanner, ascii backdrop, tab preloading, timed tasks) use in total. they all share it now, so they can't pile up in one frame. lower = smoother but background stuff finishes slower, 4 is the default",
+            ["GC Goal"] = "how far the lua heap can grow before the next garbage collection starts, in % (the game default is 200). 0 = leave it alone. 250-400 makes collections rarer so lag spikes happen less often, but the game uses more memory. only works if your executor allows it",
+            ["GC Step"] = "how much garbage collection work each cleanup does. 1 = default, 0 = none. 0-2 keeps lag spikes tame, bigger numbers can make the collector finish a whole cycle in one frame, which is a lag spike every cleanup (about every 10s), so only raise it if memory keeps growing",
             ["Clean Cache Now"] = "runs one cleanup right now with the current Clean What picks",
             ["Save Name"] = "type a name for a new save. blank = a name made from the game's name (XXXX), numbered if it already exists",
             ["Save Selector"] = "the save Load, Overwrite, Delete and the autoload buttons work on",
@@ -4503,6 +4523,57 @@ for k, v in pairs({
             ["Gallery"] = "opens the art gallery in the image viewer",
             ["plz enlighten me!!!!!"] = "ok.. you clicked the guideliner and this is me, hi I'm Ryan and below me is another Ryan and my life is not that crazy",
             ["copy da README.md"] = "so like I'm telling me you the documentation in tab about documents and I'm documenting a file for documents",
+            ["Startup Hook Delay"] = "seconds gravel waits after loading before it installs its hooks (silent aim, anti kick etc). raise it if a game kicks you or breaks right after injecting, lower it if you want everything ready faster",
+            ["Touch Cursor"] = "touch mode only: the FOV circle follows your finger like a mouse cursor, and it doesn't block the game's own buttons and GUIs",
+            ["Calculation Rate"] = "how often the stacked FOV gets recalculated (0.5 - 1). lower = lighter on performance but the FOV can sway or lag behind, 1 = smoothest",
+            ["Reset FOV Pos"] = "puts the FOV circle back in the center of the screen",
+            ["Runtime Profile"] = "who tunes the runtime settings. Automatic = gravel picks levels, budgets and loading speed itself (default). Manual = you set every slider below. you can pick both",
+            ["Spike Detector"] = "watches for lag spikes and cpu spikes and counts them. the numbers show in the Runtime tab and the Dev console (Perf lines)",
+            ["Spike Notifications"] = "pops up a notification when a spike is detected (max one every 5 seconds). needs Spike Detector",
+            ["Tune Internals"] = "lets the performance monitor also slow gravel's own visuals (ascii backdrop, pill, triggerbot checks) when the game is heavy. off = only your features get tuned",
+            ["Max Games Remembered"] = "how many games Game Tracing keeps in memory. lower it to save memory, 0 = no limit",
+            ["Stop Idle Features"] = "while the runtime is Automatic, background tasks whose feature isn't turned on get paused so they don't cost anything",
+            ["Task Manager"] = "pick one or more of gravel's background tasks here, then use Stop Task / Slow Down / Resume All Tasks below on them",
+            ["Stop Task"] = "freezes every task selected in Task Manager until you turn this off or hit Resume All Tasks. a stopped task's feature won't update",
+            ["Slow Down"] = "runs every selected task 1 / N as often (1 = normal speed). saves cpu but the feature updates less smoothly",
+            ["Resume All Tasks"] = "puts every stopped or slowed task back to normal speed",
+            ["Force Level"] = "pins the performance monitor to one level (0 = lightest tuning, 3 = heaviest) instead of letting it decide. Auto = the monitor decides",
+            ["Level 1 Scale"] = "at level 1 background updates get slowed by this multiplier (2x = half as often)",
+            ["Level 2 Scale"] = "at level 2 background updates get slowed by this multiplier (2x = half as often)",
+            ["Level 3 Scale"] = "at level 3 background updates get slowed by this multiplier (2x = half as often)",
+            ["Level 1 Max Distance"] = "furthest distance in studs that ESP and targeting reach while the monitor is at level 1",
+            ["Level 2 Max Distance"] = "furthest distance in studs that ESP and targeting reach while the monitor is at level 2",
+            ["Level 3 Max Distance"] = "furthest distance in studs that ESP and targeting reach while the monitor is at level 3",
+            ["Level 1 Radius"] = "multiplier on feature radius at level 1 (0.5 = half the radius). smaller = cheaper",
+            ["Level 2 Radius"] = "multiplier on feature radius at level 2 (0.5 = half the radius). smaller = cheaper",
+            ["Level 3 Radius"] = "multiplier on feature radius at level 3 (0.5 = half the radius). smaller = cheaper",
+            ["GetDescendants Keep Warm"] = "seconds the nearby-parts scanner stays built after its last use. longer = features restart instantly but it holds memory, shorter = frees memory sooner",
+            ["Auto-skip"] = "skips the loading screen by itself as soon as the core is ready, so tab building is cut short. remaining tabs build when you open them (or preload in the background)",
+            ["Rectculling"] = "when a tab opens only the elements on screen get built and shown, the rest of the tab stays frozen until you scroll. big tabs open with way less lag",
+            ["Prewarm"] = "builds tabs while the loading screen is up (or right after it) so they open instantly later. costs loading time and memory",
+            ["Preloading"] = "builds the tabs you haven't opened yet in the background, one at a time, so they open instantly. uses memory and can cause small hitches while it builds",
+            ["Preload When Quiet"] = "background preloading only runs while the gravel window is open or you've been idle a few seconds, so it never hitches you mid game. off = preload anytime",
+            ["Preload Delay"] = "seconds gravel waits after loading before background preloading starts",
+            ["Preload Gap"] = "seconds of rest between two preloaded tabs. bigger = gentler but slower to finish",
+            ["Preload Slice"] = "max milliseconds of work per frame while preloading. lower = smoother game, slower preload",
+            ["Preload Items"] = "max elements built per frame while preloading. lower = smoother game, slower preload",
+            ["Open Tab Slice"] = "max milliseconds of work per frame when you open a tab that isn't built yet. higher = tab appears faster but can stutter",
+            ["Open Tab Items"] = "max elements built per frame when you open a tab that isn't built yet",
+            ["Prewarm Slice"] = "max milliseconds of work per frame while prewarming tabs",
+            ["Prewarm Items"] = "max elements built per frame while prewarming tabs",
+            ["Normal Load Slice"] = "max milliseconds of work per frame while the normal loading screen builds the UI",
+            ["Normal Load Items"] = "max elements built per frame during the normal loading screen",
+            ["Fast Load Chunk"] = "max milliseconds of work per chunk when you load fast ([ load fast ]). bigger = loads sooner but the screen can freeze for a moment",
+            ["Fast Load Items"] = "max elements built per chunk when you load fast. bigger = loads sooner but the screen can freeze for a moment",
+            ["Config::Save"] = "saves all your current settings to the config file right now",
+            ["Config::Reload"] = "throws away unsaved changes and loads your saved config again",
+            ["Config::Restart"] = "resets EVERYTHING back to default and saves it. can't be undone",
+            ["Forget Saved Guns"] = "deletes the guns gravel remembered (saved in your config). they get found again on the next scan",
+            ["Idle After"] = "how many seconds without any input (touch, mouse, keys) count as idle. features that wait for you to be idle use this",
+            ["Runtime Profiler"] = "shows which of gravel's tasks use the most time and make the most garbage (KB/s). handy for finding what causes lag. turn it off when you're done, it costs a little itself",
+            ["Reset Profiler"] = "clears the profiler numbers and starts a fresh measuring window",
+            ["Start Check"] = "gravel starts watching this game (errors, fps drops after turning features on, suspected crashes) and remembers what it learns",
+            ["Stop Check"] = "stops watching. what it already learned stays",
         },
         Imgs = {
             gallery = {
@@ -4612,6 +4683,7 @@ for k, v in pairs({
             ["main::gettarget"] = "◇",
             ["main::ignore forcefield"] = "◇",
             ["main::ignore friends"] = "◇",
+            ["main::ignore teammates"] = "◇",
             ["main::ignore no-collision"] = "◇",
             ["main::ignore thin"] = "◇",
             ["main::ignore translucent"] = "◇",
@@ -7696,7 +7768,8 @@ Attempt to index nil with 'idk' 'heylooo' is not a valid number of 'idk'
         hbinterval = 0.75,
         paraSpeed = 1,
         cleanerScope = { "Targets", "Friends", "Aim Caches", "Lists & Walls", "Dead Entries" },
-        cleanerGcSize = 4,
+        cleanerGcPace = 1,
+        gcGoal = 0,
         cleanerMemMb = 0,
         patcher = true,
         bhopConnection = nil,
@@ -7904,8 +7977,12 @@ do
         end
         local now = tick()
         local key = kind .. "|" .. tag .. "|" .. text
-        local clock = os.date("%H:%M:%S")
         local entry = dev.byKey[key]
+        if entry and now - entry.time < 0.2 then
+            entry.count = entry.count + 1
+            return
+        end
+        local clock = os.date("%H:%M:%S")
         if entry then
             entry.count = entry.count + 1
             entry.time = now
@@ -8139,7 +8216,7 @@ end
 end
 config.GlobalKeys = {
     Keybinds = true, KeybindsEnabled = true,
-    perfEnabled = true, perfTargetFps = true, perfCpu = true, perfSpikeWatch = true, perfSpikeNotify = true, perfAdjustFeats = true, perfMemory = true,
+    perfEnabled = true, perfTargetFps = true, perfCpu = true, perfSpikeWatch = true, perfSpikeNotify = true, perfAdjustFeats = true, perfTuneInternals = true, frameBudgetMs = 4, preloadQuietOnly = true, perfMemory = true,
     perfTrace = true, gtMaxGames = true, loadGov = true, preloadGov = true,
     antiafk = true, antiafkSaver = true, antiafkIdleSec = true, antiafkModes = true,
     espc = true, esptargetc = true, espteamc = true, espnhc = true, espffc = true, espfriendc = true, espblc = true, esptransc = true,
@@ -8562,7 +8639,7 @@ do
         { "GCfg.autosave", def = true },
         { "varibz.patcher", def = true }, { "varibz.patcherwait", def = 1 }, { "varibz.hbinterval", def = 0.75 },
         { "varibz.paraSpeed", def = 1 }, { "varibz.lowpatcher", def = true }, { "varibz.lowpatcherwait", def = 10 },
-        { "varibz.cleanerScope", kind = "list" }, { "varibz.cleanerMemMb", def = 0 }, { "varibz.cleanerGcSize", def = 4 }
+        { "varibz.cleanerScope", kind = "list" }, { "varibz.cleanerMemMb", def = 0 }, { "varibz.cleanerGcPace", def = 1 }, { "varibz.gcGoal", def = 0, on = function() if config.funcs.applyGcGoal then config.funcs.applyGcGoal() end end }
     )
     G.custom("taskCtl",
         function()
@@ -8713,7 +8790,14 @@ do
             config.clearCurrentTargets()
         end },
         { "masterGetTarget", set = function(v) config.masterGetTarget = config.Priority.toList(v) end },
+        { "masterTeamSelection", set = function(v)
+            if type(v) == "table" then config.funcs.teamSelApply(v) end
+        end },
         "masterTeamTarget", "specificTeamTarget", "targetedTeams",
+        { "ignoreTeammates", def = true, on = function()
+            if config.funcs.updateTeamTargetModes then pcall(config.funcs.updateTeamTargetModes) end
+            if config.hot then pcall(config.hot.invalidate) end
+        end },
         "serverMode", "staffGetAway", "staffMinRank",
         { "staffDetect", on = function(v)
             if config.funcs.setStaffDetect then config.funcs.setStaffDetect(v) end
@@ -8815,7 +8899,7 @@ do
             if config.espMgr then config.espMgr.rebuildSel() end
         end },
         "lineESPEnabled", "lineESPOnlyTarget", "prefOffscreenArrows", "offArrowSize", "offArrowRadius",
-        "prefDistanceESP", "lineStartPosition", "prefColorByHealth", { "espOutlineTrack", def = false }, { "espOutlineTeamColor", def = true }, { "espNearbyTargets", def = true }, "esphertz", "espMaxDist", "perfEnabled", "perfTargetFps", { "perfCpu", def = true }, { "perfSpikeWatch", def = true }, { "perfSpikeNotify", def = false }, { "perfAdjustFeats", def = true }, { "perfMemory", def = true }, { "dynTaskMgr", def = true }, { "perfTrace", def = true }, { "gtMaxGames", def = 24 }, { "loadGov", def = true }, { "preloadGov", def = true }
+        "prefDistanceESP", "lineStartPosition", "prefColorByHealth", { "espOutlineTrack", def = false }, { "espOutlineTeamColor", def = true }, { "espNearbyTargets", def = true }, "esphertz", "espMaxDist", "perfEnabled", "perfTargetFps", { "perfCpu", def = true }, { "perfSpikeWatch", def = true }, { "perfSpikeNotify", def = false }, { "perfAdjustFeats", def = true }, { "perfTuneInternals", def = true }, { "frameBudgetMs", def = 4 }, { "preloadQuietOnly", def = true }, { "perfMemory", def = true }, { "dynTaskMgr", def = true }, { "perfTrace", def = true }, { "gtMaxGames", def = 24 }, { "loadGov", def = true }, { "preloadGov", def = true }
     )
     S.color(
         "espc", "esptargetc", "espteamc", "espnhc", "espffc", "espfriendc", "espblc", "esptransc", "lineColor", "espOutlinePlayerC", "espOutlineNpcC",
@@ -9047,7 +9131,7 @@ do
     S.add(
         { "Keybinds", open = true, skip = { desync = true } }, "KeybindsEnabled",
         "varibz.patcherwait", "varibz.lowpatcherwait", "varibz.patcher", "varibz.lowpatcher",
-        "varibz.hbinterval", "varibz.paraSpeed", "varibz.cleanerScope", "varibz.cleanerGcSize", "varibz.cleanerMemMb",
+        "varibz.hbinterval", "varibz.paraSpeed", "varibz.cleanerScope", "varibz.cleanerGcPace", "varibz.gcGoal", "varibz.cleanerMemMb",
         { "fovCalcRate", def = 0.5, ok = function(v) return type(v) == "number" end },
         { "fovMode", ok = function(v) return v == "Fixed" or v == "Cursor" or v == "Touch" end },
         { "fovBlockInteractions", def = true, ok = function(v) return type(v) == "boolean" end },
@@ -9490,7 +9574,7 @@ do
     local RS = excusemesir.RunService
     config.varibz.perfLow = {
         uiAnim = true, sa2FovCircle = true, interactionAuraViz = true, indicator = true,
-        fpsTag = true, devFps = true, gunDeepScan = true, espColors = true, bgUpdater = true,
+        fpsTag = true, devFps = true, gunDeepScan = true, espColors = true, bgUpdater = true, triggerBot = true,
     }
     local list, n = {}, 0
     local conn, dirty, stepping = nil, false, false
@@ -9550,6 +9634,21 @@ do
         end
     end
     config.prof = config.prof or { on = false, data = {}, t0 = os.clock() }
+    function config.funcs.profWrap(name, fn)
+        return function(...)
+            local prof = config.prof
+            if not (prof and prof.on) then return fn(...) end
+            local c0, k0 = os.clock(), collectgarbage("count")
+            fn(...)
+            local d = os.clock() - c0
+            local dk = collectgarbage("count") - k0
+            local r = prof.data[name]
+            if not r then r = { t = 0, n = 0, mx = 0 }; prof.data[name] = r end
+            if dk > 0 then r.kb = (r.kb or 0) + dk end
+            r.t, r.n = r.t + d, r.n + 1
+            if d > r.mx then r.mx = d end
+        end
+    end
     local taskCtl = config.taskCtl or {}
     config.taskCtl = taskCtl
     config.taskReg = config.taskReg or {}
@@ -9562,9 +9661,31 @@ do
         end
         return taskCtl[name]
     end
+    local FB = { used = 0 }
+    config.funcs.FB = FB
+    function FB.cap()
+        local ps = config.perf and config.perf.scale or 1
+        return (tonumber(config.frameBudgetMs) or 4) / 1000 / math.min(math.max(ps, 1), 2)
+    end
+    function FB.room(own, floor)
+        local left = FB.cap() - FB.used
+        local f = floor or 0.0003
+        if left < f then left = f end
+        if own and own < left then return own end
+        return left
+    end
+    function FB.busy() return FB.used >= FB.cap() end
     local function step(dt)
         stepping = true
         local now = os.clock()
+        local F = config.perf and config.perf.ledger
+        local watch = F ~= nil and config.perfSpikeWatch ~= false
+        if F then
+            local old = F.last
+            F.last = F.cur
+            old.t, old.top, old.topMs, old.total = now, nil, 0, 0
+            F.cur = old
+        end
         for i = 1, n do
             local e = list[i]
             if not e.dead then
@@ -9602,6 +9723,9 @@ do
                         if a < iv then
                             e.acc = a
                             run = false
+                        elseif FB.used >= FB.cap() and a < iv * 2.5 then
+                            e.acc = a
+                            run = false
                         else
                             e.acc = 0
                         end
@@ -9610,16 +9734,34 @@ do
                         local ok, err
                         local prof = config.prof
                         if prof.on then
-                            local c0 = os.clock()
+                            local c0, k0 = os.clock(), collectgarbage("count")
                             ok, err = pcall(e.fn, a)
                             local d = os.clock() - c0
+                            local dk = collectgarbage("count") - k0
                             local r = prof.data[e.name]
                             if not r then r = { t = 0, n = 0, mx = 0 }; prof.data[e.name] = r end
+                            if dk > 0 then r.kb = (r.kb or 0) + dk end
                             r.t = r.t + d
                             r.n = r.n + 1
                             if d > r.mx then r.mx = d end
-                        else
+                            FB.used = FB.used + d
+                            if F then
+                                local L = F.cur
+                                L.total = L.total + d
+                                if d > L.topMs then L.topMs = d; L.top = e.name end
+                            end
+                        elseif watch then
+                            local c0 = os.clock()
                             ok, err = pcall(e.fn, a)
+                            local d = os.clock() - c0
+                            FB.used = FB.used + d
+                            local L = F.cur
+                            L.total = L.total + d
+                            if d > L.topMs then L.topMs = d; L.top = e.name end
+                        else
+                            local c0 = os.clock()
+                            ok, err = pcall(e.fn, a)
+                            FB.used = FB.used + (os.clock() - c0)
                         end
                         if ok then
                             if e.streak > 0 then e.streak = 0 end
@@ -9632,6 +9774,7 @@ do
             end
         end
         stepping = false
+        FB.used = 0
         if dirty then compact() end
     end
     function config.funcs.HB(name, interval, fn, opts)
@@ -9644,6 +9787,11 @@ do
             maxStreak = opts.maxStreak or maxstrek, maxRestarts = opts.maxRestarts or math.huge,
             onSuspend = opts.onSuspend, onRestart = opts.onRestart, cleanup = opts.cleanup,
         }
+        if e.iv > 0 then
+            local h = 0
+            for i = 1, #tostring(name) do h = (h * 31 + tostring(name):byte(i)) % 997 end
+            e.acc = e.iv * (h / 997)
+        end
         n = n + 1
         list[n] = e
         config.taskReg[name] = "hb"
@@ -9664,6 +9812,7 @@ do
         return (afk and (afk.saving or os.clock() - (afk.wokeAt or -10) < 2)) or false
     end
     config.perf = P
+    P.ledger = { cur = { t = 0, topMs = 0, total = 0 }, last = { t = 0, topMs = 0, total = 0 } }
     local gmod_mcore_test = { 1, 1.6, 2.6, 4 }
     local maxwell = { nil, 4000, 1800, 900 }
     P.tune = { scale = gmod_mcore_test, maxDist = maxwell, featRadius = { 1, 0.8, 0.6, 0.45 } }
@@ -9685,6 +9834,33 @@ do
         return base * math.min(P.scale, cap or 3)
     end
     P.base = 1
+    function config.funcs.perfSlow(cap)
+        if config.perfEnabled == false or config.perfTuneInternals == false then return 1 end
+        return math.min(P.scale, cap or 4)
+    end
+    config.varibz.lastInputAt = os.clock()
+    do
+        local UIS = excusemesir.UserInputService
+        local function touchInput() config.varibz.lastInputAt = os.clock() end
+        config.varibz.quietInputA = UIS.InputBegan:Connect(touchInput)
+        config.varibz.quietInputB = UIS.InputChanged:Connect(touchInput)
+    end
+    function config.funcs.applyGcGoal()
+        local g = tonumber(config.varibz.gcGoal) or 0
+        if g >= 250 then
+            config.varibz.gcGoalSet = true
+            pcall(collectgarbage, "setgoal", math.min(g, 400))
+        elseif config.varibz.gcGoalSet then
+            config.varibz.gcGoalSet = nil
+            pcall(collectgarbage, "setgoal", 200)
+        end
+    end
+    function config.funcs.preloadQuiet()
+        if config.preloadQuietOnly == false then return true end
+        local sub = config.funcs.subside_I_I_I_I_I_
+        if sub and not sub() then return true end
+        return os.clock() - (config.varibz.lastInputAt or 0) >= (tonumber(config.preloadIdleSec) or 4)
+    end
     function P.feat(v, cap)
         v = tonumber(v) or 0
         if not config.perfAdjustFeats then return v end
@@ -9744,8 +9920,27 @@ do
         return P.cpuOk() and cpuC.load or nil
     end
     P.spikes = { lag = 0, cpu = 0, last = "none yet", lastAt = 0, noteAt = 0, recent = 0, times = {}, level = 0, untilT = 0 }
-    function P.checkSpike(dt, now, avg)
-        if config.perfSpikeWatch == false or now < 5 or dt > 1.5 then return end
+    local function spikeExtra(sdt)
+        local parts = {}
+        local F = P.ledger
+        local L = F and ((F.cur.t <= (P.beatAt or 0) - 0.5 * sdt) and F.cur or F.last)
+        if L and L.t > 0 then
+            if L.top then
+                parts[#parts + 1] = string.format("gravel: %s %.1fms, all tasks %.1fms", tostring(L.top), L.topMs * 1000, L.total * 1000)
+            else
+                parts[#parts + 1] = string.format("gravel tasks %.1fms", L.total * 1000)
+            end
+        end
+        local dkb = P.dkb or 0
+        if dkb <= -512 then
+            parts[#parts + 1] = string.format("lua heap -%.1f MB: GC finished", -dkb / 1024)
+        elseif dkb >= 2048 then
+            parts[#parts + 1] = string.format("lua heap +%.1f MB", dkb / 1024)
+        end
+        return #parts > 0 and (" [" .. table.concat(parts, "; ") .. "]") or ""
+    end
+    function P.checkSpike(dt, now, avg, busy)
+        if config.perfSpikeWatch == false or now < 5 or dt > 25 then return end
         if dt < math.max(avg * 2.5, 0.05) then return end
         local S = P.spikes
         local rc = toSec(readStat("RenderCPUFrameTime") or 0, dt)
@@ -9753,9 +9948,21 @@ do
         local isCpu = (rc + hb) >= dt * 0.6
         local kind = isCpu and "CPU spike" or "Lag spike"
         if isCpu then S.cpu = S.cpu + 1 else S.lag = S.lag + 1 end
+        if busy then
+            S.lastAt = now
+            S.last = string.format("%s: %d ms frame (cpu %d ms) [gravel was loading]", kind, math.floor(dt * 1000), math.floor((rc + hb) * 1000))
+            if config.funcs.Grint then config.funcs.Grint("Perf", S.last) end
+            return false
+        end
         local repeated = now - S.lastAt < 3
         S.recent, S.lastAt = repeated and S.recent + 1 or 1, now
-        S.last = string.format("%s: %d ms frame (cpu %d ms)", kind, math.floor(dt * 1000), math.floor((rc + hb) * 1000))
+        local lt = config.lazyTabsState
+        local ctx = ""
+        if lt and lt.preloading then
+            ctx = lt.preloadEntry and (" [preloading tab: " .. tostring(lt.preloadEntry.name) .. "]") or " [tab preload queued]"
+        end
+        S.last = string.format("%s: %d ms frame (cpu %d ms)%s%s", kind, math.floor(dt * 1000), math.floor((rc + hb) * 1000), ctx, spikeExtra(dt))
+        if config.funcs.Grint then config.funcs.Grint("Perf", S.last) end
         if config.perfSpikeNotify and now - S.noteAt > 5 then
             S.noteAt = now
             pcall(function()
@@ -10098,7 +10305,15 @@ do
         end)
     end
     local npcT = 0
+    local lastBeat, lastKb
     RS.Heartbeat:Connect(function(dt)
+        local wallNow = os.clock()
+        local wall = lastBeat and (wallNow - lastBeat) or 0
+        lastBeat = wallNow
+        local kbNow = collectgarbage("count")
+        P.dkb = kbNow - (lastKb or kbNow)
+        lastKb = kbNow
+        P.beatAt = wallNow
         npcT = npcT + dt
         if npcT >= P.rate(1, 3) then
             npcT = 0
@@ -10109,7 +10324,10 @@ do
         ri = ri % #ring + 1
         ring[ri] = dt
         local now = os.clock()
-        if not P.busy() and P.checkSpike(dt, now, ema) and config.perfEnabled then
+        local sdt = math.max(dt, wall)
+        local busyNow = P.busy()
+        local gcLike = (P.dkb or 0) <= -512
+        if P.checkSpike(sdt, now, ema, busyNow) and config.perfEnabled and not busyNow and not gcLike then
             P.spikeUntil = now + 4
         end
         ema = ema + (dt - ema) * 0.08
@@ -10131,7 +10349,10 @@ do
         end
         local busy = P.busy()
         if not busy and not GT.applied and now > 3 then GT.apply(setLevel) end
-        if dt > 0.12 and not busy then P.spikeUntil = now + 4 end
+        if dt > 0.12 and not busy and not gcLike then
+            if now - (P.lastBigAt or -99) < 6 then P.spikeUntil = now + 4 end
+            P.lastBigAt = now
+        end
         acc = acc + dt
         if acc < 0.5 then return end
         acc = 0
@@ -10400,6 +10621,7 @@ do
     local function track(inst)
         local S = Store
         if S.slot[inst] then return end
+        S.ver = (S.ver or 0) + 1
         local n = S.n + 1
         S.n = n
         S.parts[n] = inst
@@ -10425,6 +10647,7 @@ do
         local S = Store
         local idx = S.slot[inst]
         if not idx then return end
+        S.ver = (S.ver or 0) + 1
         local parts, n = S.parts, S.n
         local last = parts[n]
         if last ~= inst then
@@ -10672,6 +10895,7 @@ do
         collect(R.bufs[fill], R.seen, c1, c2, radius, true)
         R.front = fill
         R.stamp = clock()
+        R.ver = Store.ver or 0
         R.radius = radius
         R.center = c1
         table.clear(R.seen)
@@ -10719,6 +10943,7 @@ do
         local gs = (config.perf and config.perf.loadScale) and config.perf.loadScale() or 1
         local budget = CFG.sliceBudget * (Store.ready and 1 or 3) * gs / (config.perf and config.perf.scale or 1)
         if dt and dt > 0.05 then budget = budget * 0.5 end
+        budget = math.min(budget, config.funcs.FB.room(nil, Store.ready and 0.0004 or 0.001))
         drainPending(t0 + budget * 0.4)
         local active = 0
         for i = 1, 3 do
@@ -10762,15 +10987,22 @@ do
         Store = newStore()
         Result = newResult()
         Store.active = true
+        Store.t0 = clock()
         lastUse = clock()
         startWatchers()
         startJob(J.build, buildBody, function()
             Store.ready = true
+            if config.funcs.Grint then
+                config.funcs.Grint("Scanner", string.format("nearby scanner built: %d parts in %.1fs", Store.n, clock() - (Store.t0 or clock())))
+            end
             startJob(J.rebucket, rebucketBody)
         end)
         if not hbConn then hbConn = config.funcs.HB("descendantsPump", 0, pump) end
     end
     stop = function()
+        if Store.active and config.funcs.Grint then
+            config.funcs.Grint("Scanner", string.format("nearby scanner stopped (%d parts freed), the next use rebuilds it", Store.n or 0))
+        end
         stopWatchers()
         if hbConn then hbConn:Disconnect() hbConn = nil end
         for i = 1, 3 do
@@ -10784,7 +11016,11 @@ do
         local R = Result
         if now - R.stamp < CFG.minRefreshGap then return false end
         if R.radius ~= radius then return true end
-        if now - R.stamp >= getInterval() then return true end
+        local iv = getInterval()
+        if now - R.stamp >= iv then
+            if R.ver == (Store.ver or 0) and now - R.stamp < iv * 2.5 then return false end
+            return true
+        end
         local mc = R.center
         if mc and (getCenter() - mc).Magnitude > radius * 0.15 then return true end
         return false
@@ -11081,11 +11317,25 @@ config.varibz.loopTabs = {
     gunParamListLoop = "gunmods", banishPlayersLoop = "misc", banishNpcsLoop = "misc",
     serverStatusLoop = "server", profilerLoop = "dev", taskMgrLoop = "runtime", gameTraceLoop = "runtime", gameCompatLoop = "dev", gameCompatInfoLoop = "info",
 }
+do
+    local sdCache = setmetatable({}, { __mode = "k" })
+    function config.funcs.sd(el, text)
+        if el == nil or sdCache[el] == text then return false end
+        sdCache[el] = text
+        el:SetDesc(text)
+        return true
+    end
+end
 config.uiAutoRefresh = function(key, baseInterval, maxInterval, step, tab)
     return config.funcs.task_(key, function()
         local interval = baseInterval
         local tabKey = tab or config.varibz.loopTabs[key]
         config.taskReg[key] = "loop"
+        do
+            local h = 0
+            for i = 1, #key do h = (h * 31 + key:byte(i)) % 997 end
+            task.wait(baseInterval * (h / 997))
+        end
         while true do
             local sp = config.funcs.paraSpeed()
             local ctl = config.funcs.taskCtlOf(key)
@@ -11096,14 +11346,17 @@ config.uiAutoRefresh = function(key, baseInterval, maxInterval, step, tab)
                 interval = base
                 task.wait(0.5)
             else
+                if config.funcs.FB.busy() then task.wait(0.05) end
                 local prof = config.prof
                 local ok, changed
                 if prof and prof.on then
-                    local c0 = os.clock()
+                    local c0, k0 = os.clock(), collectgarbage("count")
                     ok, changed = pcall(step)
                     local d = os.clock() - c0
+                    local dk = collectgarbage("count") - k0
                     local r = prof.data[key]
                     if not r then r = { t = 0, n = 0, mx = 0 }; prof.data[key] = r end
+                    if dk > 0 then r.kb = (r.kb or 0) + dk end
                     r.t = r.t + d
                     r.n = r.n + 1
                     if d > r.mx then r.mx = d end
@@ -11187,7 +11440,7 @@ do
     end)
 end
 do
-    local M = { installed = false, orig = nil, kick = false, sa = nil, saWant = false, kicksBlocked = 0, installedSince = nil }
+    local M = { installed = false, orig = nil, kick = false, sa = nil, saWant = false, kicksBlocked = 0, installedSince = nil, callers = {} }
     config.funcs.hookMgr = M
     local gncm = config.Compat.fn.getnamecallmethod
     local setncm = config.Compat.fn.setnamecallmethod
@@ -11201,16 +11454,23 @@ do
             local sa = M.sa
             if sa then
                 if setncm then
-                    local orig = M.orig
-                    return sa(function(...)
-                        setncm(method)
-                        return orig(...)
-                    end, method, ...)
+                    local c = M.callers[method]
+                    if c then return sa(c, method, ...) end
                 end
                 return sa(M.orig, method, ...)
             end
         end
         return M.orig(...)
+    end
+    local function buildCallers(orig)
+        table.clear(M.callers)
+        if not setncm then return end
+        for _, name in ipairs({ "Raycast", "FireServer", "InvokeServer" }) do
+            M.callers[name] = function(...)
+                setncm(name)
+                return orig(...)
+            end
+        end
     end
     function M.sync()
         local need = M.kick or (M.saWant and M.sa ~= nil)
@@ -11222,6 +11482,7 @@ do
             local ok, old = pcall(hookmetamethod, game, "__namecall", config.Compat.ncc(dispatch))
             if ok and old then
                 M.orig = old
+                buildCallers(old)
                 M.installed = true
                 M.installedSince = os.clock()
             else
@@ -11233,6 +11494,7 @@ do
             local o = M.orig
             pcall(hookmetamethod, game, "__namecall", o)
             M.orig = nil
+            table.clear(M.callers)
             M.installed = false
             M.installedSince = nil
         end
@@ -11357,9 +11619,11 @@ do
     function config.funcs.npcTeamMatches(model, mode)
         if config.specificTeamTarget and #config.targetedTeams > 0 then
             local name = config.funcs.npcTeamName(model)
+            if config.ignoreTeammates and config.funcs.npcSameTeam(model) then return false end
             return name ~= nil and table.find(config.targetedTeams, name) ~= nil
         end
-        mode = mode or config.masterTeamTarget or "Enemies"
+        mode = mode or config.funcs.effTeamMode()
+        if mode == "None" then return false end
         if mode == "All" or mode == "Specific" or mode == "Specific Team" then return true end
         local same = config.funcs.npcSameTeam(model)
         if mode == "Teams" then return same end
@@ -11393,6 +11657,57 @@ do
         if not config.ignoreTranslucent or typeof(char) ~= "Instance" or not char:IsA("Model") then return false end
         return config.funcs.charTransparency(char) > (config.transparencyCap or 0.5)
     end
+end
+function config.funcs.teamSelApply(list)
+    if type(list) == "string" then list = { list } end
+    local V = config.varibz
+    local want = {}
+    for _, v in ipairs(list or {}) do want[v] = true end
+    local nord, seen = {}, {}
+    for _, v in ipairs(V.teamOrder or {}) do
+        if want[v] and not seen[v] then nord[#nord + 1] = v; seen[v] = true end
+    end
+    for _, v in ipairs(list or {}) do
+        if want[v] and not seen[v] then nord[#nord + 1] = v; seen[v] = true end
+    end
+    local last = nord[#nord]
+    local norm = {}
+    if last == "All" or last == "Specific Team" then
+        norm = { last }
+    elseif last then
+        for _, v in ipairs(nord) do
+            if v == "Enemies" or v == "Teams" then norm[#norm + 1] = v end
+        end
+    end
+    V.teamOrder = table.clone(norm)
+    local mode, both
+    if norm[1] == "Specific Team" then
+        mode = "Specific Team"
+    elseif #norm == 0 or norm[1] == "All" then
+        mode = "All"
+    elseif #norm == 2 then
+        mode, both = "All", true
+    else
+        mode = norm[1]
+    end
+    config.masterTeamSelection = norm
+    config.varibz.teamSelPrev = table.clone(norm)
+    config.masterTeamTarget = mode
+    config.masterTeamBoth = both == true
+    return norm
+end
+function config.funcs.teamSelList()
+    local sel = config.masterTeamSelection
+    if type(sel) == "table" then return table.clone(sel) end
+    return { config.masterTeamTarget or "Enemies" }
+end
+function config.funcs.effTeamMode()
+    local m = config.masterTeamTarget or "Enemies"
+    if config.ignoreTeammates then
+        if m == "All" then return "Enemies" end
+        if m == "Teams" then return "None" end
+    end
+    return m
 end
 function config.funcs.isInSpecificTeam(player)
     if not config.specificTeamTarget or #config.targetedTeams == 0 then
@@ -12074,19 +12389,22 @@ do
         end
         local function renderStep()
             local prof = config.prof
-            local c0 = os.clock()
+            local c0, k0 = os.clock(), collectgarbage("count")
             if rs.y < rows then
-                local budget = 0.0012 / math.max(config.perf and config.perf.scale or 1, 1)
+                local budget = math.min(0.0012 / math.max(config.perf and config.perf.scale or 1, 1), config.funcs.FB.room(nil, 0.0004))
                 repeat
                     renderRows(math.min(rs.y + 2, rows))
                 until rs.y >= rows or os.clock() - c0 > budget
             end
             if rs.y >= rows then renderEnd() end
+            config.funcs.FB.used = config.funcs.FB.used + (os.clock() - c0)
             if prof and prof.on then
                 local d = os.clock() - c0
                 local key = "ascii:" .. name
                 local r = prof.data[key]
                 if not r then r = {t = 0, n = 0, mx = 0}; prof.data[key] = r end
+                local dk = collectgarbage("count") - k0
+                if dk > 0 then r.kb = (r.kb or 0) + dk end
                 r.t, r.n = r.t + d, r.n + 1
                 if d > r.mx then r.mx = d end
             end
@@ -12135,7 +12453,7 @@ do
                 return
             end
             acc += dt
-            if acc < 1 / A.fps then return end
+            if acc < config.funcs.perfSlow() / math.max(A.fps, 1) then return end
             acc = 0
             local inner = Vector2.new(floor(as.X + 0.5), floor(as.Y + 0.5))
             local area = inner + Vector2.new(A.padding * 2, A.padding * 2)
@@ -12438,7 +12756,7 @@ do
             animT += dt * (1 + M.level * 1.2 * (A.musicStrength or 1))
             acc += dt
             local fps = math.min(A.fps, A.pillFps or 15)
-            if acc < (config.ui and config.ui.rate(1 / fps) or 1 / fps) then return end
+            if acc < config.funcs.perfSlow() / fps then return end
             acc = 0
             render(animT, P.alpha)
         end)
@@ -13397,7 +13715,7 @@ config.fovShape.layout = function(ring, name, c)
     local cross = ring.Cross
     if not cross then return end
     local mode = config.fovEffectiveMode()
-    local show = full and (mode == "Cursor" or mode == "Touch")
+    local show = full and true or false
     if L.cross ~= show then
         L.cross = show
         cross.Visible = show
@@ -13589,7 +13907,7 @@ config.varibz.fovTouchEnded = excusemesir.UserInputService.TouchEnded:Connect(fu
     local tf = config.touchFov
     if tf.touch and input == tf.touch then tf.touch = nil end
 end)
-config.varibz.fovModeConn = excusemesir.RunService.RenderStepped:Connect(function(dt)
+config.varibz.fovModeConn = excusemesir.RunService.RenderStepped:Connect(config.funcs.profWrap("fovRender", function(dt)
     local mode = config.fovEffectiveMode()
     if mode == "Touch" then
         local tf = config.touchFov
@@ -13602,19 +13920,25 @@ config.varibz.fovModeConn = excusemesir.RunService.RenderStepped:Connect(functio
         tf.dirty = false
     end
     if config.fovTree.step(dt) then config.updateFovRings() end
-end)
-config.getTargetsFiltered = function(...)
-    local all = config.funcs.getAllTargets(...)
-    if next(config.targetBlacklist) == nil and not config.ignoreFriends then
-        return all
-    end
-    local out = {}
-    for _, t in ipairs(all) do
-        if not config.isBlacklisted(t) then
-            out[#out + 1] = t
+end))
+do
+    local fAll, fOut, fAt = nil, nil, 0
+    config.getTargetsFiltered = function(...)
+        local all = config.funcs.getAllTargets(...)
+        if next(config.targetBlacklist) == nil and not config.ignoreFriends then
+            return all
         end
+        local now = os.clock()
+        if all == fAll and fOut and now - fAt < 0.2 then return fOut end
+        local out = {}
+        for _, t in ipairs(all) do
+            if not config.isBlacklisted(t) then
+                out[#out + 1] = t
+            end
+        end
+        fAll, fOut, fAt = all, out, now
+        return out
     end
-    return out
 end
 function config.funcs.getTargetCharacter(target)
     if not target then return nil end
@@ -13657,7 +13981,8 @@ function config.funcs.matchesTeamTarget(t)
     if config.specificTeamTarget and #config.targetedTeams > 0 then
         return config.funcs.isInSpecificTeam(t)
     end
-    local mode = config.masterTeamTarget or "Enemies"
+    local mode = config.funcs.effTeamMode()
+    if mode == "None" then return false end
     if mode == "All" or mode == "Specific Team" then return true end
     if t:IsA("Model") then return config.funcs.npcTeamMatches(t, mode) end
     local lt = localPlayer and localPlayer.Team
@@ -15579,7 +15904,7 @@ function config.funcs.applyConfigData(cfg, saveName, isImport)
                 if element.Type == "Dropdown" and element.Callback then
                     local currentValue = nil
                     if config.funcs.splitTitle(element.Title).base == "Team Target" then
-                        currentValue = config.masterTeamTarget
+                        currentValue = config.funcs.teamSelList()
                     elseif config.funcs.splitTitle(element.Title).base == "TargetType" then
                         currentValue = config.funcs.targetTypeList(config.masterTarget)
                     elseif config.funcs.splitTitle(element.Title).base == "GetTarget" then
@@ -15603,10 +15928,12 @@ function config.funcs.applyConfigData(cfg, saveName, isImport)
     pcall(function()
         local td = getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.TeamTargetDropdown
         if td then
-            local mode = config.masterTeamTarget or "Enemies"
             local keepTeams = table.clone(config.targetedTeams or {})
-            if td.Select then td:Select(mode) elseif td.SetValue then td:SetValue(mode) end
-            config.masterTeamTarget = mode
+            config.funcs.teamSelApply(config.funcs.teamSelList())
+            local selNow = table.clone(config.masterTeamSelection)
+            config.varibz.teamSelBusy = true
+            if td.Select then td:Select(selNow) elseif td.SetValue then td:SetValue(selNow) end
+            config.varibz.teamSelBusy = false
             config.targetedTeams = keepTeams
             local sd = getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.SpecificTeamsDropdown
             if sd then
@@ -16387,6 +16714,24 @@ do
         end
         return true
     end
+    do
+        local baseSpecific = config.funcs.isInSpecificTeam
+        function config.funcs.isInSpecificTeam(player, forEsp)
+            local r = baseSpecific(player)
+            if r and not forEsp and config.ignoreTeammates and config.specificTeamTarget and #config.targetedTeams > 0 then
+                local lt = excusemesir.Players.LocalPlayer.Team
+                if lt then
+                    local k = H.kindOf(player)
+                    if k == 1 then
+                        if player.Team == lt then return false end
+                    elseif k == 2 then
+                        if config.funcs.npcSameTeam(player) then return false end
+                    end
+                end
+            end
+            return r
+        end
+    end
     local origNpc = config.funcs.isNPCModel
     function config.funcs.isNPCModel(model)
         if typeof(model) ~= "Instance" then return false end
@@ -16452,29 +16797,30 @@ end
 
 
 function config.funcs.kshakwieudhjs_skjwnejzjs()
-    if config.masterTeamTarget == "All" then
+    local mt = config.funcs.effTeamMode()
+    if mt == "All" then
         config.SA2_TeamTarget = "All"
         config.targetMode = "All"
         config.aimbotTeamTarget = "All"
         config.hitboxTeamTarget = "All"
         config.antiAimTarget = "All"
         config.specificTeamTarget = false
-    elseif config.masterTeamTarget == "Specific Team" then
+    elseif mt == "Specific Team" then
         config.specificTeamTarget = true
         config.SA2_TeamTarget = "Specific"
         config.targetMode = "Specific"
         config.aimbotTeamTarget = "Specific"
         config.hitboxTeamTarget = "Specific"
         config.antiAimTarget = "Specific"
-    elseif config.SA2_TeamTarget ~= config.masterTeamTarget and 
-           config.masterTeamTarget ~= nil then
+    elseif config.SA2_TeamTarget ~= mt and 
+           mt ~= nil then
         if not config.SA2_TeamTarget then
-            config.SA2_TeamTarget = config.masterTeamTarget
+            config.SA2_TeamTarget = mt
         end
-        config.targetMode = config.masterTeamTarget
-        config.aimbotTeamTarget = config.masterTeamTarget
-        config.hitboxTeamTarget = config.masterTeamTarget
-        config.antiAimTarget = config.masterTeamTarget
+        config.targetMode = mt
+        config.aimbotTeamTarget = mt
+        config.hitboxTeamTarget = mt
+        config.antiAimTarget = mt
         config.specificTeamTarget = false
     end
     
@@ -17173,11 +17519,18 @@ local function GetClosestPlayer()
                         end
                     end
                 end
+                if isTargeted and config.ignoreTeammates and localTeam and team == localTeam then
+                    isTargeted = false
+                end
                 if not isTargeted then
                     validPlayers[p] = false
                     continue
                 end
             else
+                if config.SA2_TeamTarget == "None" then
+                    validPlayers[p] = false
+                    continue
+                end
                 if config.SA2_TeamTarget ~= "All" then
                     local targetTeam = p.Team
                     if not localTeam or not targetTeam then
@@ -18581,14 +18934,17 @@ function config.funcs.dothethangcframe()
         end
         local localTeam = Players.LocalPlayer.Team
         local targetTeam = player.Team
-        if config.masterTeamTarget == "All" then
+        local mt = config.funcs.effTeamMode()
+        if mt == "None" then
+            return false
+        elseif mt == "All" then
             return true
-        elseif config.masterTeamTarget == "Enemies" then
+        elseif mt == "Enemies" then
             if localTeam and targetTeam then
                 return localTeam ~= targetTeam
             end
             return true
-        elseif config.masterTeamTarget == "Teams" then
+        elseif mt == "Teams" then
             if localTeam and targetTeam then
                 return localTeam == targetTeam
             end
@@ -19751,7 +20107,7 @@ function config.funcs.onTargetingChanged(resetNpc)
 end
 
 function config.funcs.updateTeamTargetModes()
-    local masterTeamSelection = config.masterTeamTarget or "Enemies"
+    local masterTeamSelection = config.funcs.effTeamMode()
     
     if masterTeamSelection == "All" then
         config.targetMode = "All"
@@ -20533,22 +20889,37 @@ function config.funcs.ApplyXray()
     config.varibz.xrayRun = (config.varibz.xrayRun or 0) + 1
     local run = config.varibz.xrayRun
     task.spawn(function()
-        local n = 0
-        for _, obj in ipairs(excusemesir.Workspace:GetDescendants()) do
-            if run ~= config.varibz.xrayRun or not config.worldXrayEnabled then return end
-            if obj:IsA("BasePart") and not obj:IsA("Terrain") then
-                local ok, should = pcall(config.funcs.ShouldXrayPart, obj)
-                if ok and should then
-                    pcall(function()
-                        if config.worldXrayOriginalValues[obj] == nil then
-                            config.worldXrayOriginalValues[obj] = obj.Transparency
+        local stack, sp, n = { excusemesir.Workspace }, 1, 0
+        local t0 = os.clock()
+        while sp > 0 do
+            local inst = stack[sp]
+            stack[sp] = nil
+            sp = sp - 1
+            local okc, kids = pcall(inst.GetChildren, inst)
+            if okc then
+                for i = 1, #kids do
+                    local obj = kids[i]
+                    if run ~= config.varibz.xrayRun or not config.worldXrayEnabled then return end
+                    if obj:IsA("BasePart") and not obj:IsA("Terrain") then
+                        local ok, should = pcall(config.funcs.ShouldXrayPart, obj)
+                        if ok and should then
+                            pcall(function()
+                                if config.worldXrayOriginalValues[obj] == nil then
+                                    config.worldXrayOriginalValues[obj] = obj.Transparency
+                                end
+                                obj.Transparency = config.worldXrayTransparency or 0.5
+                            end)
                         end
-                        obj.Transparency = config.worldXrayTransparency or 0.5
-                    end)
+                    end
+                    sp = sp + 1
+                    stack[sp] = obj
+                    n = n + 1
+                    if n % 200 == 0 and os.clock() - t0 > config.funcs.FB.room(0.002, 0.0005) then
+                        task.wait()
+                        t0 = os.clock()
+                    end
                 end
             end
-            n = n + 1
-            if n % 1500 == 0 then task.wait() end
         end
     end)
 end
@@ -21349,7 +21720,7 @@ function E.classify(t)
             local team = t.Team
             if not (team and table.find(config.targetedTeams, team.Name)) then return nil end
         else
-            if not config.funcs.isInSpecificTeam(t) then return nil end
+            if not config.funcs.isInSpecificTeam(t, true) then return nil end
         end
         specific = true
     elseif isNPC and not (config.masterTarget == "NPCs" or config.masterTarget == "Both") then
@@ -21387,7 +21758,7 @@ function E.classify(t)
     end
     local same = false
     local lt = localPlayer.Team
-    if not specific and (config.masterTeamTarget or "Enemies") == "All" then lt = nil end
+    if not specific and (config.masterTeamTarget or "Enemies") == "All" and not config.masterTeamBoth then lt = nil end
     if lt then
         if isPlayer then
             same = (t.Team == lt)
@@ -22648,13 +23019,13 @@ function E.start()
         E.conn = nil
     end
     E.acc = 1e9
-    E.conn = excusemesir.RunService.RenderStepped:Connect(function(dt)
+    E.conn = excusemesir.RunService.RenderStepped:Connect(config.funcs.profWrap("espRender", function(dt)
         local ok, err = pcall(E.step, dt)
         if not ok and err ~= E.lastErr then
             E.lastErr = err
             config.funcs.Gerror("ESP", "loop: " .. tostring(err))
         end
-    end)
+    end))
 end
 
 function E.stop()
@@ -22927,9 +23298,9 @@ config.offArrow.start = function()
         oa.conn = nil
     end
     oa.acc = 0
-    oa.conn = excusemesir.RunService.RenderStepped:Connect(function(dt)
+    oa.conn = excusemesir.RunService.RenderStepped:Connect(config.funcs.profWrap("auraRender", function(dt)
         pcall(oa.update, dt)
-    end)
+    end))
 end
 config.offArrow.refresh = function()
     if config.espMasterEnabled and config.prefOffscreenArrows then
@@ -23411,7 +23782,7 @@ function config.funcs.targethb(player)
         if k == 1 or k == 2 then return config.funcs.isInSpecificTeam(player) end
         return false
     end
-    local mode = config.masterTeamTarget or "Enemies"
+    local mode = config.funcs.effTeamMode()
     if typeof(player) == "Instance" and player:IsA("Model") then
         return config.funcs.matchesTeamTarget(player)
     end
@@ -23769,7 +24140,21 @@ function config.funcs.aimbotUpdate()
         return 
     end
     
-    local potentialTargets = {}
+    local aimPool = config.varibz._aimPool
+    if not aimPool then
+        aimPool = { list = {}, ents = {} }
+        aimPool.add = function(pool, target, targetPart, neckOff, worldDist, humanoid)
+            local list = pool.list
+            local n = #list + 1
+            local e = pool.ents[n]
+            if not e then e = {}; pool.ents[n] = e end
+            e.target, e.part, e.neckOff, e.worldDist, e.humanoid, e.health = target, targetPart, neckOff, worldDist, humanoid, humanoid.Health
+            list[n] = e
+        end
+        config.varibz._aimPool = aimPool
+    end
+    local potentialTargets = aimPool.list
+    table.clear(potentialTargets)
     
     for _, target in ipairs(allTargets) do
         if target ~= localPlayer then
@@ -23795,14 +24180,7 @@ function config.funcs.aimbotUpdate()
                     if not isVisible then continue end
                 end
                 
-                table.insert(potentialTargets, {
-                    target = target,
-                    part = targetPart,
-                    neckOff = neckOff,
-                    worldDist = worldDist,
-                    humanoid = humanoid,
-                    health = humanoid.Health
-                })
+                aimPool.add(aimPool, target, targetPart, neckOff, worldDist, humanoid)
             else
                 local screenPos, onScreen = config.funcs.realWorldToViewport(aimPosV)
                 if not onScreen or screenPos.Z <= 0 then continue end
@@ -23817,14 +24195,7 @@ function config.funcs.aimbotUpdate()
                         if not isVisible then continue end
                     end
                     
-                    table.insert(potentialTargets, {
-                        target = target,
-                        part = targetPart,
-                        neckOff = neckOff,
-                        worldDist = worldDist,
-                        humanoid = humanoid,
-                        health = humanoid.Health
-                    })
+                    aimPool.add(aimPool, target, targetPart, neckOff, worldDist, humanoid)
                 end
             end
         end
@@ -24692,9 +25063,25 @@ function __JRDRYCbfHxk9()
             table.insert(labels, obj)
         end
     end
-    for _, d in ipairs(CoreGui:GetDescendants()) do
-        register(d)
-    end
+    task.spawn(function()
+        local stack, sp, c = { CoreGui }, 1, 0
+        while sp > 0 and config.TextHookerRunning ~= false do
+            local inst = stack[sp]
+            stack[sp] = nil
+            sp = sp - 1
+            local okk, kids = pcall(inst.GetChildren, inst)
+            if okk then
+                for i = 1, #kids do
+                    local d = kids[i]
+                    register(d)
+                    sp = sp + 1
+                    stack[sp] = d
+                    c = c + 1
+                    if c % 200 == 0 then task.wait() end
+                end
+            end
+        end
+    end)
     local function processLabel(obj)
         if not obj or not obj.Parent then return end
         local txt = obj.Text
@@ -24736,6 +25123,7 @@ function __JRDRYCbfHxk9()
         end
     end
     local function processAll()
+        local t0, n = os.clock(), 0
         for i = #labels, 1, -1 do
             local obj = labels[i]
             if not obj or not obj.Parent then
@@ -24744,6 +25132,8 @@ function __JRDRYCbfHxk9()
             else
                 processLabel(obj)
             end
+            n = n + 1
+            if n % 48 == 0 and os.clock() - t0 > config.funcs.FB.room(0.0015, 0.0004) then task.wait(); t0 = os.clock() end
         end
         for i = #boxes, 1, -1 do
             local obj = boxes[i]
@@ -24753,6 +25143,8 @@ function __JRDRYCbfHxk9()
             else
                 processBox(obj)
             end
+            n = n + 1
+            if n % 48 == 0 and os.clock() - t0 > config.funcs.FB.room(0.0015, 0.0004) then task.wait(); t0 = os.clock() end
         end
     end
     local descendantConn = CoreGui.DescendantAdded:Connect(function(d)
@@ -27120,7 +27512,7 @@ config.state.Window = WindUI:CreateWindow({
         Title = config.varibz.openPlaceholder,
         Enabled = true,
         Draggable = true,
-        OnlyMobile = true,
+        OnlyMobile = false,
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 200, 200)),
             ColorSequenceKeypoint.new(0.5, Color3.fromRGB(144, 238, 144)),
@@ -28460,6 +28852,17 @@ config.lazyTabsState.run = function(entry, sync)
                         guard = guard + 1
                     end
                 else
+                    if config.preloadQuietOnly ~= false and not entry.hurry and not config.funcs.preloadQuiet() then
+                        config.perf.building = math.max((config.perf.building or 1) - 1, 0)
+                        local g = 0
+                        while not entry.hurry and not config.funcs.preloadQuiet() and g < 20000 do
+                            config.lazyTabsState.preloadPaused = true
+                            task.wait(0.25)
+                            g = g + 1
+                        end
+                        config.lazyTabsState.preloadPaused = false
+                        config.perf.building = (config.perf.building or 0) + 1
+                    end
                     local idle = math.min(math.max(tonumber(config.lazyPreloadIdleFrames) or 3, math.ceil(cost / budget)), 15)
                     local dt
                     for i = 1, idle do
@@ -28472,6 +28875,13 @@ config.lazyTabsState.run = function(entry, sync)
                         dt = hb:Wait()
                         config.lazyTabsState.sample(dt)
                         guard = guard + 1
+                    end
+                    do
+                        local w = 0
+                        while not entry.hurry and config.funcs.FB.busy() and w < 6 do
+                            hb:Wait()
+                            w = w + 1
+                        end
                     end
                     if config.preloadGov ~= false then
                         local g = 0
@@ -28523,6 +28933,11 @@ config.lazyTabsState.run = function(entry, sync)
                                     Gloader.set(nil, nil, entry.loaderText(entry.features or 0))
                                 end
                                 local c = os.clock() - c0
+                                if c > 0.008 then
+                                    local a1 = (...)
+                                    local ttl = type(a1) == "table" and tostring(a1.Title or a1.Name or name) or tostring(name)
+                                    config.funcs.Grint("Tabs", string.format("slow element: %s \"%s\" took %d ms in %s", tostring(name), ttl, math.floor(c * 1000), tostring(entry.name)))
+                                end
                                 config.lazyTabsState.cost[name] = math.max(c, (config.lazyTabsState.cost[name] or 0) * 0.85)
                                 local budget, perFrame = limits()
                                 local spent = os.clock() - t0
@@ -28625,19 +29040,87 @@ local function startLazyWatcher()
         config.lazyTabsState.watching = false
     end)
 end
+local function startPreloadSign()
+    local S = config.lazyTabsState
+    if S.signRunning then return end
+    S.signRunning = true
+    config.funcs.task_("preloadSign", function()
+        local label
+        local last
+        local function nothingLeft()
+            if S.preloadEntry then return false end
+            local skip = config.lazyPreloadSkip or {}
+            for _, en in ipairs(S.entries) do
+                if not en.claimed and not skip[en.name] then return false end
+            end
+            return true
+        end
+        while S.preloading and not nothingLeft() do
+            local okb, btn = pcall(function()
+                return config.state.Window and config.state.Window.OpenButtonMain and config.state.Window.OpenButtonMain.Button
+            end)
+            if okb and typeof(btn) == "Instance" and btn.Parent then
+                local holder = btn
+                while holder.Parent and holder.Parent:IsA("GuiObject") do holder = holder.Parent end
+                if not label or not label.Parent then
+                    label = Instance.new("TextLabel")
+                    label.Name = config.rngifynames.instname("preload_sign")
+                    label.BackgroundTransparency = 1
+                    label.AnchorPoint = Vector2.new(0.5, 1)
+                    label.Position = UDim2.new(0.5, 0, 0, -3)
+                    label.Size = UDim2.fromOffset(0, 0)
+                    label.AutomaticSize = Enum.AutomaticSize.XY
+                    label.Font = Enum.Font.Code
+                    label.TextSize = 9
+                    label.TextColor3 = Color3.fromRGB(144, 238, 144)
+                    label.TextTransparency = 0.1
+                    label.TextStrokeTransparency = 0.6
+                    label.ZIndex = 99
+                    label.Active = false
+                    pcall(function() label.Interactable = false end)
+                    label.Parent = holder
+                    last = nil
+                end
+                local e = S.preloadEntry
+                local txt
+                if S.preloadPaused then
+                    txt = "Preload paused (playing) " .. S.progress()
+                elseif e then
+                    txt = "Preloading: " .. tostring(e.name) .. " (" .. (e.features or 0) .. " feats) " .. S.progress()
+                else
+                    txt = "Preloading: next tab queued " .. S.progress()
+                end
+                if txt ~= last then
+                    last = txt
+                    label.Text = txt
+                end
+            end
+            task.wait(0.3)
+        end
+        if label then pcall(function() label:Destroy() end) end
+        S.signRunning = false
+    end)
+end
 local function startLazyPreload()
     if config.lazyTabsState.preloading or config.lazyPreload == false then return end
     config.lazyTabsState.preloading = true
+    startPreloadSign()
     local hb = excusemesir.RunService.Heartbeat
     config.funcs.task_("lazyPreloadLoop", function()
         task.wait(tonumber(config.lazyPreloadDelaySec) or 8)
         while Gloader.covering() do task.wait(0.25) end
         local skip = config.lazyPreloadSkip or {}
-        local function waitCalm()
-            while config.perf and config.perf.level >= 2 do task.wait(1) end
-            while config.preloadGov ~= false and config.perf and not config.perf.preloadOk() and config.lazyTabsState.hurrying == 0 do task.wait(0.5) end
+        local function waitCalm(entry)
+            local function taken() return entry and entry.claimed end
+            while not taken() and config.lazyTabsState.hurrying == 0 and not config.funcs.preloadQuiet() do
+                config.lazyTabsState.preloadPaused = true
+                task.wait(0.5)
+            end
+            config.lazyTabsState.preloadPaused = false
+            while not taken() and config.perf and config.perf.level >= 2 do task.wait(1) end
+            while not taken() and config.preloadGov ~= false and config.perf and not config.perf.preloadOk() and config.lazyTabsState.hurrying == 0 do task.wait(0.5) end
             local calmFrames, tries = 0, 0
-            while calmFrames < 3 and tries < 120 do
+            while not taken() and calmFrames < 3 and tries < 120 do
                 if config.lazyTabsState.hurrying > 0 then
                     calmFrames = 0
                     tries = tries + 1
@@ -28657,11 +29140,18 @@ local function startLazyPreload()
         end
         for _, entry in ipairs(config.lazyTabsState.entries) do
             if not entry.claimed and not skip[entry.name] then
-                waitCalm()
+                waitCalm(entry)
                 if not entry.claimed then
                     entry.claimed = true
                     entry.preloaded = true
+                    config.lazyTabsState.preloadEntry = entry
+                    local kb0 = collectgarbage("count")
                     config.lazyTabsState.run(entry, false)
+                    local grew = collectgarbage("count") - kb0
+                    if grew > 256 then
+                        config.funcs.Grint("Tabs", string.format("%s built: lua heap %+d KB (%d feats)", tostring(entry.name), math.floor(grew), entry.features or 0))
+                    end
+                    config.lazyTabsState.preloadEntry = nil
                     task.wait((tonumber(config.lazyPreloadGapSec) or 2) * (config.perf and config.perf.scale or 1))
                 end
             end
@@ -29332,7 +29822,7 @@ local SandCC = loadstring(game:HttpGet("https://raw.githubusercontent.com/hm5650
         local function show(text)
             if text == lastShown then return end
             lastShown = text
-            pcall(function() asciiEl:SetDesc(text) end)
+            pcall(config.funcs.sd, asciiEl, text)
         end
         local function still(i) return concat(arts[i], "\n") end
         show(still(cur))
@@ -29444,7 +29934,7 @@ config.uiAutoRefresh("antikickStatusLoop", 1, 3, function()
     else
         desc = "on, but the hook isn't installed (unsupported or it failed)"
     end
-    pcall(function() antikickStatusEl:SetDesc(desc) end)
+    pcall(config.funcs.sd, antikickStatusEl, desc)
     return true
 end)
     MainTab:Paragraph({
@@ -29456,34 +29946,35 @@ getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.TeamTargetD
     Title = "TeamTarget",
     Desc = "what team?? o.o",
     Values = {"Enemies", "Teams", "All", "Specific Team"},
-    Value = config.masterTeamTarget or "Enemies",
-    Multi = false,
+    Value = config.funcs.teamSelList(),
+    Multi = true,
+    AllowNone = true,
     Callback = function(Option)
-        config.masterTeamTarget = Option
-        if Option == "All" then
-            config.targetMode = "All"
-            config.aimbotTeamTarget = "All"
-            config.hitboxTeamTarget = "All"
-            config.SA2_TeamTarget = "All"
-            config.antiAimTarget = "All"
-            config.specificTeamTarget = false
-        elseif Option == "Specific Team" then
-            config.specificTeamTarget = true
-            config.targetMode = "Specific"
-            config.aimbotTeamTarget = "Specific"
-            config.hitboxTeamTarget = "Specific"
-            config.SA2_TeamTarget = "Specific"
-            config.antiAimTarget = "Specific"
-        else
-            config.specificTeamTarget = false
-            config.targetMode = Option
-            config.aimbotTeamTarget = Option
-            config.hitboxTeamTarget = Option
-            config.SA2_TeamTarget = Option
-            config.antiAimTarget = Option
+        if config.varibz.teamSelBusy then return end
+        local got = {}
+        if type(Option) == "table" then for _, v in ipairs(Option) do got[#got + 1] = v end end
+        local prev = config.varibz.teamSelPrev or config.masterTeamSelection or {}
+        local norm = config.funcs.teamSelApply(got, prev)
+        local have = {}
+        for _, v in ipairs(got) do have[v] = true end
+        local same = #norm == #got
+        if same then for _, v in ipairs(norm) do if not have[v] then same = false break end end end
+        if not same then
+            local dd = getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.TeamTargetDropdown
+            config.varibz.teamSelBusy = true
+            pcall(function()
+                local fresh = table.clone(norm)
+                if dd and dd.Select then dd:Select(fresh) elseif dd and dd.SetValue then dd:SetValue(fresh) end
+            end)
+            config.varibz.teamSelBusy = false
         end
         config.funcs.updateTeamTargetModes()
         config.funcs.kshakwieudhjs_skjwnejzjs()
+        if config.masterTeamTarget == "Specific Team" and config.funcs.refreshTeamList then
+            task.defer(pcall, config.funcs.refreshTeamList)
+        end
+        if config.hot then pcall(config.hot.invalidate) end
+        if config.funcs.onTargetingChanged then pcall(config.funcs.onTargetingChanged, true) end
     end
 })
 local function getTeamNames()
@@ -29516,7 +30007,8 @@ local teamDropdown = MainTab:Dropdown({
 })
 getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.SpecificTeamsDropdown = teamDropdown
 config.varibz.lastTeamKey = table.concat(getTeamNames(), ",")
-config.uiAutoRefresh("teamListLoop", 3, 15, function()
+local teamCheckedAt = os.clock()
+local function refreshTeamList()
     local teamNames = getTeamNames()
     if #teamNames == 0 then return false end
     local key = table.concat(teamNames, ",")
@@ -29535,6 +30027,15 @@ config.uiAutoRefresh("teamListLoop", 3, 15, function()
         end
     end)
     return true
+end
+config.funcs.refreshTeamList = function()
+    teamCheckedAt = os.clock()
+    return refreshTeamList()
+end
+config.uiAutoRefresh("teamListLoop", 6, 45, function()
+    if not config.specificTeamTarget and os.clock() - teamCheckedAt < 90 then return false end
+    teamCheckedAt = os.clock()
+    return refreshTeamList()
 end)
 
     MainTab:Dropdown({
@@ -29585,7 +30086,7 @@ end)
 
     MainTab:Paragraph({
         Title = "Target Filters",
-        Desc = "who gets ignored",
+        Desc = "who gets ignored :/",
         Color = config.Gradow.uicolor.lightGreen
     })
 local function getBlacklistCandidates()
@@ -29612,6 +30113,7 @@ local function getBlacklistSelection()
 end
 local blacklistDropdown
 local lastBlacklistKey = table.concat(getBlacklistCandidates(), ",")
+local lastBlacklistAt = 0
 local function refreshBlacklistDropdown(force)
     if not blacklistDropdown then return false end
     for name in pairs(config.targetBlacklist) do
@@ -29621,17 +30123,26 @@ local function refreshBlacklistDropdown(force)
     end
     local names = getBlacklistCandidates()
     local key = table.concat(names, ",")
-    if not force and key == lastBlacklistKey then return false end
+    if key == lastBlacklistKey then return false end
+    if os.clock() - lastBlacklistAt < 8 then return false end
+    lastBlacklistAt = os.clock()
     lastBlacklistKey = key
     local selected = getBlacklistSelection()
     pcall(function() blacklistDropdown:Refresh(names) end)
-    pcall(function()
-        if blacklistDropdown.Select then
-            blacklistDropdown:Select(selected)
-        elseif blacklistDropdown.SetValue then
-            blacklistDropdown:SetValue(selected)
-        end
-    end)
+    local skip = false
+    if #selected == 0 then
+        local okv, cur = pcall(function() return blacklistDropdown.Value end)
+        if okv and type(cur) == "table" and #cur == 0 then skip = true end
+    end
+    if not skip then
+        pcall(function()
+            if blacklistDropdown.Select then
+                blacklistDropdown:Select(selected)
+            elseif blacklistDropdown.SetValue then
+                blacklistDropdown:SetValue(selected)
+            end
+        end)
+    end
     return true
 end
 blacklistDropdown = MainTab:Dropdown({
@@ -29677,14 +30188,25 @@ MainTab:Toggle({
         config.funcs.onTargetingChanged()
     end
 })
+MainTab:Toggle({
+    Title = "Ignore Teammates",
+    Desc = "uhhh ig I'll ignore your uhhh ''coordinated'' teammates",
+    Value = config.ignoreTeammates,
+    Bind = function() return config.ignoreTeammates end,
+    Callback = function(v)
+        config.ignoreTeammates = v
+        config.funcs.updateTeamTargetModes()
+        config.funcs.kshakwieudhjs_skjwnejzjs()
+        if config.hot then pcall(config.hot.invalidate) end
+        if config.funcs.onTargetingChanged then pcall(config.funcs.onTargetingChanged, true) end
+    end
+})
 excusemesir.Players.PlayerAdded:Connect(function(pl)
-    task.defer(refreshBlacklistDropdown, true)
     if config.ignoreFriends then config.cacheFriend(pl) end
 end)
 excusemesir.Players.PlayerRemoving:Connect(function(pl)
     config.targetBlacklist[pl.Name] = nil
     config.friendCache[pl.UserId] = nil
-    task.delay(0.2, refreshBlacklistDropdown, true)
 end)
     
     MainTab:Toggle({
@@ -30196,7 +30718,7 @@ do
         Color = config.Gradow.uicolor.lightGreen
     })
     config.uiAutoRefresh("spikeStatusLoop", 2, 8, function()
-        pcall(function() spikePara:SetDesc(config.perf.spikeStatus()) end)
+        pcall(config.funcs.sd, spikePara, config.perf.spikeStatus())
         return false
     end)
 end
@@ -30213,6 +30735,16 @@ RuntimeTab:Toggle({
 })
 
 RuntimeTab:Toggle({
+    Title = "↳ Tune Internals",
+    Desc = "also lets da monitor slow gravels own stuff ig",
+    Value = config.perfTuneInternals ~= false,
+    Bind = function() return config.perfTuneInternals end,
+    Callback = function(v)
+        config.perfTuneInternals = v and true or false
+    end
+})
+
+RuntimeTab:Toggle({
     Title = "↳ Game Tracing",
     Desc = "measures how heavy this game is and saves the best performance profile for it :3",
     Value = config.perfTrace ~= false,
@@ -30225,7 +30757,7 @@ RuntimeTab:Toggle({
 do
     local gtPara = RuntimeTab:Paragraph({
         Title = "Game Trace",
-        Desc = "tracing...",
+        Desc = "wait a sec 3:",
         Color = config.Gradow.uicolor.lightGreen
     })
     RuntimeTab:Button({
@@ -30234,7 +30766,7 @@ do
         Icon = "rotate-ccw",
         Callback = function()
             config.gtrace.reset()
-            pcall(function() gtPara:SetDesc("trace reset, learning this game again") end)
+            pcall(config.funcs.sd, gtPara, "trace reset, learning this game again")
         end
     })
     RuntimeTab:Slider({
@@ -30281,7 +30813,7 @@ do
             if s2 then extra[#extra + 1] = "> " .. s2 end
             if #extra > 0 then txt = txt .. "\n" .. table.concat(extra, "\n") end
         end
-        pcall(function() gtPara:SetDesc(txt) end)
+        pcall(config.funcs.sd, gtPara, txt)
         return true
     end)
 end
@@ -30303,16 +30835,6 @@ RuntimeTab:Toggle({
     Bind = function() return config.loadGov end,
     Callback = function(v)
         config.loadGov = v and true or false
-    end
-})
-
-RuntimeTab:Toggle({
-    Title = "↳ Preload Waits For Stable FPS",
-    Desc = "background preloading only runs while fps is steady at target ;3",
-    Value = config.preloadGov ~= false,
-    Bind = function() return config.preloadGov end,
-    Callback = function(v)
-        config.preloadGov = v and true or false
     end
 })
 
@@ -30451,17 +30973,32 @@ RuntimeTab:Toggle({
         end
     })
     RuntimeTab:Slider({
+        Title = "↳ GC Goal",
+        Desc = "how far the lua heap may grow\nbefore the next\ngarbage collection starts :o\n\n0 = game default",
+        IsTextbox = true,
+        Step = 50,
+        Value = {
+            Min = 0,
+            Max = 400,
+            Default = config.varibz.gcGoal or 0
+        },
+        Callback = function(value)
+            config.varibz.gcGoal = value
+            config.funcs.applyGcGoal()
+        end
+    })
+    RuntimeTab:Slider({
         Title = "↳ GC Step",
-        Desc = "garbage collection work per cleanup\n0 = prolly none",
+        Desc = "garbage collection work per cleanup :p\n1 = default, 0 = prolly none",
         IsTextbox = true,
         Step = 1,
         Value = {
             Min = 0,
-            Max = 200,
-            Default = config.varibz.cleanerGcSize or 4
+            Max = 20,
+            Default = config.varibz.cleanerGcPace or 1
         },
         Callback = function(value)
-            config.varibz.cleanerGcSize = value
+            config.varibz.cleanerGcPace = value
         end
     })
     config.varibz.cleanerStatusEl = RuntimeTab:Paragraph({
@@ -30480,7 +31017,7 @@ RuntimeTab:Toggle({
     config.uiAutoRefresh("cleanerStatusLoop", 2, 8, function()
         local el, C = config.varibz.cleanerStatusEl, config.funcs.cleaner
         if not (el and C) then return false end
-        pcall(function() el:SetDesc(C.status()) end)
+        pcall(config.funcs.sd, el, C.status())
         return false
     end)
 
@@ -30570,7 +31107,11 @@ RuntimeTab:Toggle({
             TM.syncing = false
         end
         local function updStatus()
-            if TM.st then pcall(function() TM.st:SetDesc(status()) end) end
+            if TM.st then
+                local ok, changed = pcall(config.funcs.sd, TM.st, status())
+                return ok and changed
+            end
+            return false
         end
         local function ctlFor(name)
             local c = config.taskCtl[name]
@@ -30664,16 +31205,18 @@ RuntimeTab:Toggle({
         config.uiAutoRefresh("taskMgrLoop", 2, 8, function()
             local list = names()
             local key = table.concat(list, ",")
+            local changed = false
             if key ~= lastKey then
                 lastKey = key
+                changed = true
                 pcall(function() TM.dd:Refresh(list) end)
                 pcall(function()
                     local keep = selList()
                     if TM.dd.Select then TM.dd:Select(keep) end
                 end)
             end
-            updStatus()
-            return true
+            if updStatus() then changed = true end
+            return changed
         end)
     end
 
@@ -30732,15 +31275,48 @@ RuntimeTab:Toggle({
     Callback = function(v) config.loaderAutoSkip = v and true or false end
 })
 RuntimeTab:Toggle({
-    Title = "↳ Preloading", Desc = "I uhh... build tabs in the background",
-    Value = config.lazyPreload ~= false, Bind = function() return config.lazyPreload end,
-    Callback = function(v) config.lazyPreload = v and true or false end
-})
-RuntimeTab:Toggle({
     Title = "↳ Rectculling",
     Desc = "when a tab opens, only builds what's on screen :3",
     Value = config.rectCulling ~= false, Bind = function() return config.rectCulling end,
     Callback = function(v) config.rectCulling = v and true or false end
+})
+RuntimeTab:Toggle({
+    Title = "↳ Prewarm", Desc = "builds tabs before the window shows... or basically da loading screen",
+    Value = config.prewarm ~= false, Bind = function() return config.prewarm end,
+    Callback = function(v) config.prewarm = v and true or false end
+})
+RuntimeTab:Toggle({
+    Title = "↳ Preloading", Desc = "I uhh... build tabs in the background",
+    Value = config.lazyPreload ~= false, Bind = function() return config.lazyPreload end,
+    Callback = function(v) config.lazyPreload = v and true or false end
+})
+RuntimeTab:Slider({
+    Title = "↳ Frame Budget",
+    Desc = "ms per frame 4 distributed work.. :T\nlower = smoother but slower background work",
+    IsTextbox = true,
+    Step = 0.5,
+    Value = { Min = 1, Max = 10, Default = tonumber(config.frameBudgetMs) or 4 },
+    Callback = function(v) config.frameBudgetMs = v end
+})
+
+RuntimeTab:Toggle({
+    Title = "↳ Preload When Quiet",
+    Desc = "preloading on runs when your afk or not doing anything :T",
+    Value = config.preloadQuietOnly ~= false,
+    Bind = function() return config.preloadQuietOnly end,
+    Callback = function(v)
+        config.preloadQuietOnly = v and true or false
+    end
+})
+
+RuntimeTab:Toggle({
+    Title = "↳ Preload Waits For Stable FPS",
+    Desc = "background preloading only runs while fps is steady at target ;3",
+    Value = config.preloadGov ~= false,
+    Bind = function() return config.preloadGov end,
+    Callback = function(v)
+        config.preloadGov = v and true or false
+    end
 })
 rtSlider("↳ Preload Delay", "seconds before preloading starts", "lazyPreloadDelaySec", 0, 60, 1, " s")
 rtSlider("↳ Preload Gap", "seconds between preloaded tabs", "lazyPreloadGapSec", 0, 20, 0.5, " s")
@@ -30748,11 +31324,7 @@ rtSlider("↳ Preload Slice", "ms of work per frame while preloading", "lazyPrel
 rtSlider("↳ Preload Items", "elements per frame while preloading", "lazyPreloadPerFrame", 1, 60, 1)
 rtSlider("↳ Open Tab Slice", "ms of work per frame when you open an unbuilt tab", "lazyBuildBudgetMs", 1, 33, 1, " ms")
 rtSlider("↳ Open Tab Items", "elements per frame when you open an unbuilt tab", "lazyBuildPerFrame", 1, 200, 1)
-RuntimeTab:Toggle({
-    Title = "↳ Prewarm", Desc = "builds tabs before the window shows... or basically da loading screen",
-    Value = config.prewarm ~= false, Bind = function() return config.prewarm end,
-    Callback = function(v) config.prewarm = v and true or false end
-})
+RuntimeTab:Space()
 rtSlider("↳ Prewarm Slice", "ms of work per frame while prewarming", "prewarmBudgetMs", 1, 33, 1, " ms")
 rtSlider("↳ Prewarm Items", "elements per frame while prewarming", "prewarmPerFrame", 1, 200, 1)
 rtSlider("↳ Normal Load Slice", "ms of work per frame, normal loading screen", "loaderNormalBudgetMs", 1, 33, 1, " ms")
@@ -31266,7 +31838,7 @@ local function refreshAll(force)
     if infoPara and (force or info ~= lastInfo) then
         changed = true
         lastInfo = info
-        pcall(function() infoPara:SetDesc(info) end)
+        pcall(config.funcs.sd, infoPara, info)
     end
     return changed
 end
@@ -34884,7 +35456,7 @@ do
             local foundF, supported = S.focusScan()
             local found, tables = foundF, 0
             local gcGap = os.clock() - S.lastGc
-            if mode == "Everything" then
+            if mode == "Everything" and (manual or gcGap >= (tonumber(GM.deep.gcGap) or 120)) then
                 S.lastGc = os.clock()
                 local f2, t2 = S.gcScan(0)
                 found, tables = found + f2, t2
@@ -35642,14 +36214,14 @@ do
             local info = buildInfo()
             if info ~= S.infoText then
                 S.infoText = info
-                pcall(function() infoPara:SetDesc(info) end)
+                pcall(config.funcs.sd, infoPara, info)
                 changed = true
             end
             local st = buildStatus()
             if st ~= S.statusText and os.clock() - S.statusAt >= 1 then
                 S.statusText = st
                 S.statusAt = os.clock()
-                pcall(function() statusPara:SetDesc(st) end)
+                pcall(config.funcs.sd, statusPara, st)
                 changed = true
             end
             return changed
@@ -37047,6 +37619,7 @@ MiscTab:Slider({
     local banishPlayersDropdown, banishNpcsDropdown
     local lastBanishPlayersKey, lastBanishNpcsKey = "", ""
 
+    local banishPlayersAt, banishNpcsAt = 0, 0
     local function refreshBanishPlayers(force)
         if not banishPlayersDropdown then return false end
         local removed = false
@@ -37057,6 +37630,8 @@ MiscTab:Slider({
         local names = banishPlayerCandidates()
         local key = table.concat(names, ",")
         if not force and key == lastBanishPlayersKey then return false end
+        if not force and os.clock() - banishPlayersAt < 8 then return false end
+        banishPlayersAt = os.clock()
         lastBanishPlayersKey = key
         local selected = {}
         for name, on in pairs(config.banishPlayers) do
@@ -37082,6 +37657,8 @@ MiscTab:Slider({
         if removed and config.funcs.banishSelectionChanged then config.funcs.banishSelectionChanged() end
         local key = table.concat(names, ",")
         if not force and key == lastBanishNpcsKey then return false end
+        if not force and os.clock() - banishNpcsAt < 8 then return false end
+        banishNpcsAt = os.clock()
         lastBanishNpcsKey = key
         local selected = {}
         for label, on in pairs(config.banishNpcs) do
@@ -38428,7 +39005,7 @@ lazyTab(BGMTab, "BGM", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     config.BMGLib.OnSelectionChanged = function(_, text)
-        pcall(function() shuffleInfo:SetDesc(text) end)
+        pcall(config.funcs.sd, shuffleInfo, text)
     end
 
     local dropdownMusic = BGMTab:Dropdown({
@@ -39015,7 +39592,7 @@ lazyTab(DevTab, "Dev", function()
             local d = config.gcompat.detail()
             if d == lastDev then return false end
             lastDev = d
-            pcall(function() gcDevPara:SetDesc(d) end)
+            pcall(config.funcs.sd, gcDevPara, d)
             return true
         end)
     end
@@ -39357,7 +39934,7 @@ lazyTab(DevTab, "Dev", function()
         if el < 0.5 then return false end
         local rows = {}
         for name, r in pairs(prof.data) do
-            rows[#rows + 1] = { name = name, msps = r.t * 1000 / el, avg = r.t * 1000 / math.max(r.n, 1), mx = r.mx * 1000, n = r.n }
+            rows[#rows + 1] = { name = name, msps = r.t * 1000 / el, avg = r.t * 1000 / math.max(r.n, 1), mx = r.mx * 1000, n = r.n, kbps = (r.kb or 0) / el }
         end
         table.sort(rows, function(a, b) return a.msps > b.msps end)
         local lines = { string.format("> window %.0fs | ms/s = time spent per second of runtime", el) }
@@ -39366,9 +39943,22 @@ lazyTab(DevTab, "Dev", function()
         lines[#lines + 1] = string.format("> total tracked: %.2f ms/s (%.1f%% of a 60fps frame budget)", total, total / 10)
         for i = 1, math.min(#rows, 9) do
             local r = rows[i]
-            lines[#lines + 1] = string.format("> %s: %.2f ms/s | avg %.2fms | worst %.1fms | %d calls", r.name, r.msps, r.avg, r.mx, r.n)
+            lines[#lines + 1] = string.format("> %s: %.2f ms/s | avg %.2fms | worst %.1fms | %d calls | %.0f KB/s", r.name, r.msps, r.avg, r.mx, r.n, r.kbps)
         end
-        pcall(function() profParagraph:SetDesc(table.concat(lines, "\n")) end)
+        do
+            local byKb, kbTotal = {}, 0
+            for _, r in ipairs(rows) do
+                byKb[#byKb + 1] = r
+                kbTotal = kbTotal + r.kbps
+            end
+            table.sort(byKb, function(a, b) return a.kbps > b.kbps end)
+            local top = {}
+            for i = 1, math.min(#byKb, 3) do
+                if byKb[i].kbps >= 1 then top[#top + 1] = string.format("%s %.0f", byKb[i].name, byKb[i].kbps) end
+            end
+            lines[#lines + 1] = string.format("> garbage: %.0f KB/s tracked | top: %s | lua heap %.1f MB", kbTotal, #top > 0 and table.concat(top, ", ") or "-", collectgarbage("count") / 1024)
+        end
+        pcall(config.funcs.sd, profParagraph, table.concat(lines, "\n"))
         return true
     end)
     DevTab:Space()
@@ -40768,7 +41358,7 @@ do
         local d = config.gcompat.info()
         if d == lastInfo then return false end
         lastInfo = d
-        pcall(function() gcInfoPara:SetDesc(d) end)
+        pcall(config.funcs.sd, gcInfoPara, d)
         return true
     end)
     local function say(msg, ok)
@@ -40782,7 +41372,7 @@ do
     local function refreshNow()
         local d = config.gcompat.info()
         lastInfo = d
-        pcall(function() gcInfoPara:SetDesc(d) end)
+        pcall(config.funcs.sd, gcInfoPara, d)
     end
     InfoTab:Button({
         Title = "Start Check",
@@ -41147,6 +41737,10 @@ InfoTab:Space()
     UpdateLog:Paragraph({
         Title = "Gravel (17/12/2026)",
         Desc = "lowk idk\nFixed: Wallcheck cache lag\nFixed: reduce some tasks workload ig\nAdded: Rectculling in the RuntimeTab\nChanged: GetDescendants is now automatic from runtime\nAdded: Block Other Interactions in the MainTab\nAdded: Ignore Dead & Death Scoper in the MainTab\nChanged: Tabs Building mechanic against skips\nChanged: Skip now queues for gravel core stuff to load\nAdded: Jitter to SilentAimTab.. cuz y not\nAdded: Anchor Me in the Servertab\n\nBug Fixed: somewhere like... 6 to 7.... 6777",
+    })
+    UpdateLog:Paragraph({
+        Title = "Gravel (21/12/2026)",
+        Desc = "eh\nFixed: sum lag\nFixed: even more lag\nFixed: a little more lag\nFixed: uhhhhh sum lag\nFixed: lagspikes lag\nAdded: Herobrine\nFixed: uhh sum gc lag\nAdded: Tune Internals in RuntimeTab\nAdded: GC Goal in RuntimeTab\nAdded: Frame Budget in RuntimeTab\nAdded: Preload When Quiet in RuntimeTab\nAdded: Ignore Teammates in MainTab\nChanged: TeamTargeting\nChanged: OpenButton is available for all platforms\nAdded: Preloading sign on the OpenButton\n\nBugs Fixed: 6",
     })
     UpdateLog:Flush()
 end)
@@ -41662,7 +42256,7 @@ function config.funcs.init()
             end
         end
     end)
-    excusemesir.RunService:BindToRenderStep("FOVhbUpdater_Modern", Enum.RenderPriority.First.Value, config.funcs.onRenderStep)
+    excusemesir.RunService:BindToRenderStep("FOVhbUpdater_Modern", Enum.RenderPriority.First.Value, config.funcs.profWrap("onRenderStep", config.funcs.onRenderStep))
 end
 
 function config.funcs.clearTargetCache()
@@ -41686,13 +42280,15 @@ do
     end
     local function alive(inst)
         if typeof(inst) ~= "Instance" then return true end
-        local ok, res = pcall(function() return inst:IsDescendantOf(game) end)
+        local ok, res = pcall(inst.IsDescendantOf, inst, game)
         return ok and res
     end
     C.cats = {
         ["Targets"] = function()
             local n = size(config.targetSeenTargets) + size(config.autoFarmTargets) + size(config.autoFarmCompleted)
-            config.funcs.clearTargetCache()
+            table.clear(config.targetSeenTargets)
+            table.clear(config.autoFarmTargets)
+            table.clear(config.autoFarmCompleted)
             return n
         end,
         ["Friends"] = function()
@@ -41726,13 +42322,17 @@ do
             for _, c in ipairs({ vz.npcCache, vz.scopeCache }) do
                 local list = c and c.list
                 if type(list) == "table" then
-                    for i = #list, 1, -1 do
+                    local len, w = #list, 0
+                    for i = 1, len do
                         local o = list[i]
-                        if typeof(o) ~= "Instance" or not o.Parent then
-                            table.remove(list, i)
+                        if typeof(o) == "Instance" and o.Parent then
+                            w = w + 1
+                            if w ~= i then list[w] = o end
+                        else
                             n = n + 1
                         end
                     end
+                    for i = len, w + 1, -1 do list[i] = nil end
                 end
             end
             return n
@@ -41794,8 +42394,10 @@ do
         end
         local gc = collectgarbage
         if gc then
-            local step = tonumber(vz.cleanerGcSize) or 4
+            local step = math.min(tonumber(vz.cleanerGcPace) or 1, 8)
             if vz.cleanerGcStep == false then step = 0 end
+            local P = config.perf
+            if step > 0 and not fullGc and P and (os.clock() < (P.spikeUntil or 0) or (P.level or 0) >= 2) then step = 0 end
             if fullGc then
                 for _ = 1, 24 do
                     local t0 = os.clock()
@@ -41812,7 +42414,7 @@ do
         C.last, C.lastCount, C.lastWhy = os.clock(), total, why or "timer"
         C.runs = C.runs + 1
         C.total = C.total + total
-        if vz.cleanerStatusEl then pcall(function() vz.cleanerStatusEl:SetDesc(C.status()) end) end
+        if vz.cleanerStatusEl then pcall(config.funcs.sd, vz.cleanerStatusEl, C.status()) end
         local prof = config.prof
         if prof and prof.on then
             local d = work
@@ -42470,6 +43072,9 @@ function config.funcs.buhbyegravellllllll________()
     end)
     step("fov listeners", function()
         release(varibz, "fovModeConn")
+        if varibz.gcGoalSet then pcall(collectgarbage, "setgoal", 200) varibz.gcGoalSet = nil end
+        release(varibz, "quietInputA")
+        release(varibz, "quietInputB")
         release(varibz, "fovTouchMoved")
         release(varibz, "fovTouchEnded")
         pcall(function()
@@ -42825,7 +43430,7 @@ function config.funcs.buhbyegravellllllll________()
             "worldProximityEnabled", "worldLoopFireEnabled", "worldXrayEnabled",
             "camYOffsetEnabled", "Viewing", "QuickToggles", "KeybindsEnabled",
             "antiafk", "SSEnabled", "isTeleported", "desync", "desyncActive",
-            "cframeView", "ignoreFriends",
+            "cframeView", "ignoreFriends", "ignoreTeammates",
         }, false)
         config.SA2_Wallbang = false
         config.SA2_MaxPhases = 0
