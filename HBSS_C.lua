@@ -3643,6 +3643,7 @@ for k, v in pairs({
     SA2_RenderStepPriority = 0,
     SA2_BulletTeleport = false,
     SA2_Prediction = 0,
+    useActors = true,
     customRemoteNames = {"hit", "bullet", "projectile", "hitscan"},
     defaultRemoteNames = {
         "hit", "bullet", "projectile", "hitscan",
@@ -3719,6 +3720,13 @@ for k, v in pairs({
     lineThickness = 1,
     lineESPData = {},
     esphertz = 100,
+    espLOD = true,
+    espLODTiers = {
+        { 150, math.huge },
+        { 400, 30 },
+        { 900, 15 },
+        { math.huge, 8 },
+    },
     espMaxDist = 3000,
     perfEnabled = true,
     perfTargetFps = 50,
@@ -3975,6 +3983,7 @@ for k, v in pairs({
     desyncPost = false,
     anchorMe = false,
     hideMe = false,
+    rapidDisplacement = false,
     hideMethod = "UnderSync",
     networkDelay = 0,
     networkDelayEnabled = false,
@@ -4501,6 +4510,7 @@ for k, v in pairs({
             ["Desync Method"] = "Seat&Weld = the old seat trick\nPostSimulation = freezes your server position while you keep moving locally",
             ["Hide Me"] = "moves your server position far away so nobody can find or hit you. works on whichever of Desync / Position Stutter is on PostSimulation: Desync hides you the whole time, Position Stutter hides you only while a stutter freeze happens, both on PostSimulation = both hide. locked if neither is",
             ["Hide Method"] = "linked to Hide Me (and to the PostSimulation methods). FarSync = extreme position displacement, UnderSync = puts your server position below where you stand",
+            ["Rapid Displacement"] = "Your serverpos gets rapidly teleported to a random different one every physicstep.. causes lag and has a ban-risk",
             ["Position Delay"] = "delays the position others see for you. not a real RakNet delay. very high values also delay Gravel's own wallchecks",
             ["Delay Amount"] = "how many ms late others see you",
             ["Position Stutter"] = "makes you randomly freeze for other players, like lag. not a real RakNet fakeping. very high values delay Gravel's wallchecks too",
@@ -4806,6 +4816,7 @@ for k, v in pairs({
             ["server::getaway method"] = "◇",
             ["server::hide me"] = "◇",
             ["server::hide method"] = "◇",
+            ["server::rapid displacement"] = "◇⚠",
             ["server::min group rank"] = "◇",
             ["server::network visualizer"] = "◇",
             ["server::anchor me"] = "◇⚠",
@@ -9117,6 +9128,7 @@ do
         end },
         { "hideMethod", def = "UnderSync" },
         { "anchorMe", def = false },
+        { "rapidDisplacement", def = false },
         { "hideMe", def = false, on = function()
             if config.funcs.netVisRefresh then task.defer(config.funcs.netVisRefresh) end
         end },
@@ -16985,6 +16997,118 @@ do
         return config.funcs.raycat(origin, direction, filter, respectCanCollide, "raykitty", rev)
     end
 end
+do
+    local WORKER = [==[
+        local CoreGui = game:GetService("CoreGui")
+        local actor = CoreGui:FindFirstChild("__NAME__")
+        if not actor then return end
+        local reply = actor:FindFirstChild("Reply")
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.IgnoreWater = true
+        local set = {}
+
+        actor:BindToMessage("Filter", function(list, chars, respect)
+            params.FilterDescendantsInstances = list
+            params.RespectCanCollide = respect
+            table.clear(set)
+            for _, c in ipairs(chars) do set[c] = true end
+        end)
+
+        actor:BindToMessageParallel("Ray", function(key, origin, target)
+            local result = workspace:Raycast(origin, target - origin, params)
+            local visible = result == nil
+            local w = result and result.Instance
+            for _ = 1, 8 do
+                if not w then break end
+                if set[w] then visible = true break end
+                w = w.Parent
+            end
+            task.synchronize()
+            reply:Fire("result", key, visible)
+        end)
+
+        reply:Fire("ready")
+    ]==]
+
+    local actor, ready, lastFilter = nil, false, 0
+    local results = setmetatable({}, { __mode = "k" })
+
+    local ok, err = pcall(function()
+        assert(run_on_actor, "executor has no run_on_actor")
+        actor = Instance.new("Actor")
+        actor.Name = "G_" .. game:GetService("HttpService"):GenerateGUID(false)
+        local reply = Instance.new("BindableEvent")
+        reply.Name = "Reply"
+        reply.Parent = actor
+        reply.Event:Connect(function(kind, key, visible)
+            if kind == "ready" then
+                ready = true
+            elseif key then
+                local r = results[key]
+                if r then r.v, r.t, r.busy = visible, os.clock(), false end
+            end
+        end)
+        actor.Parent = game:GetService("CoreGui")
+        run_on_actor(actor, (WORKER:gsub("__NAME__", actor.Name)))
+    end)
+    if not ok then warn("[Gravel] actors unavailable: " .. tostring(err)) end
+
+    local function sendFilter(now)
+        if now - lastFilter < 0.2 then return end
+        lastFilter = now
+        local list, chars = {}, {}
+        if localPlayer.Character then list[1] = localPlayer.Character end
+        for _, pl in ipairs(config.funcs.plist()) do
+            local ch = pl ~= localPlayer and pl.Character
+            if ch then
+                list[#list + 1] = ch
+                chars[#chars + 1] = ch
+            end
+        end
+        for _, npc in ipairs(config.varibz.npcCache.list) do
+            if npc and npc.Parent then
+                list[#list + 1] = npc
+                chars[#chars + 1] = npc
+            end
+        end
+        for _, part in pairs(config.proxyHitboxes) do
+            if part and part.Parent then list[#list + 1] = part end
+        end
+        for _, data in pairs(config.hitboxExpandedParts) do
+            if data and data.part and data.part.Parent then list[#list + 1] = data.part end
+        end
+        actor:SendMessage("Filter", list, chars, config.wallFilter.noCollision == true)
+    end
+    function config.funcs.actorVisible(target, maxDistance)
+        if not (ready and config.useActors) or config.funcs.wallSkipActive() then return nil end
+        local char = config.funcs.getTargetCharacter(target)
+        local mine = localPlayer.Character
+        if not (char and mine) then return nil end
+        local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head")
+        local from = mine:FindFirstChild("Head") or mine:FindFirstChild("HumanoidRootPart")
+        if not (root and from) then return nil end
+        local origin, pos = from.Position, root.Position
+        if config.funcs.netUndo then origin = config.funcs.netUndo(origin) end
+        if maxDistance and (pos - origin).Magnitude > maxDistance then return false end
+
+        local now = os.clock()
+        local r = results[target]
+        if not r then r = { t = 0, sent = 0 }; results[target] = r end
+        if not r.busy or now - r.sent > 0.5 then
+            sendFilter(now)
+            r.busy, r.sent = true, now
+            actor:SendMessage("Ray", target, origin, pos)
+        end
+        if now - r.t < 0.3 then return r.v end
+        return nil
+    end
+
+    function config.funcs.actorStop()
+        ready = false
+        if actor then actor:Destroy() actor = nil end
+    end
+end
 
 local function IsPlayerVisible(player, maxDistance)
     local isPlayer = typeof(player) == "Instance" and player:IsA("Player")
@@ -17707,7 +17831,10 @@ local function GetClosestPlayer()
                             if config.SA2_Wallcheck then
                                 local cached = sdCache[p]
                                 local visible = false
-                                if cached and cached.r == rangeNow and (currentTime - cached.time) < (cached.ttl or 0.2) then
+                                local fromActor = config.funcs.actorVisible(p, rangeNow)
+                                if fromActor ~= nil then
+                                    visible = fromActor
+                                elseif cached and cached.r == rangeNow and (currentTime - cached.time) < (cached.ttl or 0.2) then
                                     visible = cached.visible
                                 else
                                     local isCur = (p == config.SA2_currentTarget)
@@ -19805,7 +19932,13 @@ do
                 local y = math.max(base.Position.Y - depth, minY)
                 root.CFrame = base + Vector3.new(0, y - base.Position.Y, 0)
             else
-                root.CFrame = base + Vector3.new(100000, 0, 100000)
+                if config.rapidDisplacement then
+                    local a = math.random() * math.pi * 2
+                    local r = math.random(60000, 150000)
+                    root.CFrame = base + Vector3.new(math.cos(a) * r, math.random(0, 5000), math.sin(a) * r)
+                else
+                    root.CFrame = base + Vector3.new(100000, 0, 100000)
+                end
             end
             nv.syncUntil = now + 1.5
             nv.posOverridden = true
@@ -20131,6 +20264,12 @@ function config.funcs.desyncMethodApply()
         pcall(function()
             ael.LockedTitle = (isPost or stutPost) and "Needs Desync or Position Stutter\nturned on with PostSimulation" or "Needs ''PostSimulation'' on\nDesync or Position Stutter"
             if hideOk then ael:Unlock() else ael:Lock() end
+        end)
+    end
+    local rel = config.rapidDisplaceEl
+    if rel then
+        pcall(function()
+            if (isPost or stutPost) and config.hideMethod == "FarSync" then rel:Unlock() else rel:Lock() end
         end)
     end
     if config.desyncActive and (config.desyncPost and true or false) ~= isPost then
@@ -23210,6 +23349,29 @@ function E.updateTarget(t, cam, vpX, vpY, camPos, lineFrom)
     end
 end
 
+E.lod = setmetatable({}, { __mode = "k" })
+function E.lodDue(t, now, camPos, look, pscale)
+    if not config.espLOD then return true end
+    local char = config.funcs.getTargetCharacter(t)
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return true end
+    local s = E.lod[t]
+    if not s then
+        E.lod[t] = { at = now, look = look }
+        return true
+    end
+    local hz = math.huge
+    local dist = (root.Position - camPos).Magnitude
+    for _, tier in ipairs(config.espLODTiers) do
+        if dist <= tier[1] then hz = tier[2] break end
+    end
+    if now - s.at >= pscale / hz or config.funcs.isPlayerBeingTargeted(t) or s.look:Dot(look) < 0.99996 then
+        s.at, s.look = now, look
+        return true
+    end
+    return false
+end
+
 function E.step(dt)
     if not config.espMasterEnabled then
         E.stop()
@@ -23234,8 +23396,11 @@ function E.step(dt)
     local lineFrom = nil
     if config.lineESPEnabled then lineFrom = E.computeLineFrom(vp.X, vp.Y) end
     local list = E.list
+    local look = cam.CFrame.LookVector
     for i = 1, #list do
-        E.updateTarget(list[i], cam, vp.X, vp.Y, camPos, lineFrom)
+        if E.lodDue(list[i], now, camPos, look, pscale) then
+            E.updateTarget(list[i], cam, vp.X, vp.Y, camPos, lineFrom)
+        end
     end
 end
 
@@ -39312,6 +39477,18 @@ lazyTab(ServerTab, "Server", function()
         Callback = function(Option)
             if type(Option) == "table" then Option = Option[1] end
             config.hideMethod = Option or "FarSync"
+            config.funcs.desyncMethodApply()
+        end
+    })
+    config.rapidDisplaceEl = ServerTab:Toggle({
+        Title = "⇵ Rapid Displacement",
+        Desc = "ur server position jumps to a new far spot nonstop while hidden\nmight be useful for some games but can ban you\nand can get laggy :c",
+        Locked = not ((config.desyncMethod == "PostSimulation" or config.fakePingMethod == "PostSimulation") and config.hideMethod == "FarSync"),
+        LockedTitle = "Needs Hide Method: FarSync",
+        Value = config.rapidDisplacement or false,
+        Bind = function() return config.rapidDisplacement end,
+        Callback = function(v)
+            config.rapidDisplacement = v
         end
     })
     do
@@ -39320,7 +39497,7 @@ lazyTab(ServerTab, "Server", function()
             local isPost = config.desyncMethod == "PostSimulation"
             local stutPost = config.fakePingMethod == "PostSimulation"
             local ok = ((config.desync and isPost) or (config.fakePing and stutPost)) and true or false
-            local key = (ok and "1" or "0") .. (isPost and "1" or "0") .. (stutPost and "1" or "0") .. (config.hideMeEl and "1" or "0") .. (config.anchorMeEl and "1" or "0")
+            local key = (ok and "1" or "0") .. (isPost and "1" or "0") .. (stutPost and "1" or "0") .. (config.hideMeEl and "1" or "0") .. (config.anchorMeEl and "1" or "0") .. tostring(config.hideMethod) .. (config.rapidDisplaceEl and "1" or "0")
             if key == lastLock then return false end
             lastLock = key
             if config.funcs.desyncMethodApply then pcall(config.funcs.desyncMethodApply) end
@@ -44054,6 +44231,7 @@ config.state.gravelUnloaded = false
 function config.funcs.buhbyegravellllllll________()
     if config.state.gravelUnloaded then return end
     config.state.gravelUnloaded = true
+    pcall(config.funcs.actorStop)
     pcall(Gloader.abort)
     pcall(function() Alurt.Destroy() end)
     config.funcs.Grint("Unload", "unloading gravel...")
@@ -44343,6 +44521,7 @@ function config.funcs.buhbyegravellllllll________()
         config.desyncHiddenPos = nil
         config.desyncPost = false
         config.hideMe = false
+        config.rapidDisplacement = false
         if config.funcs.fakePingSet then pcall(config.funcs.fakePingSet, false) end
         if config.funcs.netVisStop then config.funcs.netVisStop() end
         config.networkDelayEnabled = false
