@@ -37,7 +37,7 @@ print([[
              .--+++---.                                            
                                                                    
 
-           “reviewers when they see this script, they'll go: 'CTRL+F'” 
+           “oh that's me, pure aura” 
                                            
                                     - Gpssickle
                                                                                             
@@ -58,13 +58,16 @@ getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ = "_C" --type '_C' for da testing 
 
 -- build count
 do
-    local Index = 49
-    local Index_C = 49
+    local Index = 50
+    local Index_C = 50
     pcall(function() getgenv().__gcc_build = {Index, Index_C} end)
     pcall(function()
         if not (writefile and isfile and readfile) then return end
+        local mine = getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ == "_C" and "Index.tstgrvl" or "Index.grvl"
+        getgenv().__gcc_updated = nil
         for file, value in pairs({["Index.grvl"] = Index, ["Index.tstgrvl"] = Index_C}) do
             local old = isfile(file) and tonumber((readfile(file):match("%d+"))) or 0
+            if file == mine and old > 0 and value > old then getgenv().__gcc_updated = true end
             if value > old then writefile(file, tostring(value))
             elseif not isfile(file) then writefile(file, "0") end
         end
@@ -3978,6 +3981,12 @@ for k, v in pairs({
     netVis = { enabled = false, material = "Neon", color = Color3.fromRGB(0, 170, 255), transparency = 0.5 },
     fakePing = false,
     fakePingMs = 420,
+    backtrack = false,
+    backtrackMs = 200,
+    backtrackVisualizer = false,
+    backtrackThroughWalls = true,
+    backtrackColor = Color3.fromRGB(180, 80, 255),
+    backtrackColorT = 0.6,
     fakePingMethod = "PostSimulation",
     worldProximityEnabled = false,
     worldProximityHoldDuration = 0,
@@ -4066,6 +4075,7 @@ for k, v in pairs({
     materialNames = {},
     tbot = {
         enabled = false,
+        requireKey = false,
         delay = 0.1,
         fovRadius = 10,
         fovVisible = true,
@@ -4110,7 +4120,34 @@ for k, v in pairs({
         freecam = "P",
         gunmods = "K",
         panic = "End",
+        aimkey = "MouseRight",
     },
+    aimbotRequireKey = false,
+    SA2_RequireKey = false,
+    chamsMethod = "BoxHandle",
+    camZoomEnabled = false,
+    camZoomValue = 128,
+    minimapEnabled = false,
+    minimapMethod = "No Viewport",
+    minimapTheme = "UAV",
+    minimapPredict = false,
+    minimapSkipUnanchored = true,
+    minimapSkipTransparent = true,
+    minimapSize = 180,
+    minimapRange = 300,
+    minimapAutoRotate = true,
+    mmEnemyColor = Color3.fromRGB(255, 0, 0),
+    mmTeamColor = Color3.fromRGB(100, 149, 237),
+    mmNpcColor = Color3.fromRGB(255, 160, 40),
+    mmTargetColor = Color3.fromRGB(255, 255, 0),
+    mmSelfColor = Color3.fromRGB(0, 255, 100),
+    mmEnemyColorT = 0,
+    mmTeamColorT = 0,
+    mmNpcColorT = 0,
+    mmTargetColorT = 0,
+    mmSelfColorT = 0,
+    minimapDraggable = false,
+    minimapPos = UDim2.new(1, -12, 0, 70),
     touchFov = {
         pos = nil,
         touch = nil,
@@ -4459,7 +4496,7 @@ for k, v in pairs({
             ["Detect Staffs"] = "watches for owners, admins and mods in the server (including ones already there) and runs your GetAway Method",
             ["GetAway Method"] = "what happens when staff is detected: Notify, Join (hop to another server), Panic, or Unload Gravel (unloads quietly)",
             ["Min Group Rank"] = "group games only: anyone at or above this group rank counts as staff",
-            ["Toggle FakNet ('J')"] = "master switch for the network tricks below (Desync, Position Delay, Position Stutter). they do nothing while this is off",
+            ["Toggle FakNet ('J')"] = "master switch for the network tricks below (Desync, Position Delay, Position Stutter, Backtracking). they do nothing while this is off",
             ["Desync"] = "makes the server see your character somewhere other than where you are. not a real RakNet desync",
             ["Desync Method"] = "Seat&Weld = the old seat trick\nPostSimulation = freezes your server position while you keep moving locally",
             ["Hide Me"] = "moves your server position far away so nobody can find or hit you. works on whichever of Desync / Position Stutter is on PostSimulation: Desync hides you the whole time, Position Stutter hides you only while a stutter freeze happens, both on PostSimulation = both hide. locked if neither is",
@@ -4471,6 +4508,11 @@ for k, v in pairs({
             ["Stutter Length"] = "the longest a single freeze can last, in ms",
             ["Auto Replication"] = "nudges your real position a tiny bit while you stand still so it keeps replicating to the server",
             ["Network Visualizer"] = "shows a ghost of your character where other players see you in server",
+            ["Backtracking"] = "shows the bodies of other targets where they were a moment ago, so aiming at Head or torso goes for the old spot (HumanoidRootPart stays real). needs FakNet on. it only lands hits in games whose server accepts slightly old positions",
+            ["Backtrack Time"] = "how far back in time targets are shown, in ms. bigger = older spot",
+            ["Backtrack Visualizer"] = "boxes where each target really is right now",
+            ["Visualizer see-thru walls"] = "on = the visualizer boxes show through walls. off = walls hide them",
+            ["Map AutoRotate"] = "on = the minimap turns so your arrow always points up. off = North stays on top",
             ["Anchor Me"] = "anchors your root part right after PostSimulation moves it (Position Stutter / Delay / Desync), then unanchors before physics. less server shaking. the Network Visualizer drops its shake while on",
             ["Network Visualizer Material"] = "the material of the network ghost",
             ["Play Music"] = "turns the background music on or off",
@@ -4589,6 +4631,39 @@ for k, v in pairs({
         },
         TagMap = {
             --tab::title
+            ["main::panic"] = "◆",
+            ["main::aim bind"] = "◆",
+            ["main::silent aim"] = "◆",
+            ["main::aimbot"] = "◆",
+            ["main::auto farm key"] = "◆",
+            ["main::anti aim"] = "◆",
+            ["main::faknet"] = "◆",
+            ["main::triggerbot"] = "◆",
+            ["main::bhop"] = "◆",
+            ["main::freecam"] = "◆",
+            ["main::hitbox"] = "◆",
+            ["main::esp"] = "◆",
+            ["main::client"] = "◆",
+            ["main::gunmods"] = "◆",
+            ["main::touch cursor"] = "◇",
+            ["main::ignore material"] = "◇",
+            ["misc::idle after"] = "◆",
+            ["aimbot::require aimkey"] = "◇",
+            ["tbot::require aimkey"] = "◇",
+            ["silentaim::require aimkey"] = "◇",
+            ["misc::custom camera zoom"] = "◇",
+            ["misc::max zoom distance"] = "◇",
+            ["visuals::chams method"] = "◇",
+            ["visuals::toggle minimap"] = "◇",
+            ["visuals::minimap method"] = "◇",
+            ["visuals::viewport theme"] = "◇",
+            ["visuals::vector prediction"] = "◇",
+            ["visuals::skip unanchored"] = "◇",
+            ["visuals::skip transparent"] = "◇",
+            ["visuals::minimap size"] = "◇",
+            ["visuals::minimap range"] = "◇",
+            ["visuals::draggable minimap"] = "◇",
+            ["visuals::map autorotate"] = "◇",
 
             ["antiafk"] = "◆", ["save gpu while idle"] = "◆", ["idle after (sec)"] = "◆", ["idle saver"] = "◆",
             ["show prints"] = "◆", ["show warnings"] = "◆", ["show errors"] = "◆", ["show grints"] = "◆", ["show gerrors"] = "◆",
@@ -4720,6 +4795,10 @@ for k, v in pairs({
             ["runtime::updaters"] = "◇",
             ["runtime::updaters speed"] = "◇",
             ["server::auto replication"] = "◇",
+            ["server::backtracking"] = "◇",
+            ["server::backtrack time"] = "◇",
+            ["server::backtrack visualizer"] = "◇",
+            ["server::visualizer see-thru walls"] = "◇",
             ["server::delay amount"] = "◇",
             ["server::desync"] = "◇",
             ["server::desync method"] = "◇",
@@ -8235,6 +8314,9 @@ config.GlobalKeys = {
     interactionAuraVisualizerMaterial = true, interactionAuraVisualizerShape = true,
     banishIgnoreSitting = true, banishPrediction = true,
     consoleFilters = true,
+    mmEnemyColor = true, mmTeamColor = true, mmNpcColor = true, mmTargetColor = true, mmSelfColor = true,
+    mmEnemyColorT = true, mmTeamColorT = true, mmNpcColorT = true, mmTargetColorT = true, mmSelfColorT = true,
+    backtrackColor = true, backtrackColorT = true,
 }
 config.GCfg = (function()
     local C = { path = "Gravel_Saves/config.cfg", dir = "Gravel_Saves", data = {}, last = nil, loaded = false, autosave = true, saves = 0 }
@@ -9126,6 +9208,25 @@ do
             if config.funcs.updateTriggerBotFOV then pcall(config.funcs.updateTriggerBotFOV) end
         end }
     )
+
+    S.add("backtrack", "backtrackMs", "backtrackVisualizer", "backtrackThroughWalls", "backtrackColorT")
+    S.color("backtrackColor")
+    --aim key, minimap, zoom, chams method
+    S.add(
+        "aimbotRequireKey", "SA2_RequireKey", "tbot.requireKey",
+        { "chamsMethod", ok = function(v) return v == "BoxHandle" or v == "Viewport" end, on = function(v)
+            if config.espMgr and config.espMgr.setChamsMethod then config.espMgr.setChamsMethod(v) end
+        end },
+        "camZoomValue",
+        { "camZoomEnabled", on = function() if config.funcs.camZoomApply then config.funcs.camZoomApply() end end },
+        "minimapMethod", "minimapTheme", "minimapPredict", "minimapSkipUnanchored", "minimapSkipTransparent",
+        "minimapSize", "minimapRange", "minimapAutoRotate",
+        { "minimapEnabled", on = function() if config.funcs.minimapApply then config.funcs.minimapApply() end end }
+    )
+    S.color("mmEnemyColor", "mmTeamColor", "mmNpcColor", "mmTargetColor", "mmSelfColor")
+    S.add("mmEnemyColorT", "mmTeamColorT", "mmNpcColorT", "mmTargetColorT", "mmSelfColorT", "minimapDraggable")
+    S.udim2({ "minimapPos", reset = true })
+    S.after(function() if config.funcs.minimapApply then config.funcs.minimapApply() end end)
 
     --keybinds/patchers/fov mode
     S.add(
@@ -17403,6 +17504,10 @@ local function GetClosestPlayer()
         config.SA2_currentTarget = nil
         return nil
     end
+    if config.funcs.aimBlocked and config.funcs.aimBlocked(config.SA2_RequireKey) then
+        config.SA2_currentTarget = nil
+        return nil
+    end
     local cam = Camera
     local viewport = cam.ViewportSize
     local camPos = config.funcs.realCamCF().Position
@@ -17681,6 +17786,24 @@ local function GetClosestPlayer()
     end
     return nil
 end
+function config.funcs.aimKeyChanged(held)
+    if config.SA2_RequireKey then
+        if held then
+            config.varibz.sa2thing = config.varibz.sa2stuff
+        else
+            folkenstein______ = nil
+            config.SA2_currentTarget = nil
+            config.currentTarget = nil
+            config.varibz.sa2LockUntil = 0
+            local drop = {}
+            for pl in pairs(config.activeApplied) do drop[#drop + 1] = pl end
+            for _, pl in ipairs(drop) do config.funcs.restorePartForPlayer(pl) end
+        end
+    end
+    if config.aimbotRequireKey and config.aimbotEnabled then config.funcs.aimbotUpdate() end
+    updateESPColors()
+end
+
 config.funcs.HB("sa2Patcher", 0, function(deltaTime)
     if not config.varibz.patcher then
         return
@@ -21801,6 +21924,21 @@ function E.catColor(cat)
     if cat == "Blacklisted" then return config.espblc end
     return config.espc
 end
+function E.teamColorOf(t)
+    local tm
+    if t:IsA("Player") then
+        tm = t.Team
+    else
+        local ok, team = pcall(config.funcs.npcTeamObj, t)
+        tm = ok and typeof(team) == "Instance" and team or nil
+    end
+    return tm and tm.TeamColor and tm.TeamColor.Color or nil
+end
+function E.tint(t, cat, targeted)
+    if targeted then return config.esptargetc end
+    cat = cat or "Enemies"
+    return E.outlineColor(t, cat, E.catColor(cat), false)
+end
 function E.mixT(base, t)
     return 1 - (1 - base) * (1 - (t or 0))
 end
@@ -21816,21 +21954,14 @@ function E.catTrans(cat, targeted)
     return config.espcT or 0
 end
 function E.outlineColor(t, cat, fallback, targeted)
-    if not config.espOutlineTrack or targeted or cat == "Non-Humanoids" then return fallback end
+    if not config.espOutlineTrack or targeted or (cat ~= "Enemies" and cat ~= "Teams") then return fallback end
     local oc = E.olCache[t]
     local now = os.clock()
     if oc and now - oc.t < 0.5 and oc.ver == E.ver then return oc.c end
     local isPlayer = t:IsA("Player")
     local col = isPlayer and config.espOutlinePlayerC or config.espOutlineNpcC
     if config.espOutlineTeamColor then
-        local tm
-        if isPlayer then
-            tm = t.Team
-        else
-            local ok, team = pcall(config.funcs.npcTeamObj, t)
-            tm = ok and typeof(team) == "Instance" and team or nil
-        end
-        if tm and tm.TeamColor then col = tm.TeamColor.Color end
+        col = E.teamColorOf(t) or col
     end
     if not oc then oc = {}; E.olCache[t] = oc end
     oc.c, oc.t, oc.ver = col, now, E.ver
@@ -22111,7 +22242,7 @@ local function high(targetPlayer)
     local existing = config.highlightData[targetPlayer]
     if existing then
         if existing.Parent == highlightTarget then 
-            local color = config.funcs.isPlayerBeingTargeted(targetPlayer) and config.esptargetc or E.catColor(cat)
+            local color = E.tint(targetPlayer, cat, config.funcs.isPlayerBeingTargeted(targetPlayer))
             if E.hlLast[targetPlayer] ~= color then
                 E.hlLast[targetPlayer] = color
                 existing.FillColor = color
@@ -22122,7 +22253,7 @@ local function high(targetPlayer)
     end
     
     if not highlightTarget.Parent then return end
-    local color = config.funcs.isPlayerBeingTargeted(targetPlayer) and config.esptargetc or E.catColor(cat)
+    local color = E.tint(targetPlayer, cat, config.funcs.isPlayerBeingTargeted(targetPlayer))
     local highlight = Instance.new("Highlight")
     highlight.Name = config.rngifynames.instname("esp_highlight")
     highlight.FillColor = color
@@ -22768,14 +22899,110 @@ function E.removeChams(t)
     config.chamsData[t] = nil
 end
 
+function E.stopViewportChams()
+    pcall(function() excusemesir.RunService:UnbindFromRenderStep("GravelChamsVP") end)
+    if E.vpGui then
+        pcall(function() E.vpGui:Destroy() end)
+        E.vpGui, E.vpWorld, E.vpCam = nil, nil, nil
+    end
+end
+
+function E.ensureViewport()
+    if E.vpGui and E.vpGui.Parent and E.vpWorld.Parent then return true end
+    E.stopViewportChams()
+    local gui = Instance.new("ScreenGui")
+    gui.Name = config.rngifynames.instname("chams_vp")
+    gui.IgnoreGuiInset = true
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = -10
+    local ok = pcall(function() gui.Parent = excusemesir.CoreGui end)
+    if not ok or not gui.Parent then
+        local pg = localPlayer:FindFirstChildOfClass("PlayerGui")
+        if not pg then return false end
+        gui.Parent = pg
+    end
+    local vp = Instance.new("ViewportFrame")
+    vp.Size = UDim2.fromScale(1, 1)
+    vp.BackgroundTransparency = 1
+    vp.Ambient = Color3.fromRGB(200, 200, 200)
+    vp.LightColor = Color3.new(1, 1, 1)
+    vp.Parent = gui
+    local cam = Instance.new("Camera")
+    cam.Parent = vp
+    vp.CurrentCamera = cam
+    local world = Instance.new("WorldModel")
+    world.Parent = vp
+    E.vpGui, E.vpWorld, E.vpCam = gui, world, cam
+    excusemesir.RunService:BindToRenderStep("GravelChamsVP", Enum.RenderPriority.Last.Value, function()
+        local real = excusemesir.Workspace.CurrentCamera
+        if not real then return end
+        cam.CFrame = real.CFrame
+        cam.FieldOfView = real.FieldOfView
+        for _, cd in pairs(config.chamsData) do
+            if cd.vp then
+                for _, e in ipairs(cd.entries) do
+                    if e.p.Parent then
+                        e.a.CFrame = e.p.CFrame
+                        e.a.Transparency = e.p.Transparency
+                    end
+                end
+            end
+        end
+    end)
+    return true
+end
+
+function E.makeViewportChams(t, char)
+    if not E.ensureViewport() then return end
+    local was = char.Archivable
+    char.Archivable = true
+    local ok, copy = pcall(char.Clone, char)
+    char.Archivable = was
+    if not ok or not copy then return end
+    local entries, junk = {}, {}
+    local function pair(src, dst)
+        if src:IsA("BasePart") then
+            dst.Anchored = true
+            entries[#entries + 1] = { a = dst, p = src }
+        end
+        local kids = dst:GetChildren()
+        local i = 0
+        for _, s in ipairs(src:GetChildren()) do
+            if s.Archivable then
+                i = i + 1
+                local d = kids[i]
+                if d and d.ClassName == s.ClassName then pair(s, d) end
+            end
+        end
+        if dst:IsA("LuaSourceContainer") or dst:IsA("Sound") or dst:IsA("ParticleEmitter")
+            or dst:IsA("Trail") or dst:IsA("Beam") or dst:IsA("BillboardGui") or dst:IsA("Highlight") then
+            junk[#junk + 1] = dst
+        elseif dst:IsA("Humanoid") then
+            dst.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+        end
+    end
+    pair(char, copy)
+    for _, j in ipairs(junk) do j:Destroy() end
+    copy.Parent = E.vpWorld
+    config.chamsData[t] = { vp = true, folder = copy, entries = entries, char = char, n = #char:GetChildren() }
+end
+
+function E.setChamsMethod(v)
+    config.chamsMethod = (v == "Viewport") and "Viewport" or "BoxHandle"
+    for t in pairs(config.chamsData) do E.removeChams(t) end
+    if config.chamsMethod ~= "Viewport" then E.stopViewportChams() end
+    E.refresh()
+end
+
 function E.makeChams(t)
     local char = config.funcs.getTargetCharacter(t)
     if not char then return end
     if config.chamsData[t] then E.removeChams(t) end
+    if config.chamsMethod == "Viewport" then return E.makeViewportChams(t, char) end
     local root = E.ensureChamsRoot()
     if not root then return end
     local cat = E.category(t)
-    local color = config.funcs.isPlayerBeingTargeted(t) and config.esptargetc or E.catColor(cat or "Enemies")
+    local color = E.tint(t, cat, config.funcs.isPlayerBeingTargeted(t))
     local chTr = E.catTrans(cat or "Enemies", config.funcs.isPlayerBeingTargeted(t))
     local folder = Instance.new("Folder")
     folder.Name = config.rngifynames.instname("chams_folder")
@@ -22918,7 +23145,7 @@ function E.updateTarget(t, cam, vpX, vpY, camPos, lineFrom)
     end
 
     local targeted = config.funcs.isPlayerBeingTargeted(t)
-    local baseColor = targeted and config.esptargetc or E.catColor(cat)
+    local baseColor = E.tint(t, cat, targeted)
     local bt = E.catTrans(cat, targeted)
     local color = baseColor
     local hpColor = nil
@@ -22933,7 +23160,7 @@ function E.updateTarget(t, cam, vpX, vpY, camPos, lineFrom)
         E.hlLast[t] = baseColor
         hl.FillColor = baseColor
     end
-    if ch and ch.color ~= baseColor then
+    if ch and not ch.vp and ch.color ~= baseColor then
         ch.color = baseColor
         for _, e in ipairs(ch.entries) do e.a.Color3 = baseColor end
     end
@@ -22942,7 +23169,7 @@ function E.updateTarget(t, cam, vpX, vpY, camPos, lineFrom)
         hl.FillTransparency = E.mixT(0.5, bt)
         hl.OutlineTransparency = E.mixT(0, bt)
     end
-    if ch and ch.tr ~= bt then
+    if ch and not ch.vp and ch.tr ~= bt then
         ch.tr = bt
         for _, e in ipairs(ch.entries) do e.a.Transparency = E.mixT(0.45, bt) end
     end
@@ -23057,6 +23284,7 @@ function E.clearAll()
         pcall(function() E.chamsRoot:Destroy() end)
         E.chamsRoot = nil
     end
+    E.stopViewportChams()
     E.stop()
 end
 function E.refresh()
@@ -23255,10 +23483,9 @@ config.offArrow.update = function(dt)
                     d2 = d2.Unit
                     local pos = center + d2 * radius
 
-                    local color = E.catColor(E.category(target) or "Enemies")
-                    if config.funcs.isPlayerBeingTargeted(target) then
-                        color = config.esptargetc
-                    elseif config.prefColorByHealth then
+                    local aimed = config.funcs.isPlayerBeingTargeted(target)
+                    local color = E.tint(target, E.category(target), aimed)
+                    if not aimed and config.prefColorByHealth then
                         local hum = char:FindFirstChildOfClass("Humanoid")
                         if hum then color = E.hpColor(hum) end
                     end
@@ -24117,7 +24344,7 @@ config.aimAtFovPoint = function(cam, targetPos, pixel)
 end
 
 function config.funcs.aimbotUpdate()
-    if not config.aimbotEnabled then
+    if not config.aimbotEnabled or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.aimbotRequireKey)) then
         if config.aimbotCurrentTarget then
             config.aimbotCurrentTarget = nil
             updateESPColors()
@@ -24253,7 +24480,8 @@ function config.funcs.aimApply(dt)
     local st = config.varibz.aimState
     if not st then return end
     local part = st.part
-    if not config.aimbotEnabled or not part or not part.Parent then
+    if not config.aimbotEnabled or not part or not part.Parent
+        or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.aimbotRequireKey)) then
         config.varibz.aimState = nil
         return
     end
@@ -24500,6 +24728,23 @@ end
 
 local function triggerBotUpdate()
     if not config.tbot.enabled then return end
+    if config.funcs.aimBlocked and config.funcs.aimBlocked(config.tbot.requireKey) then
+        config.tbotcurrenttarget = nil
+        config.tbotTargetted = false
+        config.varibz.tbotSeen = nil
+        if config.tbotPressed then
+            config.tbotPressed = false
+            pcall(function()
+                excusemesir.VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+            end)
+        end
+        local ring = config.tbot.fovCircle
+        if ring and ring.RingStroke then
+            ring.RingStroke.Color = config.tbot.fovColor or Color3.new(0, 0, 0)
+            if config.funcs.applyTbotFovTrans then config.funcs.applyTbotFovTrans(false) end
+        end
+        return
+    end
     local camera = excusemesir.Workspace.CurrentCamera
     if not camera then return end
     local viewportSize = camera.ViewportSize
@@ -25240,6 +25485,14 @@ config.funcs.yesh = function()
             Ring = Color3.fromRGB(25, 25, 25), Thumb = Color3.fromRGB(60, 60, 60), Jump = Color3.fromRGB(25, 25, 25),
             Icon = Color3.fromRGB(200, 200, 200), Stroke = Color3.fromRGB(90, 90, 90), Thickness = 2,
         })
+        if not mono and config.funcs.themeColors then
+            local bg, border = config.funcs.themeColors()
+            local light = bg.R * 0.299 + bg.G * 0.587 + bg.B * 0.114 > 0.5
+            put(COLORS, {
+                Ring = bg, Jump = bg, Thumb = bg:Lerp(border, 0.5), Stroke = border,
+                Icon = light and Color3.fromRGB(20, 20, 20) or Color3.fromRGB(220, 220, 220),
+            })
+        end
         put(StickIdle, mono and { Fill = 0.55, Stroke = 0.35, Thumb = 0.3 } or { Fill = 0.55, Stroke = 0.55, Thumb = 0.35 })
         put(StickActive, mono and { Fill = 0.3, Stroke = 0.1, Thumb = 0.1 } or { Fill = 0.30, Stroke = 0.25, Thumb = 0.15 })
         put(JumpIdle, mono and { Fill = 0.5, Stroke = 0.35 } or { Fill = 0.50, Stroke = 0.45 })
@@ -25632,10 +25885,13 @@ function config.funcs.qtPal()
         return {bg = b, bgT = 0.35, strokeT = 0.3, label = w, action = w,
             onBg = w, onC = b, offBg = b, offC = w, toggleStrokeT = 0.3, flash = Color3.fromRGB(110, 110, 110)}
     end
-    return {bg = Color3.fromRGB(25, 25, 25), bgT = 0, strokeT = 1, label = Color3.fromRGB(200, 200, 200),
-        action = Color3.fromRGB(255, 90, 90), onBg = Color3.fromRGB(0, 100, 0), onC = Color3.fromRGB(0, 170, 0),
-        offBg = Color3.fromRGB(15, 15, 15), offC = Color3.fromRGB(60, 60, 60), toggleStrokeT = 1,
-        flash = Color3.fromRGB(120, 20, 20)}
+    local bg, border = Color3.fromRGB(25, 25, 25), Color3.fromRGB(90, 90, 90)
+    if config.funcs.themeColors then bg, border = config.funcs.themeColors() end
+    local light = bg.R * 0.299 + bg.G * 0.587 + bg.B * 0.114 > 0.5
+    local text = light and Color3.fromRGB(20, 20, 20) or Color3.fromRGB(220, 220, 220)
+    return {bg = bg, bgT = 0, strokeT = 0.15, stroke = border, label = text, action = text,
+        onBg = bg:Lerp(border, 0.45), onC = border, offBg = bg:Lerp(text, 0.08), offC = bg:Lerp(text, 0.35),
+        toggleStrokeT = 0.5, flash = bg:Lerp(border, 0.3)}
 end
 function config.funcs.CreateQT()
     if gui.mobileGui and gui.mobileGui.ScreenGui and gui.mobileGui.ScreenGui.Parent then
@@ -25703,7 +25959,7 @@ function config.funcs.CreateQT()
         main.Visible = config.selectedQuickToggles[name] or false
         main.Parent = container
         local mainStroke = Instance.new("UIStroke")
-        mainStroke.Color = Color3.fromRGB(255, 255, 255)
+        mainStroke.Color = P0.stroke or Color3.fromRGB(255, 255, 255)
         mainStroke.Thickness = 1
         mainStroke.Transparency = P0.strokeT
         mainStroke.LineJoinMode = Enum.LineJoinMode.Miter
@@ -25737,7 +25993,7 @@ function config.funcs.CreateQT()
         toggleBg.ClipsDescendants = false
         toggleBg.Parent = main
         local toggleStroke = Instance.new("UIStroke")
-        toggleStroke.Color = Color3.fromRGB(255, 255, 255)
+        toggleStroke.Color = P0.stroke or Color3.fromRGB(255, 255, 255)
         toggleStroke.Thickness = 1
         toggleStroke.Transparency = P0.toggleStrokeT
         toggleStroke.Parent = toggleBg
@@ -25985,11 +26241,11 @@ function config.funcs.CreateQT()
                 local TS = excusemesir.TweenService
                 local on = getter() and true or false
                 TS:Create(main, info, {BackgroundColor3 = P.bg, BackgroundTransparency = P.bgT}):Play()
-                TS:Create(mainStroke, info, {Transparency = P.strokeT}):Play()
+                TS:Create(mainStroke, info, {Transparency = P.strokeT, Color = P.stroke or Color3.fromRGB(255, 255, 255)}):Play()
                 TS:Create(label, info, {TextColor3 = isToggle == false and P.action or P.label}):Play()
                 TS:Create(toggleBg, info, {BackgroundColor3 = on and P.onBg or P.offBg}):Play()
                 TS:Create(circle, info, {BackgroundColor3 = on and P.onC or P.offC}):Play()
-                TS:Create(toggleStroke, info, {Transparency = P.toggleStrokeT}):Play()
+                TS:Create(toggleStroke, info, {Transparency = P.toggleStrokeT, Color = P.stroke or Color3.fromRGB(255, 255, 255)}):Play()
             end
         }
     end
@@ -26240,7 +26496,7 @@ function config.funcs.onRenderStep()
         camera = excusemesir.Workspace.CurrentCamera
         if not camera then return end
     end
-    if not config.funcs.hbOn() then
+    if not config.funcs.hbOn() or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.SA2_RequireKey)) then
         if config.currentTarget ~= nil then
             config.currentTarget = nil
             updateESPColors()
@@ -26945,6 +27201,34 @@ function __A6rfRsmQ5A02()
     indicatorSwitchSound.SoundId = "rbxassetid://12222170"
     indicatorSwitchSound.Volume = 0.5
     indicatorSwitchSound.Parent = ScreenGui
+    UIObject1.Image = ""
+    UIObject6.CornerRadius = UDim.new(0, 0)
+    local panel = Instance.new("Frame")
+    panel.Name = "panel"
+    panel.Position = UDim2.fromOffset(10, 12)
+    panel.Size = UDim2.fromOffset(230, 120)
+    panel.BorderSizePixel = 0
+    panel.ZIndex = 0
+    panel.Parent = UIObject1
+    local panelStroke = Instance.new("UIStroke")
+    panelStroke.Thickness = 2
+    panelStroke.LineJoinMode = Enum.LineJoinMode.Miter
+    panelStroke.Parent = panel
+    local function fade()
+        local t = UIObject1.ImageTransparency
+        panel.BackgroundTransparency = math.max(t, 0.15)
+        panelStroke.Transparency = t
+    end
+    UIObject1:GetPropertyChangedSignal("ImageTransparency"):Connect(fade)
+    config.funcs.restyleIndicator = function()
+        local bg, border = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
+        if config.funcs.themeColors then bg, border = config.funcs.themeColors() end
+        if bg.R * 0.299 + bg.G * 0.587 + bg.B * 0.114 > 0.5 then bg = bg:Lerp(Color3.new(0, 0, 0), 0.75) end
+        panel.BackgroundColor3 = bg
+        panelStroke.Color = border
+    end
+    config.funcs.restyleIndicator()
+    fade()
 
     return {
         ScreenGui = ScreenGui,
@@ -27532,6 +27816,28 @@ do
         return WindUI.Theme and WindUI.Theme.Name == "Monochrome"
     end
     mono.active = active
+    local function asColor(v)
+        if typeof(v) == "Color3" then return v end
+        if type(v) == "string" then
+            local ok, c = pcall(Color3.fromHex, v)
+            return ok and c or nil
+        end
+        if type(v) == "table" and typeof(v.Color) == "ColorSequence" then return v.Color.Keypoints[1].Value end
+        return nil
+    end
+    local function lum(c) return c.R * 0.299 + c.G * 0.587 + c.B * 0.114 end
+    function config.funcs.themeColors()
+        local theme = WindUI.Theme
+        if not theme or theme.Name == "Monochrome" then
+            return Color3.new(0, 0, 0), Color3.new(1, 1, 1), theme
+        end
+        local bg = asColor(theme.Background) or Color3.new(0, 0, 0)
+        local border = asColor(theme.Accent)
+        if not border or math.abs(lum(border) - lum(bg)) < 0.2 then
+            border = asColor(theme.Outline) or Color3.new(1, 1, 1)
+        end
+        return bg, border, theme
+    end
     mono.keepBlack = Color3.fromRGB(0, 0, 1)
     function mono.map(c)
         if typeof(c) ~= "Color3" or not active() or c == mono.keepBlack then return c end
@@ -27564,6 +27870,7 @@ do
     function mono.refresh()
         pcall(function() if config.funcs.restyleQT then config.funcs.restyleQT() end end)
         pcall(function() if config.funcs.restyleMobile then config.funcs.restyleMobile() end end)
+        pcall(function() if config.funcs.restyleIndicator then config.funcs.restyleIndicator() end end)
         for obj, info in pairs(mono.reg) do
             pcall(function()
                 if info.tag then
@@ -28142,7 +28449,7 @@ function config.funcs.showFpsOverlay()
     main.Active = true
     main.Parent = screen
     local stroke = Instance.new("UIStroke", main)
-    stroke.Color, stroke.Transparency = Color3.fromRGB(255, 255, 255), P.strokeT
+    stroke.Color, stroke.Transparency = P.stroke or Color3.fromRGB(255, 255, 255), P.strokeT
     stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     stroke.LineJoinMode = Enum.LineJoinMode.Miter
     Instance.new("UIScale", main).Scale = config.QTScale or 1
@@ -28196,6 +28503,7 @@ function config.funcs.showFpsOverlay()
         local pal = config.funcs.qtPal()
         main.BackgroundColor3, main.BackgroundTransparency = pal.bg, pal.bgT
         stroke.Transparency, text.TextColor3 = pal.strokeT, pal.label
+        stroke.Color = pal.stroke or Color3.fromRGB(255, 255, 255)
         text.Text = table.concat({
             string.format("FPS: %.0f", frames / total),
             string.format("Frame: %.1fms (worst %.1f)", total / frames * 1000, worst * 1000),
@@ -30467,6 +30775,16 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
+    Title = "Aim Bind",
+    Desc = "hold it 4 features with 'Require AimKey' :p\n\nworks even if the Keybinds are disabled c:",
+    Value = config.Keybinds.aimkey or "MouseRight",
+    Bind = function() return config.Keybinds.aimkey end,
+    Changed = function(key)
+        config.Keybinds.aimkey = key
+    end
+})
+
+MainTab:Keybind({
     Title = "Silent Aim",
     Desc = "Toggle Silent Aim",
     Value = config.Keybinds.silentaim or "R",
@@ -32599,7 +32917,7 @@ VisualsTab:Dropdown({
 
 VisualsTab:Toggle({
     Title = "ESP Outline Tracks Type & Team",
-    Desc = "box outline uses Players/NPCs colors + the target's team color",
+    Desc = "every ESP part (n minimap team color) uses Players/NPCs colors + team color",
     Value = config.espOutlineTrack or false,
     Bind = function() return config.espOutlineTrack end,
     Callback = function(v)
@@ -32637,7 +32955,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "Toggle Highlight ESP",
+        Title = "↳ Toggle Highlight ESP",
         Desc = "highlight or outline whatever",
         Value = config.prefHighlightESP or false,
         Bind = function() return config.prefHighlightESP end,
@@ -32648,7 +32966,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "Toggle Text ESP",
+        Title = "↳ Toggle Text ESP",
         Desc = "shows ur opponents irl name... trust",
         Value = config.prefTextESP or false,
         Bind = function() return config.prefTextESP end,
@@ -32659,7 +32977,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Dropdown({
-        Title = "↳ ESP Method",
+        Title = "⇵ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -32674,7 +32992,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "Toggle Box ESP",
+        Title = "↳ Toggle Box ESP",
         Desc = "weird 2d box",
         Value = config.prefBoxESP or false,
         Bind = function() return config.prefBoxESP end,
@@ -32685,7 +33003,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Dropdown({
-        Title = "↳ ESP Method",
+        Title = "⇵ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -32700,7 +33018,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "Toggle Health ESP",
+        Title = "↳ Toggle Health ESP",
         Desc = "HP bars... bar..",
         Value = config.prefHealthESP or false,
         Bind = function() return config.prefHealthESP end,
@@ -32711,7 +33029,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Dropdown({
-        Title = "↳ ESP Method",
+        Title = "⇵ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -32726,7 +33044,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "Toggle Head Dot ESP",
+        Title = "↳ Toggle Head Dot ESP",
         Desc = "poki dots on yer screen",
         Value = config.prefHeadDotESP or false,
         Bind = function() return config.prefHeadDotESP end,
@@ -32745,7 +33063,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Dropdown({
-        Title = "↳ ESP Method",
+        Title = "⇵ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -32760,7 +33078,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "Toggle Skeleton ESP",
+        Title = "↳ Toggle Skeleton ESP",
         Desc = "bone lines... spooky scary",
         Value = config.prefSkeletonESP or false,
         Bind = function() return config.prefSkeletonESP end,
@@ -32770,7 +33088,7 @@ VisualsTab:Toggle({
     })
 
     VisualsTab:Dropdown({
-        Title = "↳ ESP Method",
+        Title = "⇵ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -32785,7 +33103,7 @@ VisualsTab:Toggle({
     })
 
     VisualsTab:Toggle({
-        Title = "Toggle Chams ESP",
+        Title = "↳ Toggle Chams ESP",
         Desc = "x-ray'd blocks",
         Value = config.prefChamsESP or false,
         Bind = function() return config.prefChamsESP end,
@@ -32794,8 +33112,131 @@ VisualsTab:Toggle({
         end
     })
 
+    VisualsTab:Dropdown({
+        Title = "⇵ Chams Method",
+        Desc = "BoxHandle = solid colored boxes\nViewport = their real body thru wallz",
+        Values = {"BoxHandle", "Viewport"},
+        Value = config.chamsMethod or "BoxHandle",
+        Multi = false,
+        Callback = function(Option)
+            if type(Option) == "table" then Option = Option[1] end
+            config.espMgr.setChamsMethod(Option)
+        end
+    })
+
+do
+    local worldEls = {}
+    local function refreshLocks()
+        for _, el in ipairs(worldEls) do
+            pcall(function()
+                el.LockedTitle = "Needs ''Viewport'' Minimap Method"
+                if config.minimapMethod == "Viewport" then el:Unlock() else el:Lock() end
+            end)
+        end
+    end
+    local function set(key, value)
+        if config[key] == value then return end
+        config[key] = value
+        config.funcs.minimapApply()
+    end
     VisualsTab:Toggle({
-        Title = "Toggle Tracer ESP",
+        Title = "↳ Toggle Minimap",
+        Desc = "where is everyone.. :oo",
+        Value = config.minimapEnabled or false,
+        Bind = function() return config.minimapEnabled end,
+        Callback = function(v) set("minimapEnabled", v) end
+    })
+    VisualsTab:Dropdown({
+        Title = "⇵ Minimap Method",
+        Desc = "show only dots or the whole map :oo",
+        Values = {"No Viewport", "Viewport"},
+        Value = config.minimapMethod or "No Viewport",
+        Multi = false,
+        Callback = function(Option)
+            if type(Option) == "table" then Option = Option[1] end
+            set("minimapMethod", Option)
+            refreshLocks()
+        end
+    })
+    worldEls[1] = VisualsTab:Dropdown({
+        Title = "⇵ Viewport Theme",
+        Desc = "UAV = real colors :p\nVector = black n white outlines :o",
+        Values = {"UAV", "Vector"},
+        Value = config.minimapTheme or "UAV",
+        Multi = false,
+        Callback = function(Option)
+            if type(Option) == "table" then Option = Option[1] end
+            set("minimapTheme", Option)
+        end
+    })
+    worldEls[2] = VisualsTab:Toggle({
+        Title = "⇵ Vector Prediction",
+        Desc = "Vector theme only.. guesses floors n merges grouped parts.........",
+        Value = config.minimapPredict or false,
+        Bind = function() return config.minimapPredict end,
+        Callback = function(v) set("minimapPredict", v) end
+    })
+    worldEls[3] = VisualsTab:Toggle({
+        Title = "⇵ Skip Unanchored",
+        Desc = "don't render loose parts :T",
+        Value = config.minimapSkipUnanchored ~= false,
+        Bind = function() return config.minimapSkipUnanchored end,
+        Callback = function(v) set("minimapSkipUnanchored", v) end
+    })
+    worldEls[4] = VisualsTab:Toggle({
+        Title = "⇵ Skip Transparent",
+        Desc = "don't render see-through parts :/",
+        Value = config.minimapSkipTransparent ~= false,
+        Bind = function() return config.minimapSkipTransparent end,
+        Callback = function(v) set("minimapSkipTransparent", v) end
+    })
+    VisualsTab:Slider({
+        Title = "⇵ Minimap Size",
+        Desc = "big map smol map",
+        IsTextbox = true,
+        Step = 10,
+        Suffix = "px",
+        Value = { Min = 100, Max = 400, Default = config.minimapSize or 180 },
+        Callback = function(value) set("minimapSize", value) end
+    })
+    VisualsTab:Slider({
+        Title = "⇵ Minimap Range",
+        Desc = "how far the map sees :o",
+        IsTextbox = true,
+        Step = 25,
+        Suffix = " studs",
+        Value = { Min = 50, Max = 1000, Default = config.minimapRange or 300 },
+        Callback = function(value) set("minimapRange", value) end
+    })
+    VisualsTab:Toggle({
+        Title = "⇵ Map AutoRotate",
+        Desc = "map spins where ur looking :o",
+        Value = config.minimapAutoRotate ~= false,
+        Bind = function() return config.minimapAutoRotate end,
+        Callback = function(v) set("minimapAutoRotate", v and true or false) end
+    })
+    VisualsTab:Toggle({
+        Title = "⇵ Draggable Minimap",
+        Desc = "uhhhhhh dragging",
+        Value = config.minimapDraggable or false,
+        Bind = function() return config.minimapDraggable end,
+        Callback = function(v) set("minimapDraggable", v) end
+    })
+    VisualsTab:Button({
+        Title = "⇵ Reset Minimap Position",
+        Desc = "HURRY GO BAC",
+        Icon = "rotate-ccw",
+        Callback = function()
+            config.minimapPos = UDim2.new(1, -12, 0, 70)
+            config.funcs.minimapApply()
+        end
+    })
+    refreshLocks()
+end
+
+
+    VisualsTab:Toggle({
+        Title = "↳ Toggle Tracer ESP",
         Desc = "weird lines",
         Value = config.lineESPEnabled or false,
         Bind = function() return config.lineESPEnabled end,
@@ -32811,7 +33252,7 @@ VisualsTab:Toggle({
     })
 
     VisualsTab:Dropdown({
-        Title = "↳ ESP Method",
+        Title = "⇵ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -32826,7 +33267,7 @@ VisualsTab:Toggle({
     })
    
     VisualsTab:Toggle({
-        Title = "Toggle Offscreen Arrows",
+        Title = "↳ Toggle Offscreen Arrows",
         Desc = "arrows pointing to ppl ur not looking at...\nturn around and act ''reactive''",
         Value = config.prefOffscreenArrows or false,
         Bind = function() return config.prefOffscreenArrows end,
@@ -33068,6 +33509,28 @@ VisualsTab:Colorpicker({
 
 VisualsTab:Space()
 VisualsTab:Paragraph({
+    Title = "Minimap Colors/Alpha",
+    Desc = "make the arrows pretty",
+    Color = config.Gradow.uicolor.lightGreen
+})
+for _, c in ipairs({
+    { "Enemy", "mmEnemyColor" }, { "Team", "mmTeamColor" }, { "NPC", "mmNpcColor", },
+    { "Target", "mmTargetColor" }, { "Self", "mmSelfColor" },
+}) do
+    VisualsTab:Colorpicker({
+        Title = "Minimap " .. c[1] .. " Dot Color",
+        Desc = c[3] or "paint the arrow",
+        Default = config[c[2]],
+        Transparency = config[c[2] .. "T"] or 0,
+        Callback = function(color, transparency)
+            config[c[2]] = color
+            config[c[2] .. "T"] = transparency or 0
+        end
+    })
+end
+
+VisualsTab:Space()
+VisualsTab:Paragraph({
     Title = "Silent Aim Colors/Alpha",
     Desc = "make circle thing pretty",
     Color = config.Gradow.uicolor.lightGreen
@@ -33254,6 +33717,17 @@ VisualsTab:Dropdown({
                 end
             end
         end
+    end
+})
+
+VisualsTab:Colorpicker({
+    Title = "Backtrack Visualizer Color",
+    Desc = "paint the real spot",
+    Default = config.backtrackColor,
+    Transparency = config.backtrackColorT or 0.6,
+    Callback = function(color, transparency)
+        config.backtrackColor = color
+        config.backtrackColorT = transparency or 0
     end
 })
 
@@ -33699,6 +34173,17 @@ lazyTab(AimbotTab, "Aimbot", function()
     })
     
     AimbotTab:Toggle({
+        Title = "↳ Require AimKey",
+        Desc = "only targets while the Aim Bind is held :p",
+        Value = config.aimbotRequireKey == true,
+        Bind = function() return config.aimbotRequireKey end,
+        Callback = function(v)
+            config.aimbotRequireKey = v
+            config.funcs.aimKeyChanged(config.funcs.aimKeyHeld())
+        end
+    })
+
+    AimbotTab:Toggle({
         Title = "↳ WallCheck AB ('H')",
         Desc = "incoming WALL!!",
         Value = config.aimbotWallCheck or false,
@@ -33887,6 +34372,17 @@ lazyTab(TBotTab, "TBot", function()
     })
 
     TBotTab:Toggle({
+        Title = "↳ Require AimKey",
+        Desc = "only targets while the Aim Bind is held :p",
+        Value = config.tbot.requireKey == true,
+        Bind = function() return config.tbot.requireKey end,
+        Callback = function(v)
+            config.tbot.requireKey = v
+            config.funcs.aimKeyChanged(config.funcs.aimKeyHeld())
+        end
+    })
+
+    TBotTab:Toggle({
         Title = "↳ Wall Check ('Y')",
         Desc = "wallchecker 9999",
         Value = config.tbot.wallCheck or false,
@@ -34069,6 +34565,17 @@ lazyTab(SilentAimTab, "SilentAim", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     
+    SilentAimTab:Toggle({
+        Title = "↳ Require AimKey",
+        Desc = "only targets while the Aim Bind is held :p",
+        Value = config.SA2_RequireKey == true,
+        Bind = function() return config.SA2_RequireKey end,
+        Callback = function(v)
+            config.SA2_RequireKey = v
+            config.funcs.aimKeyChanged(config.funcs.aimKeyHeld())
+        end
+    })
+
     SilentAimTab:Toggle({
         Title = "↳ WallCheck ('U')",
         Desc = "wallchecker 9001",
@@ -37425,6 +37932,7 @@ MiscTab:Button({
         Panic()
     end
 })
+
 MiscTab:Paragraph({
     Title = "Toggles",
     Desc = "small useful stuff",
@@ -37468,6 +37976,28 @@ MiscTab:Toggle({
         end
     end
 })
+    MiscTab:Toggle({
+        Title = "Custom Camera Zoom",
+        Desc = "lets u change the max zoom",
+        Value = config.camZoomEnabled or false,
+        Bind = function() return config.camZoomEnabled end,
+        Callback = function(v)
+            config.camZoomEnabled = v
+            config.funcs.camZoomApply()
+        end
+    })
+    MiscTab:Slider({
+        Title = "↳ Max Zoom Distance",
+        Desc = "big zoom",
+        IsTextbox = true,
+        Step = 1,
+        Suffix = " studs",
+        Value = { Min = 1, Max = 2000, Default = config.camZoomValue or 128 },
+        Callback = function(value)
+            config.camZoomValue = value
+            if config.camZoomEnabled then config.funcs.camZoomApply() end
+        end
+    })
     MiscTab:Toggle({
         Title = "AntiAfk",
         Desc = "Prevents idle kick :p",
@@ -38692,7 +39222,17 @@ lazyTab(ServerTab, "Server", function()
             if num and num > 0 then config.staffMinRank = num end
         end
     })
-
+    ServerTab:Space()
+    ServerTab:Toggle({
+        Title = "Network Visualizer",
+        Desc = "I'm actually here btw",
+        Value = config.netVis.enabled or false,
+        Bind = function() return config.netVis.enabled end,
+        Callback = function(v)
+            config.netVis.enabled = v
+            if config.funcs.netVisRefresh then config.funcs.netVisRefresh() end
+        end
+    })
     ServerTab:Space()
     ServerTab:Paragraph({
         Title = "FakNet",
@@ -38877,14 +39417,34 @@ lazyTab(ServerTab, "Server", function()
     })
     ServerTab:Space()
     ServerTab:Toggle({
-        Title = "Network Visualizer",
-        Desc = "I'm actually here btw",
-        Value = config.netVis.enabled or false,
-        Bind = function() return config.netVis.enabled end,
-        Callback = function(v)
-            config.netVis.enabled = v
-            if config.funcs.netVisRefresh then config.funcs.netVisRefresh() end
-        end
+        Title = "Backtracking",
+        Desc = "is there even a raknet backtracking??... I lowk don't know-",
+        Value = config.backtrack or false,
+        Bind = function() return config.backtrack end,
+        Callback = function(v) config.backtrack = v and true or false end
+    })
+    ServerTab:Slider({
+        Title = "↳ Backtrack Time",
+        Desc = "how far back",
+        IsTextbox = true,
+        Step = 10,
+        Suffix = "ms",
+        Value = { Min = 0, Max = 1000, Default = config.backtrackMs or 200 },
+        Callback = function(value) config.backtrackMs = value end
+    })
+    ServerTab:Toggle({
+        Title = "↳ Backtrack Visualizer",
+        Desc = "where they actually are rn",
+        Value = config.backtrackVisualizer or false,
+        Bind = function() return config.backtrackVisualizer end,
+        Callback = function(v) config.backtrackVisualizer = v and true or false end
+    })
+    ServerTab:Toggle({
+        Title = "⇵ Visualizer see-thru walls",
+        Desc = "see the boxes thru wallz",
+        Value = config.backtrackThroughWalls ~= false,
+        Bind = function() return config.backtrackThroughWalls end,
+        Callback = function(v) config.backtrackThroughWalls = v and true or false end
     })
 end, true)
 
@@ -41743,10 +42303,27 @@ InfoTab:Space()
         Title = "Gravel (21/12/2026)",
         Desc = "eh\nFixed: sum lag\nFixed: even more lag\nFixed: a little more lag\nFixed: uhhhhh sum lag\nFixed: lagspikes lag\nAdded: Herobrine\nFixed: uhh sum gc lag\nAdded: Tune Internals in RuntimeTab\nAdded: GC Goal in RuntimeTab\nAdded: Frame Budget in RuntimeTab\nAdded: Preload When Quiet in RuntimeTab\nAdded: Ignore Teammates in MainTab\nChanged: TeamTargeting\nChanged: OpenButton is available for all platforms\nAdded: Preloading sign on the OpenButton\n\nBugs Fixed: 6",
     })
+    UpdateLog:Paragraph({
+        Title = "Gravel (23/12/2026)",
+        Desc = "lowk js a bunch of random\nAdded: Minimap in the VisualsTab\nFixed: Sum esp bugs\nAdded Chams Method Drop-down in the VisualsTab\nAdded: Backtracking in the ServerTab\nAdded: Aim Bind Keybind in the MainTab\nRemoved: Herobrine\nAdded: Require AimKey toggle in SilentaimTab, TBotTab, AimbotTab\nAdded: Custom Camera Zoom to MiscTab\n\nBugs Fixed: lowk it's just one lmfao",
+    })
     UpdateLog:Flush()
 end)
 config.state.tabsLanded = true
 config.lazyTabsState.prewarm()
+if getgenv().__gcc_updated then
+    getgenv().__gcc_updated = nil
+    task.defer(pcall, function()
+        WindUI:Popup({
+            Title = "New update!! :D",
+            Icon = "sparkles",
+            Content = "Hey there, Gravel got a new update! You can check it in the Updatelog in the Information Tab :3",
+            Buttons = {
+                { Title = "Okie", Icon = "check", Variant = "Primary", Callback = function() end },
+            }
+        })
+    end)
+end
 
 end
 --tsu
@@ -41890,7 +42467,7 @@ function config.funcs.nanqhsj_wish_nxaiww()
     local function resolve(name)
         local best, bestKeys
         for feature, str in pairs(config.Keybinds) do
-            if feature ~= "HoldKeybind" and feature ~= "desync" and type(str) == "string" and str ~= "" then
+            if feature ~= "HoldKeybind" and feature ~= "desync" and feature ~= "aimkey" and type(str) == "string" and str ~= "" then
                 local keys = parseCombo(str)
                 if #keys > 0 and (not bestKeys or #keys > #bestKeys) and table.find(keys, name) and allDown(keys) then
                     best, bestKeys = feature, keys
@@ -41902,7 +42479,7 @@ function config.funcs.nanqhsj_wish_nxaiww()
     local function longerCombos(keys)
         local out
         for feature, str in pairs(config.Keybinds) do
-            if feature ~= "HoldKeybind" and feature ~= "desync" and type(str) == "string" and str ~= "" then
+            if feature ~= "HoldKeybind" and feature ~= "desync" and feature ~= "aimkey" and type(str) == "string" and str ~= "" then
                 local other = parseCombo(str)
                 if #other > #keys and isSuperset(other, keys) then
                     out = out or {}
@@ -42160,6 +42737,578 @@ function config.funcs.nanqhsj_wish_nxaiww()
         end
     end)
 end
+
+;(function()
+    local UIS = excusemesir.UserInputService
+    local function keyDown(name)
+        if name == "MouseLeft" or name == "MouseLeftButton" then
+            return UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+        elseif name == "MouseRight" or name == "MouseRightButton" then
+            return UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+        end
+        local ok, down = pcall(function() return UIS:IsKeyDown(Enum.KeyCode[name]) end)
+        return ok and down
+    end
+    function config.funcs.aimKeyHeld()
+        if UIS:GetFocusedTextBox() then return false end
+        local any = false
+        for part in string.gmatch(tostring(config.Keybinds.aimkey or ""), "[^+%s]+") do
+            if not keyDown(part) then return false end
+            any = true
+        end
+        return any
+    end
+    function config.funcs.aimBlocked(required)
+        return required == true and not config.funcs.aimKeyHeld()
+    end
+    local wasHeld, mapWanted = false, false
+    local keyTask = config.funcs.HB("aimKey", 0, function()
+        local want = (config.minimapEnabled and config.espMasterEnabled) and true or false
+        if want ~= mapWanted then
+            mapWanted = want
+            if config.funcs.minimapApply then config.funcs.minimapApply() end
+        end
+        local held = config.funcs.aimKeyHeld()
+        if held ~= wasHeld then
+            wasHeld = held
+            config.funcs.aimKeyChanged(held)
+        end
+    end)
+    local zoomOld, zoomConn
+    function config.funcs.camZoomApply()
+        if zoomConn then zoomConn:Disconnect() zoomConn = nil end
+        if not config.camZoomEnabled then
+            if zoomOld then localPlayer.CameraMaxZoomDistance = zoomOld zoomOld = nil end
+            return
+        end
+        if not zoomOld then zoomOld = localPlayer.CameraMaxZoomDistance end
+        local function set()
+            local want = math.max(tonumber(config.camZoomValue) or 128, localPlayer.CameraMinZoomDistance)
+            if math.abs(localPlayer.CameraMaxZoomDistance - want) > 0.01 then
+                localPlayer.CameraMaxZoomDistance = want
+            end
+        end
+        set()
+        zoomConn = localPlayer:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(set)
+    end
+    local mm
+    local themes = {
+        UAV = { bg = Color3.fromRGB(15, 15, 20), border = Color3.fromRGB(80, 200, 255), ambient = Color3.fromRGB(180, 180, 180) },
+        Vector = { bg = Color3.new(0, 0, 0), border = Color3.new(1, 1, 1), ambient = Color3.new(1, 1, 1) },
+    }
+
+    local function destroyMap()
+        local m = mm
+        if not m then return end
+        mm = nil
+        m.loop:Disconnect()
+        for _, c in ipairs(m.conns) do c:Disconnect() end
+        m.gui:Destroy()
+    end
+
+    local function newItem(m, class, props)
+        local o = Instance.new(class)
+        o.BorderSizePixel = 0
+        o.Visible = false
+        for k, v in pairs(props) do o[k] = v end
+        o.Parent = m.frame
+        return o
+    end
+    local function newArrow(m)
+        local bar = { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 3 }
+        return { newItem(m, "Frame", bar), newItem(m, "Frame", bar) }
+    end
+    local function setArrow(a, cx, cy, look, len, color, fade)
+        local fx, fy = look.X, look.Z
+        local mag = math.sqrt(fx * fx + fy * fy)
+        if mag < 0.01 then fx, fy = 0, -1 else fx, fy = fx / mag, fy / mag end
+        local tx, ty = cx + fx * len * 0.6, cy + fy * len * 0.6
+        for i, side in ipairs({ -1, 1 }) do
+            local ex = cx - fx * len * 0.5 - fy * side * len * 0.55
+            local ey = cy - fy * len * 0.5 + fx * side * len * 0.55
+            local bar = a[i]
+            bar.Size = UDim2.fromOffset(math.sqrt((tx - ex) ^ 2 + (ty - ey) ^ 2) + 1, 3)
+            bar.Position = UDim2.new(0.5, (tx + ex) / 2, 0.5, (ty + ey) / 2)
+            bar.Rotation = math.deg(math.atan2(ty - ey, tx - ex))
+            bar.BackgroundColor3 = color
+            bar.BackgroundTransparency = fade
+            bar.Visible = true
+        end
+    end
+    local function hideArrow(a)
+        a[1].Visible, a[2].Visible = false, false
+    end
+    local function hideExtras(x)
+        if x.text then x.text.Visible = false end
+        if x.bar then x.bar.Visible = false x.fill.Visible = false end
+        if x.line then x.line.Visible = false end
+    end
+    local function dotExtras(m, x, t, char, root, me, cx, cy, color, fade, aimed)
+        hideExtras(x)
+        local E = config.espMgr
+        if not (config.espMasterEnabled and E.category(t)) then return end
+        if config.prefTextESP then
+            if not x.text then
+                x.text = newItem(m, "TextLabel", {
+                    BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(100, 11),
+                    Font = Enum.Font.Code, TextSize = 10, ZIndex = 4, TextStrokeColor3 = Color3.new(0, 0, 0),
+                })
+            end
+            local label = tostring(config.funcs.getTargetName(t))
+            if config.prefDistanceESP then
+                label = label .. " " .. math.floor((root.Position - me).Magnitude) .. "m"
+            end
+            x.text.Text = label
+            x.text.TextColor3 = color
+            x.text.TextTransparency = fade
+            x.text.TextStrokeTransparency = math.max(0.3, fade)
+            x.text.Position = UDim2.new(0.5, cx, 0.5, cy - 7)
+            x.text.Visible = true
+        end
+        if config.prefHealthESP then
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                if not x.bar then
+                    x.bar = newItem(m, "Frame", { BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 4 })
+                    x.fill = newItem(m, "Frame", { ZIndex = 5 })
+                end
+                local max = hum.MaxHealth > 0 and hum.MaxHealth or 100
+                local ratio = math.clamp(hum.Health / max, 0, 1)
+                x.bar.Size = UDim2.fromOffset(14, 3)
+                x.bar.Position = UDim2.new(0.5, cx - 7, 0.5, cy + 7)
+                x.bar.BackgroundTransparency = math.max(0.3, fade)
+                x.fill.Size = UDim2.fromOffset(14 * ratio, 3)
+                x.fill.Position = x.bar.Position
+                x.fill.BackgroundColor3 = E.hpColor(hum)
+                x.fill.BackgroundTransparency = fade
+                x.bar.Visible, x.fill.Visible = true, true
+            end
+        end
+        if config.lineESPEnabled and (aimed or not config.lineESPOnlyTarget) then
+            if not x.line then
+                x.line = newItem(m, "Frame", { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 2 })
+            end
+            x.line.Size = UDim2.fromOffset(math.sqrt(cx * cx + cy * cy), 1)
+            x.line.Position = UDim2.new(0.5, cx / 2, 0.5, cy / 2)
+            x.line.Rotation = math.deg(math.atan2(cy, cx))
+            x.line.BackgroundColor3 = color
+            x.line.BackgroundTransparency = fade
+            x.line.Visible = true
+        end
+    end
+    local compass = { { "N", 0, -1 }, { "E", 1, 0 }, { "S", 0, 1 }, { "W", -1, 0 } }
+    local function turn(x, z, fx, fz)
+        return fx * z - fz * x, -(fx * x + fz * z)
+    end
+    local function placeCompass(m, fx, fz)
+        local edge = m.size / 2 - 8
+        for i, c in ipairs(compass) do
+            local x, y = turn(c[2], c[3], fx, fz)
+            local k = edge / math.max(math.abs(x), math.abs(y))
+            m.compass[i].Position = UDim2.new(0.5, x * k, 0.5, y * k)
+        end
+    end
+    local function restyle(m)
+        local bg, border, theme = config.funcs.themeColors()
+        if m.styled and theme == m.theme then return end
+        m.styled, m.theme = true, theme
+        m.frame.BackgroundColor3 = m.vector and Color3.new(0, 0, 0) or bg
+        m.stroke.Color = border
+    end
+    local function clearEntry(e)
+        if e.a then e.a:Destroy() end
+        if e.b then e.b:Destroy() end
+    end
+
+    local function slab(part, grow, drop, color, transparency)
+        local s, cf = part.Size, part.CFrame
+        local x, y, z = s.X, s.Y, s.Z
+        local up = cf.UpVector.Y
+        if math.abs(up) > 0.99 then
+            cf = cf * CFrame.new(0, (y / 2 - 0.5) * math.sign(up), 0)
+            y = 1
+        end
+        local p = Instance.new("Part")
+        p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+        p.Material = Enum.Material.SmoothPlastic
+        p.Size = Vector3.new(math.max(x + grow * 2, 0.05), y, math.max(z + grow * 2, 0.05))
+        p.CFrame = cf - Vector3.new(0, drop, 0)
+        p.Color = color
+        p.Transparency = transparency
+        return p
+    end
+    local function halfHeight(part)
+        local cf, s = part.CFrame, part.Size
+        return (math.abs(cf.RightVector.Y) * s.X + math.abs(cf.UpVector.Y) * s.Y + math.abs(cf.LookVector.Y) * s.Z) / 2
+    end
+    local function drawWorld(m, pos)
+        local range = m.range
+        local params = OverlapParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        local skip = {}
+        for _, pl in ipairs(config.funcs.plist()) do
+            if pl.Character then skip[#skip + 1] = pl.Character end
+        end
+        params.FilterDescendantsInstances = skip
+        params.MaxParts = 6000
+        local reach = config.minimapAutoRotate and range * 1.42 or range
+        local parts = excusemesir.Workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(reach * 2, 1000, reach * 2), params)
+        local headY = pos.Y + 4
+        local overhead, roofModels = {}, {}
+        for _, part in ipairs(parts) do
+            if part.Position.Y - halfHeight(part) > headY then
+                local rel = part.CFrame:PointToObjectSpace(Vector3.new(pos.X, part.Position.Y, pos.Z))
+                local half = part.Size / 2
+                if math.abs(rel.X) <= half.X + 2 and math.abs(rel.Z) <= half.Z + 2 then
+                    overhead[part] = true
+                    local parent = part.Parent
+                    if parent and parent:IsA("Model") then roofModels[parent] = true end
+                end
+            end
+        end
+        local vector = config.minimapTheme == "Vector"
+        local predict = vector and config.minimapPredict
+        local grow = math.max(0.6, range * 2 / m.size)
+        local seen, made, count = {}, 0, 0
+        for _, part in ipairs(parts) do
+            if mm ~= m then return end
+            if count >= 3000 then break end
+            local parent = part.Parent
+            if parent and not part:IsA("Terrain") and not overhead[part]
+                and not (roofModels[parent] and part.Position.Y > headY)
+                and not (config.minimapSkipUnanchored and not part.Anchored)
+                and not (config.minimapSkipTransparent and part.Transparency >= 0.95)
+                and not parent:FindFirstChildOfClass("Humanoid") then
+                local s = part.Size
+                local long = math.max(s.X, s.Z)
+                local floor = predict and part.Position.Y + s.Y / 2 <= pos.Y + 3
+                    and long >= 8 and s.Y <= long * 0.3 and s.X * s.Z >= 40
+                local e = m.drawn[part]
+                local color = vector and Color3.new(0, 0, 0) or part.Color
+                if not e or e.cf ~= part.CFrame or e.size ~= s or e.color ~= color or e.floor ~= floor then
+                    if e then clearEntry(e) end
+                    e = { cf = part.CFrame, size = s, color = color, floor = floor }
+                    if vector then
+                        local white = Color3.new(1, 1, 1)
+                        if predict then
+                            if not floor then e.b = slab(part, grow, 0.3, white, 0) end
+                            e.a = slab(part, 0, 0, color, 0)
+                        else
+                            e.b = slab(part, 0, 0.3, white, 0)
+                            e.a = slab(part, -grow, 0, color, 0)
+                        end
+                    else
+                        e.a = slab(part, 0, 0, color, math.min(part.Transparency, 0.7))
+                    end
+                    if e.b then e.b.Parent = m.world end
+                    e.a.Parent = m.world
+                    m.drawn[part] = e
+                    made = made + 1
+                    if made % 150 == 0 then task.wait() end
+                end
+                seen[part] = true
+                count = count + 1
+            end
+        end
+        for part, e in pairs(m.drawn) do
+            if not seen[part] then
+                clearEntry(e)
+                m.drawn[part] = nil
+            end
+        end
+    end
+
+    local function updateMap()
+        local m = mm
+        if not m then return end
+        local char = localPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        local pos = root.Position
+        local half = m.size / 2
+        local scale = half / m.range
+        restyle(m)
+        local fx, fz = 0, -1
+        if config.minimapAutoRotate then
+            local look = root.CFrame.LookVector
+            local mag = math.sqrt(look.X * look.X + look.Z * look.Z)
+            if mag > 0.1 then m.fx, m.fz = look.X / mag, look.Z / mag end
+            fx, fz = m.fx or 0, m.fz or -1
+        end
+        placeCompass(m, fx, fz)
+        local used = 0
+        for _, t in ipairs(config.getTargetsFiltered()) do
+            if t ~= localPlayer and config.funcs.matchesTeamTarget(t) and config.funcs.plralive(t) then
+                local c = config.funcs.getTargetCharacter(t)
+                local r = c and c:IsA("Model") and (c:FindFirstChild("HumanoidRootPart") or c.PrimaryPart)
+                if r then
+                    used = used + 1
+                    local d = m.dots[used]
+                    if not d then d = newArrow(m) m.dots[used] = d m.extras[used] = {} end
+                    local x, y = turn((r.Position.X - pos.X) * scale, (r.Position.Z - pos.Z) * scale, fx, fz)
+                    local cx, cy = math.clamp(x, 3 - half, half - 3), math.clamp(y, 3 - half, half - 3)
+                    local E = config.espMgr
+                    local aimed = config.funcs.isPlayerBeingTargeted(t)
+                    local same = false
+                    if t:IsA("Player") then
+                        same = localPlayer.Team ~= nil and t.Team == localPlayer.Team
+                    else
+                        same = config.funcs.npcSameTeam(t)
+                    end
+                    local kind = same and "Team" or "Enemy"
+                    if aimed then
+                        kind = "Target"
+                    elseif config.espOutlineTrack and not t:IsA("Player") then
+                        kind = "Npc"
+                    end
+                    local color = config["mm" .. kind .. "Color"]
+                    if not aimed then
+                        if config.espOutlineTrack and config.espOutlineTeamColor then
+                            color = E.teamColorOf(t) or color
+                        end
+                        if config.espMasterEnabled and config.prefColorByHealth then
+                            local hum = c:FindFirstChildOfClass("Humanoid")
+                            if hum then color = E.hpColor(hum) end
+                        end
+                    end
+                    local fade = config["mm" .. kind .. "ColorT"] or 0
+                    if cx ~= x or cy ~= y then fade = 1 - (1 - fade) * 0.5 end
+                    local look = r.CFrame.LookVector
+                    local lx, ly = turn(look.X, look.Z, fx, fz)
+                    setArrow(d, cx, cy, Vector3.new(lx, 0, ly), 8, color, fade)
+                    dotExtras(m, m.extras[used], t, c, r, pos, cx, cy, color, fade, aimed)
+                end
+            end
+        end
+        for i = used + 1, #m.dots do
+            hideArrow(m.dots[i])
+            hideExtras(m.extras[i])
+        end
+        local myLook = root.CFrame.LookVector
+        local mx, my = turn(myLook.X, myLook.Z, fx, fz)
+        setArrow(m.me, 0, 0, Vector3.new(mx, 0, my), 11, config.mmSelfColor, config.mmSelfColorT or 0)
+
+        if m.cam then
+            local height = m.range / math.tan(math.rad(10))
+            m.cam.CFrame = CFrame.lookAt(pos + Vector3.new(0, height, 0), pos, Vector3.new(fx, 0, fz))
+            local now = os.clock()
+            if not m.busy and (now - m.last > 1.5 or not m.lastPos or (m.lastPos - pos).Magnitude > 25) then
+                m.busy, m.last, m.lastPos = true, now, pos
+                task.spawn(function()
+                    local ok, err = pcall(drawWorld, m, pos)
+                    m.busy = false
+                    if not ok and mm == m then config.funcs.Gerror("Minimap", tostring(err)) end
+                end)
+            end
+        end
+    end
+    function config.funcs.minimapApply()
+        destroyMap()
+        if not (config.minimapEnabled and config.espMasterEnabled) then return end
+        local size = math.clamp(tonumber(config.minimapSize) or 180, 100, 400)
+        local viewportMode = config.minimapMethod == "Viewport"
+        local theme = (viewportMode and themes[config.minimapTheme]) or themes.UAV
+        local gui = Instance.new("ScreenGui")
+        gui.Name = config.rngifynames.instname("minimap")
+        gui.IgnoreGuiInset = true
+        gui.ResetOnSpawn = false
+        gui.DisplayOrder = 5
+        local ok = pcall(function() gui.Parent = excusemesir.CoreGui end)
+        if not ok or not gui.Parent then gui.Parent = localPlayer:FindFirstChildOfClass("PlayerGui") end
+        local frame = Instance.new("Frame")
+        frame.Size = UDim2.fromOffset(size, size)
+        frame.AnchorPoint = Vector2.new(1, 0)
+        frame.Position = config.minimapPos or UDim2.new(1, -12, 0, 70)
+        frame.Active = config.minimapDraggable == true
+        frame.BackgroundTransparency = viewportMode and 0 or 0.25
+        frame.BorderSizePixel = 0
+        frame.ClipsDescendants = true
+        frame.Parent = gui
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 2
+        stroke.LineJoinMode = Enum.LineJoinMode.Miter
+        stroke.Parent = frame
+        local m = {
+            gui = gui, frame = frame, size = size, dots = {}, drawn = {}, last = 0,
+            extras = {}, conns = {}, stroke = stroke,
+            vector = viewportMode and config.minimapTheme == "Vector",
+            range = math.clamp(tonumber(config.minimapRange) or 300, 50, 1000),
+        }
+        if viewportMode then
+            local vp = Instance.new("ViewportFrame")
+            vp.Size = UDim2.fromScale(1, 1)
+            vp.BackgroundTransparency = 1
+            vp.Ambient = theme.ambient
+            vp.LightColor = Color3.new(1, 1, 1)
+            vp.Parent = frame
+            local cam = Instance.new("Camera")
+            cam.FieldOfView = 20
+            cam.Parent = vp
+            vp.CurrentCamera = cam
+            local world = Instance.new("WorldModel")
+            world.Parent = vp
+            m.cam, m.world = cam, world
+        end
+        m.me = newArrow(m)
+        m.compass = {}
+        for i, c in ipairs(compass) do
+            m.compass[i] = newItem(m, "TextLabel", {
+                BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(14, 14),
+                Font = Enum.Font.Code, TextSize = 13, ZIndex = 6, Text = c[1],
+                TextColor3 = Color3.new(1, 1, 1), TextStrokeColor3 = Color3.new(0, 0, 0), TextStrokeTransparency = 0,
+            })
+            m.compass[i].Visible = true
+        end
+        placeCompass(m, 0, -1)
+        mm = m
+
+        local drag, dragFrom, startPos
+        local function isPress(input)
+            return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+        end
+        m.conns[1] = frame.InputBegan:Connect(function(input)
+            if config.minimapDraggable and not drag and isPress(input) then
+                drag, dragFrom, startPos = input, input.Position, frame.Position
+            end
+        end)
+        m.conns[2] = UIS.InputChanged:Connect(function(input)
+            if not drag then return end
+            local moving = (drag.UserInputType == Enum.UserInputType.Touch and input == drag)
+                or (drag.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)
+            if not moving then return end
+            local delta = input.Position - dragFrom
+            local screen = gui.AbsoluteSize
+            local right = math.clamp(startPos.X.Scale * screen.X + startPos.X.Offset + delta.X, size, math.max(size, screen.X))
+            local top = math.clamp(startPos.Y.Scale * screen.Y + startPos.Y.Offset + delta.Y, 0, math.max(0, screen.Y - size))
+            frame.Position = UDim2.new(1, right - screen.X, 0, top)
+            config.minimapPos = frame.Position
+        end)
+        m.conns[3] = UIS.InputEnded:Connect(function(input)
+            if drag and (input == drag or (isPress(input) and drag.UserInputType == input.UserInputType)) then drag = nil end
+        end)
+
+        restyle(m)
+        m.loop = config.funcs.HB("minimap", 0.05, updateMap)
+    end
+    local RS = excusemesir.RunService
+    local history, joints, boxes, conns = {}, {}, {}, {}
+    local boxFolder, running
+    local btKey = config.rngifynames.instname("backtrack")
+    local function restoreJoint(root)
+        local j = joints[root]
+        if j then
+            if j.motor.Parent then j.motor.C0 = j.c0 end
+            joints[root] = nil
+        end
+    end
+
+    local function findJoint(char, root)
+        for _, m in ipairs(char:GetDescendants()) do
+            if m:IsA("Motor6D") and m.Part0 == root then return m end
+        end
+    end
+
+    local function dropTarget(root)
+        restoreJoint(root)
+        history[root] = nil
+        if boxes[root] then boxes[root]:Destroy() boxes[root] = nil end
+    end
+
+    local function record()
+        local now, seen = os.clock(), {}
+        for _, t in ipairs(config.getTargetsFiltered()) do
+            if t ~= localPlayer and config.funcs.matchesTeamTarget(t) and config.funcs.plralive(t) then
+                local c = config.funcs.getTargetCharacter(t)
+                local root = c and c:IsA("Model") and c:FindFirstChild("HumanoidRootPart")
+                local hum = root and c:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    if not joints[root] or not joints[root].motor.Parent then
+                        local motor = findJoint(c, root)
+                        joints[root] = motor and { motor = motor, c0 = motor.C0 } or nil
+                    end
+                    seen[root] = true
+                    local h = history[root]
+                    local cf = root.CFrame
+                    if h and (h[#h].cf.Position - cf.Position).Magnitude > 50 then h = nil end
+                    if not h then h = {} history[root] = h end
+                    h[#h + 1] = { at = now, cf = cf }
+                    while #h > 2 and now - h[2].at > 1.1 do table.remove(h, 1) end
+                    if config.backtrackVisualizer then
+                        local box = boxes[root]
+                        if not box then
+                            box = Instance.new("BoxHandleAdornment")
+                            box.Adornee = excusemesir.Workspace.Terrain
+                            box.Size = Vector3.new(4, 5, 1.5)
+                            box.ZIndex = 5
+                            box.Parent = boxFolder
+                            boxes[root] = box
+                        end
+                        box.CFrame = cf
+                        box.AlwaysOnTop = config.backtrackThroughWalls ~= false
+                        box.Color3 = config.backtrackColor
+                        box.Transparency = config.backtrackColorT or 0.6
+                    elseif boxes[root] then
+                        boxes[root]:Destroy()
+                        boxes[root] = nil
+                    end
+                end
+            end
+        end
+        for root in pairs(history) do
+            if not seen[root] then dropTarget(root) end
+        end
+    end
+
+    local function showOld()
+        local want = os.clock() - math.clamp(tonumber(config.backtrackMs) or 200, 0, 1000) / 1000
+        for root, h in pairs(history) do
+            local j = joints[root]
+            if j and root.Parent and j.motor.Parent then
+                local past = h[1]
+                for i = #h, 1, -1 do
+                    if h[i].at <= want then past = h[i] break end
+                end
+                j.motor.C0 = root.CFrame:ToObjectSpace(past.cf) * j.c0
+            end
+        end
+    end
+
+    local function btStop()
+        if not running then return end
+        running = false
+        RS:UnbindFromRenderStep(btKey)
+        for i, c in ipairs(conns) do c:Disconnect() conns[i] = nil end
+        for root in pairs(history) do dropTarget(root) end
+        for root in pairs(joints) do restoreJoint(root) end
+        if boxFolder then boxFolder:Destroy() boxFolder = nil end
+    end
+
+    local function btStart()
+        running = true
+        boxFolder = Instance.new("Folder")
+        boxFolder.Name = config.rngifynames.instname("backtrack_vis")
+        local ok = pcall(function() boxFolder.Parent = excusemesir.CoreGui end)
+        if not ok then boxFolder.Parent = localPlayer:FindFirstChildOfClass("PlayerGui") end
+        conns[1] = RS.PostSimulation:Connect(record)
+        RS:BindToRenderStep(btKey, Enum.RenderPriority.First.Value, showOld)
+    end
+
+    local btTask = config.funcs.HB("backtrack", 0.1, function()
+        local want = (config.faknet and config.backtrack) and true or false
+        if want and not running then btStart() elseif not want and running then btStop() end
+    end)
+
+    function config.funcs.extrasStop()
+        keyTask:Disconnect()
+        btTask:Disconnect()
+        btStop()
+        config.camZoomEnabled = false
+        config.funcs.camZoomApply()
+        config.minimapEnabled = false
+        destroyMap()
+        if config.espMgr and config.espMgr.stopViewportChams then config.espMgr.stopViewportChams() end
+    end
+end)()
 
 function config.funcs.init()
     config.funcs.sjuwhjwjeeuhdjxoah_iejwendkisj()
@@ -43041,6 +44190,9 @@ function config.funcs.buhbyegravellllllll________()
         pcall(function() rs:UnbindFromRenderStep("aimbotApply_Gravel") end)
         pcall(function() rs:UnbindFromRenderStep("392727384883828_2929847429_3883838") end)
     end)
+    step("aim key, zoom, minimap", function()
+        if config.funcs.extrasStop then config.funcs.extrasStop() end
+    end)
     step("guidelines", function()
         if config.varibz.guide and config.varibz.guide.stop then config.varibz.guide.stop(true) end
     end)
@@ -43526,8 +44678,6 @@ end
 --fin
 --[[
                      _.⁠·⁠´⁠¯⁠`⁠(⁠>⁠▂⁠<⁠)⁠´⁠¯⁠`⁠·⁠._
-CAN YOU GUYS STAWP ASKINF ME "it doesn't work on [insert game name]"
-DIS IS A SEMI-UNIVERSAL SCRIPT VROROO
-IT DONT WORK ON ALL GAMES IN DA UNIVERSE
+MY DIH IS STUCK ON DOOR HELPEPPPPPP
 ]]
 end
