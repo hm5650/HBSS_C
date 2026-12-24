@@ -18254,18 +18254,19 @@ config.funcs.sa2CFrameCam = function()
     end
     local prio = tonumber(config.SA2_RenderStepPriority) or 0
     local RS = excusemesir.RunService
+    local function restore()
+        local old = cam.old
+        if old then
+            cam.old = nil
+            local c = excusemesir.Workspace.CurrentCamera
+            if c then c.CFrame = old end
+        end
+    end
     local function bindRestore()
         if cam.key then RS:UnbindFromRenderStep(cam.key) end
         cam.key = cam.key or excusemesir.HttpService:GenerateGUID(false)
         cam.prio = prio
-        RS:BindToRenderStep(cam.key, prio, function()
-            local old = cam.old
-            if old then
-                cam.old = nil
-                local c = excusemesir.Workspace.CurrentCamera
-                if c then c.CFrame = old end
-            end
-        end)
+        RS:BindToRenderStep(cam.key, prio, restore)
     end
     if want and cam.on then
         if cam.prio ~= prio then bindRestore() end
@@ -18275,7 +18276,7 @@ config.funcs.sa2CFrameCam = function()
     cam.on = want
     if want then
         cam.old = nil
-        cam.snap = RS.PostSimulation:Connect(function()
+        local function snap()
             if not config.SA2_Enabled or config.varibz.respawnLock then return end
             local part = folkenstein______
             if not part or not part.Parent then return end
@@ -18294,10 +18295,41 @@ config.funcs.sa2CFrameCam = function()
             else
                 c.CFrame = CFrame.lookAt(bp, pos)
             end
-        end)
+            return true
+        end
+        cam.snap = RS.PostSimulation:Connect(snap)
         bindRestore()
+        local UIS = excusemesir.UserInputService
+        cam.held = {}
+        cam.began = UIS.InputBegan:Connect(function(input, gpe)
+            local t = input.UserInputType
+            if not gpe and (t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch) then
+                cam.held[input] = true
+            end
+        end)
+        cam.ended = UIS.InputEnded:Connect(function(input)
+            cam.held[input] = nil
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then table.clear(cam.held) end
+        end)
+        cam.midKey = excusemesir.HttpService:GenerateGUID(false)
+        RS:BindToRenderStep(cam.midKey, Enum.RenderPriority.Camera.Value + 1, function()
+            if next(cam.held) and snap() then cam.mid = true end
+        end)
+        cam.stepped = RS.RenderStepped:Connect(function()
+            if cam.mid then
+                cam.mid = false
+                task.defer(restore)
+            end
+        end)
     else
-        if cam.snap then cam.snap:Disconnect() cam.snap = nil end
+        for _, k in ipairs({ "snap", "began", "ended", "stepped" }) do
+            if cam[k] then cam[k]:Disconnect() cam[k] = nil end
+        end
+        if cam.midKey then
+            RS:UnbindFromRenderStep(cam.midKey)
+            cam.midKey = nil
+        end
+        cam.mid = false
         if cam.key then
             RS:UnbindFromRenderStep(cam.key)
             cam.key = nil
