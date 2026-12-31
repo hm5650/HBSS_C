@@ -52,14 +52,27 @@ do
     Source: trust me bro.
 ]]
 
+
+--[[
+4 me to remember
+
+↳ - sub-feature linked with a main-feature
+⇵ - sub-feature linked with a sub-feature
+◇ - feature is saved by per-game
+◆ - features is saved globally by all games
+❖ - feature isn't compatible with save/load
+■ - feature is experimental
+⚠- feature is risky and bugs can happen in certain conditions
+]]
+
 -- Gravel.cc (or HBSS :v)
 -- also if sum feats that just say locked its not a paywall it's basically your executor cant support dat shi or certain feat + feat can't mix
 getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ = "_C" --type '_C' for da testing version of gravel.cc :3
 
 -- build count
 do
-    local Index = 50
-    local Index_C = 50
+    local Index = "51.0"
+    local Index_C = "51.0"
     pcall(function() getgenv().__gcc_build = {Index, Index_C} end)
     pcall(function()
         if not (writefile and isfile and readfile) then return end
@@ -67,8 +80,9 @@ do
         getgenv().__gcc_updated = nil
         for file, value in pairs({["Index.grvl"] = Index, ["Index.tstgrvl"] = Index_C}) do
             local old = isfile(file) and tonumber((readfile(file):match("%d+"))) or 0
-            if file == mine and old > 0 and value > old then getgenv().__gcc_updated = true end
-            if value > old then writefile(file, tostring(value))
+            local major = tonumber((value:match("^%d+")))
+            if file == mine and old > 0 and major > old then getgenv().__gcc_updated = true end
+            if major > old then writefile(file, value)
             elseif not isfile(file) then writefile(file, "0") end
         end
     end)
@@ -91,6 +105,7 @@ for _, name in ipairs({
     "ScriptContext", "LogService", "CoreGui", "Teams", "StarterGui",
     "MarketplaceService", "ReplicatedStorage", "ReplicatedFirst", "ServerStorage",
     "TeleportService", "GuiService", "ContextActionService", "TextService", "Stats",
+    "ContentProvider",
 }) do
     local ok, svc = pcall(game.GetService, game, name)
     if ok and svc then
@@ -183,7 +198,7 @@ local Gloader = (function()
         Name = tostring(random(10000000, 99999999)) .. "_" .. tostring(random(1000, 9999)),
         IgnoreGuiInset = true,
         ResetOnSpawn = false,
-        DisplayOrder = 2147483647,
+        DisplayOrder = 2147483646,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
     })
     pcall(function() gui.ScreenInsets = Enum.ScreenInsets.None end)
@@ -200,7 +215,6 @@ local Gloader = (function()
         ZIndex = 1,
     }, gui)
     L.renderOff = setRender(false)
-
     local img = mk("ImageLabel", {
         Name = "UIimage",
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -212,6 +226,1129 @@ local Gloader = (function()
         ScaleType = Enum.ScaleType.Stretch,
         ZIndex = 1,
     }, bg)
+    local guiParent
+    local function monitorMain()
+        local wf, isf, mkd, gca = writefile, isfile, makefolder, getcustomasset or getsynasset
+        if not (wf and isf and isfolder and mkd and gca) then return end
+        local BASE = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/assets/imgs/"
+        local DIR = "Gravel_Saves/assets/imgs"
+        local MONITOR = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/assets/imgs/monitor.png"
+        local function urlOf(name) return name == "monitor.png" and MONITOR or BASE .. name end
+        local FRAMES, PER, COLS, FPS = 9499, 15, 3, 30
+        local FW, FH = 1280 * 1024 / 4096, 720 * 1024 / 4096
+        local COUNT = math.ceil(FRAMES / PER)
+        local AHEAD = 6
+        for _, d in ipairs({ "Gravel_Saves", "Gravel_Saves/assets", DIR }) do
+            if not isfolder(d) then mkd(d) end
+        end
+        local frames, scale = nil, 1024 / 4096
+        do
+            local path = DIR .. "/loadingvid.json"
+            if not isf(path) then
+                task.spawn(function()
+                    local ok, body = pcall(function() return game:HttpGet("https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/module/loadingvid.json") end)
+                    if ok and type(body) == "string" and body:sub(1, 1) == "{" then wf(path, body) end
+                end)
+            end
+            local ok, d = pcall(function() return excusemesir.HttpService:JSONDecode(readfile(path)) end)
+            if ok and type(d) == "table" and type(d.frames) == "table" and #d.frames > 0 then
+                frames, FRAMES, FPS, COLS, PER = d.frames, #d.frames, d.fps, d.columns, d.columns * d.rows
+                scale = math.min(1, 1024 / math.max(d.atlas_width, d.atlas_height))
+                FW, FH, COUNT = d.width * scale, d.height * scale, math.ceil(FRAMES / PER)
+            elseif isf(path) then
+                warn("[Gravel video] couldn't read loadingvid.json, using the built-in layout")
+                pcall(delfile, path)
+            end
+        end
+        local function atlasName(i)
+            local fr = frames and frames[i * PER + 1]
+            return fr and fr.atlas or string.format("atlas_%04d.jpg", i)
+        end
+        local first = random(0, FRAMES - 30 * FPS)
+        local firstAtlas = math.floor(first / PER)
+        local stage = mk("ScreenGui", { Name = gui.Name .. "_m", IgnoreGuiInset = true, ResetOnSpawn = false,
+            DisplayOrder = 2147483647, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, guiParent)
+        pcall(function() stage.ScreenInsets = Enum.ScreenInsets.None end)
+        task.wait()
+        local mon = mk("Frame", { Name = "monitor", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1,
+            BorderSizePixel = 0, Visible = false, ZIndex = 4 }, stage)
+        local holder = mk("Frame", { ClipsDescendants = true, Position = UDim2.fromScale(68 / 1920, 64 / 1080),
+            Size = UDim2.fromScale(1790 / 1920, 954 / 1080), BackgroundColor3 = Color3.new(0, 0, 0),
+            BorderSizePixel = 0, ZIndex = 1 }, mon)
+        local function layer(z, transparency)
+            return mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+                BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = z }, holder)
+        end
+        local screen = layer(1, 1)
+        local black = layer(5, 1)
+        local CROP = FW * 954 / 1790
+        local alive = true
+        local function running()
+            return alive and not L.monitorKill and mon.Parent ~= nil
+        end
+        local function loaderGone()
+            return not L.active or L.skipped or L.ending or bg.Parent == nil or bg.BackgroundTransparency >= 0.9
+        end
+        L.dl = L.dl or {}
+        local function get(url, what)
+            local key = {}
+            L.dl[key] = what
+            local ok, body = pcall(function() return game:HttpGet(url) end)
+            L.dl[key] = nil
+            return ok, body
+        end
+        local function fetch(name, magic)
+            local path = DIR .. "/" .. name
+            if not isf(path) then
+                if not magic then return nil end
+                local ok, body = get(urlOf(name), name)
+                if not (ok and type(body) == "string" and body:sub(1, #magic) == magic) then return nil end
+                wf(path, body)
+            end
+            local ok, id = pcall(gca, path)
+            return ok and id or nil
+        end
+        local warned = {}
+        local function complain(why)
+            if warned[why] then return end
+            warned[why] = true
+            warn("[Gravel video] " .. why)
+        end
+        local function kindOf(data)
+            if type(data) ~= "string" then return nil end
+            if data:sub(1, 4) == "\137PNG" then return "png" end
+            if data:sub(1, 2) == "\255\216" then return "jpg" end
+            return nil
+        end
+        local function saveAtlas(name)
+            local stem = name:match("^(.-)%.%w+$") or name
+            for _, ext in ipairs({ "png", "jpg" }) do
+                local path = DIR .. "/" .. stem .. "." .. ext
+                if isf(path) then
+                    local ok, data = pcall(readfile, path)
+                    if ok and kindOf(data) == ext then return path end
+                    pcall(delfile, path)
+                end
+            end
+            local other = name:match("%.png$") and stem .. ".jpg" or stem .. ".png"
+            local why
+            for _, n in ipairs({ name, other }) do
+                local ok, body = get(BASE .. n, "atlas " .. (stem:match("%d+") or stem))
+                local kind = ok and kindOf(body)
+                if kind then
+                    local path = DIR .. "/" .. stem .. "." .. kind
+                    for _, d in ipairs({ "Gravel_Saves", "Gravel_Saves/assets", DIR }) do
+                        if not isfolder(d) then pcall(mkd, d) end
+                    end
+                    if pcall(wf, path, body) then return path end
+                    return nil, "couldn't save " .. n .. " (storage full?)"
+                end
+                why = why or (n .. (ok and (" isn't an image, starts with: " .. tostring(body):sub(1, 40)) or (" download failed: " .. tostring(body))))
+            end
+            return nil, why
+        end
+        local content = excusemesir.ContentProvider
+        local function preload(label)
+            pcall(function() content:PreloadAsync({ label }) end)
+        end
+
+        local atlases, busy, wanted = {}, {}, { firstAtlas, (firstAtlas + 1) % COUNT, (firstAtlas + 2) % COUNT }
+        local born = setmetatable({}, { __mode = "k" })
+        local function ready(i)
+            local label = atlases[i]
+            if not label then return false end
+            local age = os.clock() - born[label]
+            if age > 5 and not label.IsLoaded then complain("atlas " .. i .. " was saved but Roblox didn't load it") end
+            return (label.IsLoaded and age > 0.25) or age > 3
+        end
+        local function worker()
+            while running() do
+                local i
+                for _, w in ipairs(wanted) do
+                    if not atlases[w] and not busy[w] then i = w break end
+                end
+                if not i then
+                    task.wait(0.05)
+                else
+                    busy[i] = true
+                    local path, why = saveAtlas(atlasName(i))
+                    local id
+                    if path then
+                        local ok, res = pcall(gca, path)
+                        id = ok and res or nil
+                        if not id then complain("getcustomasset failed on " .. path .. ": " .. tostring(res)) end
+                    else
+                        complain(why or "atlas download failed")
+                    end
+                    if id and running() then
+                        local label = mk("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+                            Image = id, ImageRectSize = Vector2.new(FW, FH), ZIndex = 1 }, screen)
+                        preload(label)
+                        atlases[i], born[label] = label, os.clock()
+                    elseif not id then
+                        task.wait(2)
+                    end
+                    busy[i] = nil
+                end
+            end
+        end
+        task.spawn(worker)
+        task.spawn(worker)
+        if not L.atlasDl then
+            L.atlasDl = true
+            local G, token = getgenv(), {}
+            G.__gravelAtlasDl = token
+            local function wantMore()
+                return G.__gravelAtlasDl == token and G.Graaaaaaaaaaaaaaaaaaaaaaavel_ == true and not L.monitorKill
+            end
+            task.spawn(function()
+                while wantMore() and not loaderGone() do task.wait(1) end
+                task.wait(20)
+                while wantMore() do
+                    for _, name in ipairs({ "monitor.png", "grain.png", "grain2.png", "grain3.png", "grain4.png",
+                        "whitestreak.png", "whitestreak2.png", "whitestreak3.png" }) do
+                        local path = DIR .. "/" .. name
+                        if wantMore() and not isf(path) then
+                            local ok, body = get(urlOf(name), name)
+                            if ok and type(body) == "string" and body:sub(1, 4) == "\137PNG" then pcall(wf, path, body) end
+                            task.wait(1.5)
+                        end
+                    end
+                    local fails = 0
+                    for i = 0, COUNT - 1 do
+                        if not wantMore() or fails >= 5 then break end
+                        local name = atlasName(i)
+                        local stem = DIR .. "/" .. (name:match("^(.-)%.%w+$") or name)
+                        if not (isf(stem .. ".png") or isf(stem .. ".jpg")) then
+                            if saveAtlas(name) then fails = 0 else fails = fails + 1 end
+                            task.wait(1.5)
+                        elseif i % 50 == 0 then
+                            task.wait()
+                        end
+                    end
+                    task.wait(30)
+                end
+            end)
+        end
+        local grain, streaks = {}, {}
+        local function overlay(list, name, z, transparency, parts)
+            local id = fetch(name, "\137PNG")
+            if not (id and running()) then return end
+            local ok, data = pcall(readfile, DIR .. "/" .. name)
+            if not ok or #data < 24 then return end
+            local function u32(at) local a, b, c, d = data:byte(at, at + 3) return a * 16777216 + b * 65536 + c * 256 + d end
+            local w, h = u32(17), u32(21)
+            local scale = math.min(1, 1024 / math.max(w, h))
+            local item = { w = w * scale, h = h * scale, show = transparency, labels = {} }
+            for n = 1, parts do
+                item.labels[n] = mk("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+                    ImageTransparency = 0.999, Image = id, ZIndex = z }, holder)
+            end
+            preload(item.labels[1])
+            list[#list + 1] = item
+        end
+        task.spawn(function()
+            for _, n in ipairs({ "grain.png", "grain2.png", "grain3.png", "grain4.png" }) do overlay(grain, n, 2, 0.45, 1) end
+            for _, n in ipairs({ "whitestreak.png", "whitestreak2.png", "whitestreak3.png" }) do overlay(streaks, n, 3, 0.25, 2) end
+        end)
+        local function cell(label, f)
+            local fr, k = frames and frames[f + 1], f % PER
+            local x = fr and fr.x * scale or (k % COLS) * FW
+            local y = fr and fr.y * scale or math.floor(k / COLS) * FH
+            label.ImageRectSize = Vector2.new(FW, CROP)
+            label.ImageRectOffset = Vector2.new(x, y + (FH - CROP) / 2)
+        end
+        local function pick(list, k)
+            if #list == 0 then return nil end
+            local on = k % #list + 1
+            for n, item in ipairs(list) do
+                for _, label in ipairs(item.labels) do
+                    label.ImageTransparency = n == on and item.show or 0.999
+                end
+            end
+            return list[on]
+        end
+
+        local function sound(id, volume, looped)
+            return mk("Sound", { SoundId = "rbxassetid://" .. id, Volume = volume, Looped = looped }, SoundService)
+        end
+        local hiss, sfx = sound("81486637394198", 0.25, true), {
+            ids = {
+                ceiling = { "4416840411" }, pulley = { "9117951813" }, snap = { "12222140" },
+                cut = { "107601815810038" }, light = { "104242987159419", "93157546246483" },
+                mid = { "98609496290942" }, hard = { "133511054265823", "9116673678" }, destroyed = { "9116546593" },
+                creak = { "125931088047252", "9116604303", "9116604318" },
+            },
+            live = {}, nextBang = 0, level = 0,
+            group = mk("SoundGroup", { Volume = 0 }, SoundService),
+        }
+        hiss.SoundGroup = sfx.group
+        function sfx.play(name, volume)
+            local list = sfx.ids[name]
+            local s = sound(list[random(1, #list)], volume or 0.6, false)
+            s.SoundGroup = sfx.group
+            sfx.live[name] = s
+            s.Ended:Connect(function() s:Destroy() end)
+            task.delay(15, function() s:Destroy() end)
+            s:Play()
+            return s
+        end
+        function sfx.bang(speed)
+            if os.clock() < sfx.nextBang then return end
+            sfx.nextBang = os.clock() + 0.12
+            local kind = speed > 1900 and "hard" or speed > 900 and "mid" or "light"
+            local force = math.clamp((speed - 220) / 2600, 0, 1)
+            local s = sfx.play(kind, 0.25 + force * 0.75)
+            s.PlaybackSpeed = 1.12 - force * 0.22 + (random() - 0.5) * 0.06
+        end
+        function sfx.creak(dt, speed)
+            local want = math.clamp((speed - 40) / 900, 0, 1)
+            sfx.level = sfx.level + (want - sfx.level) * math.min(dt * 8, 1)
+            local s = sfx.loop
+            if sfx.level < 0.02 then
+                if s then s:Destroy() sfx.loop = nil end
+                return
+            end
+            if not s then
+                s = sound(sfx.ids.creak[random(1, #sfx.ids.creak)], 0, true)
+                s.SoundGroup = sfx.group
+                sfx.loop = s
+                s:Play()
+            end
+            s.Volume = sfx.level * 0.7
+            s.PlaybackSpeed = 0.8 + sfx.level * 0.5
+        end
+        function sfx.stop()
+            if sfx.loop then sfx.loop:Destroy() sfx.loop = nil end
+            local haulSound = sfx.live.pulley
+            if haulSound and haulSound.Parent then
+                TweenService:Create(haulSound, TweenInfo.new(0.6), { Volume = 0 }):Play()
+                task.delay(0.7, function() haulSound:Destroy() end)
+            end
+        end
+        local frame, shown, acc, played, clockT = first, nil, 0, 0, 0
+        local nextAt, jump = random(10, 50), random(1, 120)
+        local function atlasOf(f) return math.floor((f % FRAMES) / PER) end
+        local planned
+        local SEGMENTS, GRAVITY, STEP = 8, 2600, 1 / 120
+        local SPRING, ROPE_DAMP = 55, 2.2
+        local W, H, ropeLen = 0, 0, 0
+        local ropes, asleep, still, stepAcc, lastSize = {}, false, 0, 0, Vector2.zero
+        local body = { p = Vector2.zero, v = Vector2.zero, a = 0, w = 0 }
+        local finger, startAt, target, hold, dragged
+        local function measure()
+            local s = stage.AbsoluteSize
+            local w = math.clamp(s.X * 0.23, 180, 480)
+            return s, w, s.X - w / 2 - s.X * 0.09
+        end
+        do
+            local _, w, centre = measure()
+            body.p = Vector2.new(centre, -w * 9 / 16)
+            for side = 1, 2 do
+                local anchor = Vector2.new(centre + (side == 1 and -0.4 or 0.4) * w, -w * 9 / 16)
+                local points, lines = {}, {}
+                for n = 1, SEGMENTS + 1 do points[n] = { p = anchor, last = anchor } end
+                for n = 1, SEGMENTS do
+                    lines[n] = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
+                        BackgroundColor3 = Color3.fromRGB(34, 34, 34), Visible = false, ZIndex = 3 }, stage)
+                end
+                ropes[side] = { anchor = anchor, points = points, lines = lines }
+            end
+        end
+        local function layout()
+            local s, w, centre = measure()
+            lastSize = s
+            W, H = w, w * 9 / 16
+            local topBar = excusemesir.GuiService:GetGuiInset().Y
+            ropeLen = H + math.max(s.Y * 0.18, topBar + 40)
+            mon.Size = UDim2.fromOffset(W, H)
+            for side, rope in ipairs(ropes) do
+                rope.anchor = Vector2.new(centre + (side == 1 and -0.4 or 0.4) * W, -H)
+            end
+            asleep, still = false, 0
+        end
+        layout()
+        local function turn(v, a)
+            local c, s = math.cos(a), math.sin(a)
+            return Vector2.new(v.X * c - v.Y * s, v.X * s + v.Y * c)
+        end
+        local function corner(side)
+            return body.p + turn(Vector2.new((side == 1 and -0.4 or 0.4) * W, -H / 2), body.a)
+        end
+        local wear = { canSnap = true, touched = -10, nextSnap = 0, armed = false, smash = false, dead = nil,
+            hits = 0, nextHit = 0, off = nil, broke = nil, after = 0, at = {} }
+        local function hurt(n)
+            if clockT < wear.nextHit or wear.off then return end
+            wear.nextHit = clockT + 0.2
+            if wear.broke then
+                wear.after = wear.after + 1
+                if wear.after >= 2 then wear.smash = true end
+                return
+            end
+            wear.hits = wear.hits + n
+            if wear.hits >= 6 then
+                wear.broke, wear.nextHit, wanted = clockT, clockT + 0.5, {}
+                hiss.Volume = 0
+            end
+        end
+        local function broken()
+            return (ropes[1].broken and 1 or 0) + (ropes[2].broken and 1 or 0)
+        end
+        local function snap(side)
+            ropes[side].broken = true
+            wear.nextSnap = clockT + 0.7
+            body.w = body.w + (side == 1 and 2.5 or -2.5)
+            sfx.play("snap", 0.8)
+        end
+        local function walls()
+            local s = lastSize
+            local inertia = (W * W + H * H) / 12
+            local hit = 0
+            local planes = { { 0, -1, -s.Y }, { 1, 0, 0 }, { -1, 0, -s.X } }
+            local reach = (math.abs(math.sin(body.a)) * W + math.abs(math.cos(body.a)) * H) / 2
+            if body.p.Y - reach >= 0 then wear.inside = true end
+            if wear.inside then planes[#planes + 1] = { 0, 1, 0 } end
+            for pass = 1, 4 do
+                for _, plane in ipairs(planes) do
+                    local nx, ny = plane[1], plane[2]
+                    local deepest = 0
+                    for i = 1, 4 do
+                        local r = turn(Vector2.new((i % 2 == 0 and 0.5 or -0.5) * W, (i > 2 and 0.5 or -0.5) * H), body.a)
+                        local c = body.p + r
+                        local depth = plane[3] - (c.X * nx + c.Y * ny)
+                        if depth >= 0 then
+                            deepest = math.max(deepest, depth)
+                            local vx, vy = body.v.X - body.w * r.Y, body.v.Y + body.w * r.X
+                            local vn = vx * nx + vy * ny
+                            if vn < 0 then
+                                if pass == 1 then hit = math.max(hit, -vn) end
+                                local rn = r.X * ny - r.Y * nx
+                                local bounce = vn < -160 and 0.3 or 0
+                                local j = -(1 + bounce) * vn / (1 + rn * rn / inertia)
+                                local tx, ty = -ny, nx
+                                local rt = r.X * ty - r.Y * tx
+                                local jt = math.clamp(-(vx * tx + vy * ty) / (1 + rt * rt / inertia), -j * 0.45, j * 0.45)
+                                body.v = body.v + Vector2.new(nx * j + tx * jt, ny * j + ty * jt)
+                                body.w = body.w + (rn * j + rt * jt) / inertia
+                            end
+                        end
+                    end
+                    if deepest > 0 then body.p = body.p + Vector2.new(nx, ny) * (deepest * 0.8) end
+                end
+            end
+            local quarter = math.pi / 2
+            local tilt = math.abs(body.a - math.floor(body.a / quarter + 0.5) * quarter)
+            local halfY = (math.abs(math.sin(body.a)) * W + math.abs(math.cos(body.a)) * H) / 2
+            if not finger and tilt < 0.02 and body.p.Y >= s.Y - halfY - 1.5 and body.v.Magnitude < 24
+                and math.abs(body.w) < 0.25 then
+                body.v, body.w = Vector2.zero, 0
+            end
+            if hit > 220 then sfx.bang(hit) end
+            if broken() < 2 and not finger and clockT - wear.touched > 2 then hit = 0 end
+            if wear.broke and hit > 250 and clockT >= wear.nextHit then
+                wear.smash, wear.armed = true, false
+            elseif hit > 450 and clockT >= wear.nextHit then
+                hurt(hit > 1500 and 2 or 1)
+                if wear.armed and hit > 2800 then wear.smash, wear.armed = true, false end
+            end
+        end
+        local function physics()
+            local force, torque = Vector2.new(0, GRAVITY), 0
+            local function velocityAt(r) return body.v + Vector2.new(-r.Y, r.X) * body.w end
+            local function push(r, f)
+                force = force + f
+                torque = torque + (r.X * f.Y - r.Y * f.X)
+            end
+            for side, rope in ipairs(ropes) do
+                local at = corner(side)
+                local off = at - rope.anchor
+                local dist = off.Magnitude
+                local len = rope.len or ropeLen
+                if not rope.broken and dist > len then
+                    local dir, r = off / dist, at - body.p
+                    local pull = SPRING * (dist - len) + ROPE_DAMP * velocityAt(r):Dot(dir)
+                    if pull > 0 then push(r, -dir * pull) end
+                    if wear.canSnap and dist > len * 1.5 and clockT >= wear.nextSnap
+                        and (finger or clockT - wear.touched < 1.5) then snap(side) end
+                end
+            end
+            if finger then
+                local r = turn(hold, body.a)
+                push(r, (target - (body.p + r)) * 300 - velocityAt(r) * 24)
+            end
+            local inertia = (W * W + H * H) / 12
+            local loose = broken() == 2
+            body.v = (body.v + force * STEP) * (loose and 0.9995 or 0.996)
+            body.w = math.clamp((body.w + torque / inertia * STEP) * (loose and 0.999 or 0.993), -14, 14)
+            body.p = body.p + body.v * STEP
+            body.a = body.a + body.w * STEP
+            if not (wear.off or wear.hauled) then walls() end
+            if broken() < 2 and (body.p - ropes[1].anchor).Magnitude > ropeLen * 4 then
+                body.p, body.v, body.a, body.w = Vector2.new((ropes[1].anchor.X + ropes[2].anchor.X) / 2, -H), Vector2.zero, 0, 0
+            end
+
+            local moved = body.v.Magnitude * STEP + math.abs(body.w) * STEP * W / 2
+            for side, rope in ipairs(ropes) do
+                local points = rope.points
+                local first, last = points[1], points[SEGMENTS + 1]
+                local loose = rope.broken
+                first.p = rope.anchor
+                first.last = first.p
+                if not loose then
+                    last.p = corner(side)
+                    last.last = last.p
+                end
+                local len = rope.len or ropeLen
+                local piece = (loose and len * 0.85 or math.max(len, (last.p - first.p).Magnitude)) / SEGMENTS
+                for n = 2, loose and SEGMENTS + 1 or SEGMENTS do
+                    local q = points[n]
+                    local vel = (q.p - q.last) * 0.98
+                    q.last = q.p
+                    q.p = q.p + vel + Vector2.new(0, GRAVITY * STEP * STEP)
+                end
+                for _ = 1, 8 do
+                    for n = 1, SEGMENTS do
+                        local a, b = points[n], points[n + 1]
+                        local d = b.p - a.p
+                        local dist = d.Magnitude
+                        if dist > piece then
+                            local fix = d * ((dist - piece) / dist)
+                            if n == 1 then b.p = b.p - fix
+                            elseif n == SEGMENTS and not loose then a.p = a.p + fix
+                            else a.p, b.p = a.p + fix / 2, b.p - fix / 2 end
+                        end
+                    end
+                end
+                for n = 2, loose and SEGMENTS + 1 or SEGMENTS do
+                    moved = math.max(moved, (points[n].p - points[n].last).Magnitude * 0.2)
+                end
+            end
+            return moved
+        end
+        local function render()
+            mon.Position = UDim2.fromOffset(body.p.X, body.p.Y)
+            mon.Rotation = math.deg(body.a)
+            for _, rope in ipairs(ropes) do
+                for n, line in ipairs(rope.lines) do
+                    local a, b = rope.points[n].p, rope.points[n + 1].p
+                    local d = b - a
+                    line.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
+                    line.Size = UDim2.fromOffset(d.Magnitude + 2, 3)
+                    line.Rotation = math.deg(math.atan2(d.Y, d.X))
+                end
+            end
+        end
+        local grab = mk("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 4 }, mon)
+        local UIS = excusemesir.UserInputService
+        local conns = {
+            grab.InputBegan:Connect(function(input)
+                local t = input.UserInputType
+                if finger or (t ~= Enum.UserInputType.Touch and t ~= Enum.UserInputType.MouseButton1) then return end
+                local inset = excusemesir.GuiService:GetGuiInset()
+                local at = Vector2.new(input.Position.X, input.Position.Y) + inset
+                hold = turn(at - body.p, -body.a)
+                finger, startAt, target, dragged = input, input.Position, at, false
+                wear.armed, wear.touched = false, clockT
+                asleep, still = false, 0
+            end),
+            UIS.InputChanged:Connect(function(input)
+                if not finger then return end
+                if input ~= finger and not (finger.UserInputType == Enum.UserInputType.MouseButton1
+                    and input.UserInputType == Enum.UserInputType.MouseMovement) then return end
+                local d = Vector2.new(input.Position.X - startAt.X, input.Position.Y - startAt.Y)
+                if d.Magnitude >= 8 then dragged = true end
+                target = Vector2.new(input.Position.X, input.Position.Y) + excusemesir.GuiService:GetGuiInset()
+                asleep, still = false, 0
+            end),
+            UIS.InputEnded:Connect(function(input)
+                if not finger or (input ~= finger and input.UserInputType ~= Enum.UserInputType.MouseButton1) then return end
+                if not dragged then
+                    sfx.bang(300 + body.v.Magnitude)
+                    hurt(1)
+                    local side = input.Position.X < body.p.X and 1 or -1
+                    body.v = body.v + Vector2.new(420 * side, -120)
+                    body.w = body.w + 1.6 * side
+                end
+                wear.armed = dragged and body.v.Magnitude > 700
+                wear.touched = clockT
+                finger = nil
+                asleep, still = false, 0
+            end),
+        }
+
+        local function plan()
+            local key = atlasOf(frame) * 2 + (played > nextAt - 4 and 1 or 0)
+            if key == planned then return end
+            planned = key
+            local list, a = {}, atlasOf(frame)
+            for n = 0, AHEAD do list[#list + 1] = (a + n) % COUNT end
+            if played > nextAt - 4 then
+                local t = atlasOf(frame + jump)
+                list[#list + 1] = t
+                list[#list + 1] = (t + 1) % COUNT
+            end
+            wanted = list
+            for i, label in pairs(atlases) do
+                if label ~= shown and not table.find(list, i) then
+                    label:Destroy()
+                    atlases[i] = nil
+                end
+            end
+        end
+        do
+            local status = mk("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.9),
+                Size = UDim2.fromScale(0.7, 0.09), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35,
+                BorderSizePixel = 0, Font = Enum.Font.Code, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
+                Visible = false, ZIndex = 5 }, mon)
+            task.spawn(function()
+                while running() do
+                    local _, what = next(L.dl)
+                    status.Visible = what ~= nil and not (wear.dead or wear.off or wear.broke)
+                    if what then status.Text = "downloading " .. what .. string.rep(".", math.floor(os.clock() * 3) % 4) end
+                    task.wait(0.2)
+                end
+            end)
+        end
+        local function draw()
+            local label = atlases[atlasOf(frame)]
+            if not label then return end
+            cell(label, frame)
+            if label ~= shown then
+                label.ZIndex = 3
+                if shown and shown.Parent then shown.ZIndex = 1 end
+                shown = label
+            end
+        end
+        local frameId = running() and fetch("monitor.png", "\137PNG")
+        if running() then
+            if frameId then
+                local art = mk("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+                    Image = frameId, ZIndex = 2 }, mon)
+                preload(art)
+            else
+                warn("[Gravel video] monitor.png didn't load, showing a plain frame")
+                mon.BackgroundTransparency, mon.BackgroundColor3 = 0, Color3.fromRGB(27, 27, 27)
+            end
+            mon.Visible = true
+            for _, rope in ipairs(ropes) do
+                for _, line in ipairs(rope.lines) do line.Visible = true end
+            end
+            sfx.play("ceiling", 0.7)
+            hiss:Play()
+        end
+        black.BackgroundTransparency = 0
+        local started = false
+        local blue = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 170),
+            BorderSizePixel = 0, Visible = false, ZIndex = 6 }, holder)
+        local noText = mk("TextLabel", { Size = UDim2.fromScale(0.8, 0.28), Position = UDim2.fromScale(0.1, 0.36),
+            BackgroundTransparency = 1, Text = "\u{65E0}\u{4FE1}\u{53F7}", Font = Enum.Font.SourceSansBold,
+            TextScaled = true, TextColor3 = Color3.new(1, 1, 1), ZIndex = 7 }, blue)
+        local bars = {}
+        for i = 1, 9 do
+            bars[i] = mk("Frame", { BorderSizePixel = 0, Visible = false, ZIndex = 8 }, holder)
+        end
+        local cracks, slices, shownHits, nextTear = {}, {}, 0, 0
+        for i = 1, 8 do
+            slices[i] = mk("ImageLabel", { BorderSizePixel = 0, BackgroundTransparency = 1, Visible = false, ZIndex = 8 }, holder)
+        end
+        local deadBlack = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+            BorderSizePixel = 0, Visible = false, ZIndex = 7 }, holder)
+        local deadLines, nextFlicker = {}, 0
+        local function ruined()
+            if #deadLines == 0 then
+                local colors = { Color3.fromRGB(255, 40, 80), Color3.fromRGB(40, 255, 90), Color3.fromRGB(50, 110, 255),
+                    Color3.fromRGB(0, 255, 255), Color3.fromRGB(255, 0, 255), Color3.fromRGB(255, 230, 40),
+                    Color3.new(1, 1, 1) }
+                for i = 1, 22 do
+                    local upright = i <= 16
+                    local thick = random(1, i % 5 == 0 and 5 or 2)
+                    local at = random() * 0.97
+                    if upright and i > 1 and random() < 0.45 then
+                        at = math.clamp(deadLines[i - 1].at + random() * 0.03, 0, 0.97)
+                    end
+                    local f = mk("Frame", { BorderSizePixel = 0, ZIndex = 8, BackgroundColor3 = colors[random(1, #colors)],
+                        Position = upright and UDim2.fromScale(at, 0) or UDim2.fromScale(0, at),
+                        Size = upright and UDim2.new(0, thick, 1, 0) or UDim2.new(1, 0, 0, thick) }, holder)
+                    deadLines[i] = { f = f, at = at, steady = upright and random() < 0.6 }
+                end
+            end
+            if clockT < nextFlicker then return end
+            nextFlicker = clockT + 0.07
+            for _, line in ipairs(deadLines) do
+                line.f.BackgroundTransparency = line.steady and random() * 0.2 or (random() < 0.5 and 1 or random() * 0.6)
+            end
+        end
+        local function clearRuin()
+            for _, line in ipairs(deadLines) do line.f:Destroy() end
+            table.clear(deadLines)
+        end
+
+        local function segment(a, b, thick, fade)
+            local size = holder.AbsoluteSize
+            local d = Vector2.new((b.X - a.X) * size.X, (b.Y - a.Y) * size.Y)
+            for layer = 1, 2 do
+                cracks[#cracks + 1] = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
+                    Position = UDim2.new((a.X + b.X) / 2, 0, (a.Y + b.Y) / 2, layer == 1 and 1 or 0),
+                    Size = UDim2.fromOffset(d.Magnitude + 1, thick), Rotation = math.deg(math.atan2(d.Y, d.X)),
+                    BackgroundColor3 = layer == 1 and Color3.new(0, 0, 0) or Color3.fromRGB(228, 240, 245),
+                    BackgroundTransparency = layer == 1 and 0.35 or fade, ZIndex = 8 + layer }, holder)
+            end
+        end
+        local function inside(v)
+            return Vector2.new(math.clamp(v.X, 0.01, 0.99), math.clamp(v.Y, 0.01, 0.99))
+        end
+        local function web(strength)
+            local centre = Vector2.new(0.15 + random() * 0.7, 0.18 + random() * 0.64)
+            local rays, turnBy = 5 + strength, random() * 6.28
+            local elbows = {}
+            for r = 1, rays do
+                local ang = turnBy + r / rays * 6.28 + (random() - 0.5) * 0.5
+                local from = centre
+                local reach = (0.08 + random() * 0.09) * (1 + strength * 0.25)
+                for k = 1, 3 do
+                    local bend = ang + (random() - 0.5) * 0.7
+                    local to = inside(from + Vector2.new(math.cos(bend) * reach * 0.6, math.sin(bend) * reach))
+                    segment(from, to, k == 1 and 2 or 1, 0.1 + k * 0.15)
+                    if k == 1 then elbows[r] = to end
+                    from = to
+                end
+            end
+            for r = 1, rays do
+                if random() < 0.7 then segment(elbows[r], elbows[r % rays + 1], 1, 0.35) end
+            end
+        end
+        local function clearCracks()
+            for _, f in ipairs(cracks) do f:Destroy() end
+            table.clear(cracks)
+        end
+
+        local function distort()
+            local hits = math.min(wear.hits, 6)
+            while shownHits < hits do
+                shownHits = shownHits + 1
+                web(math.min(shownHits, 4))
+            end
+            deadBlack.Visible = wear.broke ~= nil
+            if wear.broke then
+                for _, slice in ipairs(slices) do slice.Visible = false end
+                for _, bar in ipairs(bars) do bar.Visible = false end
+                ruined()
+                return
+            end
+            if hits == 0 or clockT < nextTear then return end
+            nextTear = clockT + 0.05 + random() * (0.3 - hits * 0.035)
+            local burst = random() < 0.25 + hits * 0.1
+            local video = shown and not wear.dead and shown.Image ~= "" and shown or nil
+            for i, slice in ipairs(slices) do
+                slice.Visible = burst and i <= hits + 2
+                if slice.Visible then
+                    local dx = (random() - 0.5) * 0.05 * hits
+                    local h = 0.015 + random() * 0.03 + (i == 1 and hits * 0.02 or 0)
+                    local y = random() * (1 - h)
+                    local w = 1 - math.abs(dx)
+                    slice.Position = UDim2.fromScale(math.max(dx, 0), y)
+                    slice.Size = UDim2.fromScale(w, h)
+                    local tint = random(1, 5)
+                    local color = tint == 1 and Color3.fromRGB(80, 255, 255) or tint == 2 and Color3.fromRGB(255, 70, 90)
+                        or Color3.new(1, 1, 1)
+                    if video then
+                        local rs, ro = video.ImageRectSize, video.ImageRectOffset
+                        slice.Image = video.Image
+                        slice.ImageRectSize = Vector2.new(rs.X * w, math.max(rs.Y * h, 1))
+                        slice.ImageRectOffset = ro + Vector2.new(rs.X * math.max(-dx, 0), rs.Y * y)
+                        slice.ImageColor3 = color
+                        slice.ImageTransparency = tint <= 2 and 0.3 or 0
+                        slice.BackgroundTransparency = 1
+                    else
+                        slice.Image = ""
+                        slice.BackgroundColor3 = tint <= 2 and color or Color3.fromRGB(0, 0, random(90, 230))
+                        slice.BackgroundTransparency = 0.35
+                    end
+                end
+            end
+            local jit = hits * 0.01
+            noText.Position = UDim2.fromScale(0.1 + (random() - 0.5) * jit * 2, 0.36 + (random() - 0.5) * jit * 3)
+            noText.TextTransparency = burst and random() < 0.4 and 0.5 or 0
+            noText.TextColor3 = burst and random() < 0.5 and Color3.fromRGB(120, 255, 255) or Color3.new(1, 1, 1)
+        end
+        local offCover = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+            BorderSizePixel = 0, Visible = false, ZIndex = 8 }, holder)
+        local offLine = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+            BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 13 }, offCover)
+        local streakPhase, shards, shardT = 0, nil, 0
+        local goneAt, pulled, baseY, haul
+        local function deadScreen()
+            local t = clockT - wear.dead
+            local glitching = t > 0.3 and t < 1
+            black.BackgroundTransparency = 0
+            blue.Visible = t >= 1 or (glitching and random() < 0.35)
+            for _, bar in ipairs(bars) do
+                bar.Visible = glitching
+                if glitching then
+                    local w, h = 0.6 + random() * 0.4, random() * 0.08
+                    bar.Size = UDim2.fromScale(w, h)
+                    bar.Position = UDim2.fromScale(random() * (1 - w), random() * (1 - h))
+                    local v = random(0, 255)
+                    bar.BackgroundColor3 = random() < 0.3 and Color3.fromRGB(0, 0, 170) or Color3.fromRGB(v, v, v)
+                end
+            end
+            for _, list in ipairs({ grain, streaks }) do
+                for _, item in ipairs(list) do
+                    for _, label in ipairs(item.labels) do label.ImageTransparency = 0.999 end
+                end
+            end
+            if not pulled then hiss.Volume = t < 0.3 and 0 or (glitching and 0.9 or 0.12) end
+        end
+
+        local sparks, nextSpark = {}, 0
+        local function burst(at, count, power)
+            for _ = 1, count do
+                local ang = random() * 6.2832
+                local speed = random(150, power)
+                local f = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = 7,
+                    BackgroundColor3 = Color3.fromRGB(255, random(150, 255), random(20, 170)) }, stage)
+                sparks[#sparks + 1] = { f = f, p = at, life = 0.25 + random() * 0.45,
+                    v = Vector2.new(math.cos(ang) * speed, math.sin(ang) * speed - power * 0.3) }
+            end
+        end
+        local function stepSparks(dt)
+            for i = #sparks, 1, -1 do
+                local sp = sparks[i]
+                sp.life = sp.life - dt
+                if sp.life <= 0 then
+                    sp.f:Destroy()
+                    table.remove(sparks, i)
+                else
+                    sp.v = sp.v + Vector2.new(0, GRAVITY * 0.7 * dt)
+                    sp.p = sp.p + sp.v * dt
+                    sp.f.Position = UDim2.fromOffset(sp.p.X, sp.p.Y)
+                    sp.f.Size = UDim2.fromOffset(math.clamp(sp.v.Magnitude * 0.018, 2, 16), 2)
+                    sp.f.Rotation = math.deg(math.atan2(sp.v.Y, sp.v.X))
+                    sp.f.BackgroundTransparency = math.clamp(1 - sp.life * 4, 0, 1)
+                end
+            end
+            if wear.broke and mon.Visible and not wear.off and clockT >= nextSpark then
+                local first = not wear.sparked
+                wear.sparked = true
+                nextSpark = clockT + 0.35 + random() * 0.9
+                local from = body.p + turn(Vector2.new((random() - 0.5) * W * 0.8, (random() - 0.5) * H * 0.8), body.a)
+                burst(from, first and 26 or random(3, 8), first and 800 or 450)
+            end
+        end
+
+        local function shatter()
+            wear.smash = false
+            burst(body.p, 60, 1100)
+            shards, shardT = {}, 0
+            mon.Visible, finger = false, nil
+            for _, rope in ipairs(ropes) do
+                for _, line in ipairs(rope.lines) do line.Visible = false end
+            end
+            hiss.Volume = 0
+            sfx.play("destroyed", 1)
+            local COLS_, ROWS_ = 6, 4
+            local tw, th = W / COLS_, H / ROWS_
+            for cx = 0, COLS_ - 1 do
+                for cy = 0, ROWS_ - 1 do
+                    local rel = Vector2.new((cx + 0.5) * tw - W / 2, (cy + 0.5) * th - H / 2)
+                    local inner = cx > 0 and cx < COLS_ - 1 and cy > 0 and cy < ROWS_ - 1
+                    local size = UDim2.fromOffset(tw * (0.7 + random() * 0.3), th * (0.7 + random() * 0.3))
+                    local piece
+                    if frameId and not inner then
+                        piece = mk("ImageLabel", { Image = frameId, BackgroundTransparency = 1,
+                            ImageRectSize = Vector2.new(1024 / COLS_, 576 / ROWS_),
+                            ImageRectOffset = Vector2.new(cx * 1024 / COLS_, cy * 576 / ROWS_) }, stage)
+                    else
+                        local board = random() < 0.35
+                        local shade = random(12, 110)
+                        piece = mk("Frame", { BackgroundColor3 = board and Color3.fromRGB(24, random(90, 130), 52)
+                            or Color3.fromRGB(shade, shade, shade), BorderSizePixel = 0 }, stage)
+                        if board then
+                            for n = 1, 3 do
+                                mk("Frame", { BackgroundColor3 = Color3.fromRGB(196, 164, 70), BorderSizePixel = 0,
+                                    Position = UDim2.fromScale(random() * 0.4, n * 0.24),
+                                    Size = UDim2.new(0.3 + random() * 0.3, 0, 0, 2), ZIndex = 6 }, piece)
+                            end
+                        end
+                    end
+                    piece.AnchorPoint, piece.Size, piece.ZIndex = Vector2.new(0.5, 0.5), size, 5
+                    local out = turn(rel, body.a)
+                    shards[#shards + 1] = {
+                        o = piece, p = body.p + out, r = math.deg(body.a), w = random(-540, 540),
+                        v = body.v * 0.2 + out * random(3, 7) + Vector2.new(random(-150, 150), random(-600, -100)),
+                    }
+                end
+            end
+        end
+
+        local function respawn()
+            for _, sh in ipairs(shards) do sh.o:Destroy() end
+            shards = nil
+            wear.dead, wear.armed, wear.smash, wear.hits = nil, false, false, 0
+            wear.broke, wear.after = nil, 0
+            wear.inside, wear.sparked = false, false
+            shownHits, noText.TextTransparency, deadBlack.Visible = 0, 0, false
+            clearCracks()
+            clearRuin()
+            for _, slice in ipairs(slices) do slice.Visible = false end
+            local s, _, centre = measure()
+            body.p, body.v, body.a, body.w = Vector2.new(centre, -H), Vector2.zero, 0, 0
+            for _, rope in ipairs(ropes) do
+                rope.broken, rope.len = false, nil
+                for _, point in ipairs(rope.points) do point.p, point.last = rope.anchor, rope.anchor end
+                for _, line in ipairs(rope.lines) do line.Visible = true end
+            end
+            blue.Visible, planned = false, nil
+            black.BackgroundTransparency = 0
+            if started then TweenService:Create(black, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play() end
+            hiss.Volume = 0.25
+            render()
+            mon.Visible, asleep, still = true, false, 0
+            sfx.play("ceiling", 0.7)
+        end
+
+        local function stepShards(dt)
+            shardT = shardT + dt
+            local floor = lastSize.Y
+            local fade = math.clamp((shardT - 1.5) / 0.7, 0, 1)
+            for _, sh in ipairs(shards) do
+                sh.v = sh.v + Vector2.new(0, GRAVITY * dt)
+                sh.p = sh.p + sh.v * dt
+                if sh.p.Y > floor - 6 and sh.v.Y > 0 then
+                    sh.p = Vector2.new(sh.p.X, floor - 6)
+                    sh.v = Vector2.new(sh.v.X * 0.7, -sh.v.Y * 0.25)
+                    sh.w = sh.w * 0.6
+                end
+                sh.r = sh.r + sh.w * dt
+                sh.o.Position = UDim2.fromOffset(sh.p.X, sh.p.Y)
+                sh.o.Rotation = sh.r
+                if sh.o:IsA("ImageLabel") then sh.o.ImageTransparency = fade else
+                    sh.o.BackgroundTransparency = fade
+                    for _, trace in ipairs(sh.o:GetChildren()) do trace.BackgroundTransparency = fade end
+                end
+            end
+        end
+        local watch = { on = false, k = 0, slide = 0 }
+        local watchBtn = mk("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(88, 24),
+            BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Font = Enum.Font.Code, TextSize = 13,
+            TextColor3 = Color3.new(1, 1, 1), Text = "Watch it", Visible = false, ZIndex = 3 }, stage)
+        mk("UIStroke", { Color = Color3.new(1, 1, 1), ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            LineJoinMode = Enum.LineJoinMode.Miter }, watchBtn)
+        conns[#conns + 1] = watchBtn.Activated:Connect(function()
+            watch.on = not watch.on
+        end)
+        local function stepWatch(dt, allowed)
+            if not allowed then watch.on = false end
+            local was = watch.k
+            watch.k = math.clamp(watch.k + (watch.on and dt or -dt) / 0.4, 0, 1)
+            watch.slide = math.clamp(watch.slide + (allowed and dt or -dt) / 0.3, 0, 1)
+            if not allowed and (wear.off or shards or wear.broke or broken() > 0) then watch.k = 0 end
+            local k = watch.k * watch.k * (3 - 2 * watch.k)
+            local at, angle, halfH = body.p, body.a, H / 2
+            if watch.k > 0 then
+                local screen = lastSize
+                local bigW = math.min(screen.X * 0.92, (screen.Y - 80) * 16 / 9)
+                local w, h = W + (bigW - W) * k, H + (bigW * 9 / 16 - H) * k
+                at = body.p:Lerp(Vector2.new(screen.X / 2, screen.Y / 2 - 16), k)
+                angle = math.atan2(math.sin(body.a), math.cos(body.a)) * (1 - k)
+                halfH = h / 2
+                mon.Size = UDim2.fromOffset(w, h)
+                mon.Position = UDim2.fromOffset(at.X, at.Y)
+                mon.Rotation = math.deg(angle)
+            end
+            if (watch.k > 0) ~= (was > 0) then
+                for _, rope in ipairs(ropes) do
+                    for _, line in ipairs(rope.lines) do line.Visible = watch.k == 0 and mon.Visible end
+                end
+                grab.Visible = watch.k == 0
+            end
+            if watch.k == 0 and was > 0 then
+                mon.Size = UDim2.fromOffset(W, H)
+                asleep, still = false, 0
+                render()
+            end
+            watchBtn.Visible = mon.Visible and watch.slide > 0.01
+            if watchBtn.Visible then
+                local p = at + turn(Vector2.new(0, halfH - 16 + 34 * watch.slide), angle)
+                watchBtn.Position = UDim2.fromOffset(p.X, p.Y)
+                watchBtn.Rotation = math.deg(angle)
+                watchBtn.Text = watch.on and "Close" or "Watch it"
+            end
+        end
+
+        while running() do
+            local dt = math.min(RunService.Heartbeat:Wait(), 0.1)
+            clockT = clockT + dt
+            sfx.group.Volume = loaderGone() and 1 or 0
+            stepSparks(dt)
+            stepWatch(dt, not goneAt and not shards and mon.Visible and started and broken() == 0
+                and wear.hits == 0 and not wear.broke and not wear.dead and not wear.off)
+            sfx.creak(dt, (asleep or shards or watch.k > 0 or not mon.Visible or broken() == 2) and 0
+                or body.v.Magnitude + math.abs(body.w) * W / 2)
+            if goneAt and not pulled and config.keepMonitor then goneAt, wear.canSnap = nil, true end
+            if not goneAt and not config.keepMonitor and loaderGone() then
+                if not mon.Visible and not shards then break end
+                goneAt, wear.canSnap, wear.armed = clockT, false, false
+            end
+            if shards then
+                stepShards(dt)
+                if shardT > 2.8 then
+                    if goneAt then break end
+                    respawn()
+                end
+                continue
+            end
+            if goneAt and not pulled then
+                local waited = clockT - goneAt
+                if (waited > 2.5 and gui.Parent == nil) or waited > 5 then
+                    pulled, baseY, wear.hauled = clockT, ropes[1].anchor.Y, true
+                    finger, asleep, still = nil, false, 0
+                    grab.Visible = false
+                    haul = ropeLen + H * (broken() > 0 and 2.5 or 1.5)
+                    if broken() == 2 then
+                        wear.off, wanted = clockT, {}
+                        offCover.Visible = true
+                        clearRuin()
+                        for _, list in ipairs({ slices, bars }) do
+                            for _, f in ipairs(list) do f.Visible = false end
+                        end
+                        body.v = body.v + Vector2.new(random(-350, 350), random(-700, -200))
+                        body.w = body.w + random(-4, 4)
+                        sfx.play("cut", 0.6)
+                    end
+                    if broken() < 2 then sfx.play("pulley", 0.8) end
+                    TweenService:Create(hiss, TweenInfo.new(1.8), { Volume = 0 }):Play()
+                end
+            end
+            if pulled then
+                local t = (clockT - pulled) / 0.55
+                local tugs = math.min(math.floor(t) + math.min((t % 1) / 0.4, 1), 4)
+                local lift = tugs * haul / 4
+                for _, rope in ipairs(ropes) do rope.anchor = Vector2.new(rope.anchor.X, baseY - lift) end
+                asleep, still = false, 0
+                local elapsed = clockT - pulled
+                if not sfx.gone and not wear.off and body.p.Y < H / 2 then
+                    sfx.gone = true
+                    sfx.play("ceiling", 0.7)
+                end
+                if (elapsed > 2.2 and body.p.Y < -H) or elapsed > 5 then break end
+                if wear.off and body.p.Y > lastSize.Y + H then break end
+            end
+            if stage.AbsoluteSize ~= lastSize and not pulled then layout() end
+            if mon.Visible and not asleep and watch.k == 0 then
+                stepAcc = math.min(stepAcc + dt, STEP * 8)
+                local moved
+                while stepAcc >= STEP do
+                    stepAcc = stepAcc - STEP
+                    moved = physics()
+                    still = (moved < 0.05 and not finger) and still + 1 or 0
+                end
+                if moved then render() end
+                if still > 90 then asleep = true end
+            end
+            if wear.smash and not goneAt then
+                shatter()
+                continue
+            end
+
+            if wear.off then
+                local t = clockT - wear.off
+                hiss.Volume = 0
+                offLine.Size = UDim2.new(math.clamp(1 - (t - 0.2) * 4, 0, 1), 0, math.clamp(1 - t * 5, 0.012, 1), 0)
+                offLine.Visible = t < 0.45
+                continue
+            end
+            distort()
+            if wear.broke then
+                hiss.Volume = 0
+                continue
+            end
+            local snapped = broken()
+            if snapped == 2 and not wear.dead and not pulled then
+                wear.dead = clockT
+                wanted = {}
+            end
+            if wear.dead then
+                deadScreen()
+                continue
+            end
+            local sick = snapped == 1
+            if not pulled then hiss.Volume = sick and 0.85 or 0.25 end
+
+            if not started and ready(firstAtlas) and ready((firstAtlas + 1) % COUNT) then
+                started = true
+                draw()
+                TweenService:Create(black, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+            end
+            if not started then dt = 0 end
+
+            acc = acc + dt * FPS * (sick and 0.45 or 1)
+            while acc >= 1 do
+                if atlases[atlasOf(frame + 1)] ~= shown and not ready(atlasOf(frame + 1)) then acc = 0 break end
+                frame = (frame + 1) % FRAMES
+                acc = acc - 1
+                played = played + 1 / FPS
+            end
+            plan()
+            draw()
+
+            for _, item in ipairs(grain) do item.show = sick and 0.08 or 0.45 end
+            local g = pick(grain, math.floor(clockT * (sick and 24 or 15)))
+            if g then
+                local label = g.labels[1]
+                label.ImageRectSize = Vector2.new(g.w * 0.96, g.h * 0.96)
+                label.ImageRectOffset = Vector2.new(random(0, math.floor(g.w * 0.04)), random(0, math.floor(g.h * 0.04)))
+            end
+            local st = pick(streaks, math.floor(clockT * 14))
+            if st then
+                streakPhase = (streakPhase + dt * (sick and 0.07 or 0.65)) % 1
+                local f = (streakPhase + random(-3, 3) / 1000) % 1
+                local top, bottom = st.labels[1], st.labels[2]
+                top.Size = UDim2.fromScale(1, 1 - f)
+                top.ImageRectOffset = Vector2.new(0, f * st.h)
+                top.ImageRectSize = Vector2.new(st.w, math.max((1 - f) * st.h, 1))
+                bottom.Position = UDim2.fromScale(0, 1 - f)
+                bottom.Size = UDim2.fromScale(1, f)
+                bottom.ImageRectSize = Vector2.new(st.w, math.max(f * st.h, 1))
+            end
+            if played >= nextAt and ready(atlasOf(frame + jump)) then
+                sfx.play("cut", 0.6)
+                TweenService:Create(black, TweenInfo.new(0.15), { BackgroundTransparency = 0 }):Play()
+                task.wait(0.18)
+                frame = (frame + jump) % FRAMES
+                draw()
+                TweenService:Create(black, TweenInfo.new(0.2), { BackgroundTransparency = 1 }):Play()
+                played, nextAt, jump = 0, random(10, 50), random(1, 120)
+            end
+        end
+        alive = false
+        hiss:Destroy()
+        if stage ~= gui then task.delay(0.1, function() stage:Destroy() end) end
+        sfx.gone = nil
+        sfx.stop()
+        task.delay(16, function() sfx.group:Destroy() end)
+        for _, c in ipairs(conns) do c:Disconnect() end
+        pcall(function() mon:Destroy() end)
+        for _, rope in ipairs(ropes) do
+            for _, line in ipairs(rope.lines) do pcall(function() line:Destroy() end) end
+        end
+        table.clear(atlases)
+        L.monitorRunning = false
+        if config.keepMonitor and not L.monitorKill then
+            task.delay(1, L.spawnMonitor)
+        end
+    end
+    function L.spawnMonitor()
+        if L.monitorRunning or L.monitorKill then return end
+        L.monitorRunning = true
+        guiParent = guiParent or gui.Parent
+        task.spawn(xpcall, monitorMain, function(err)
+            L.monitorRunning = false
+            warn("[Gravel video] error: " .. tostring(err) .. "\n" .. debug.traceback())
+        end)
+    end
+    L.spawnMonitor()
+
     local function lbl(name, size, pos, text, align)
         return mk("TextLabel", {
             Name = name,
@@ -454,15 +1591,16 @@ local Gloader = (function()
     do
         local weekday = os.date("*t").wday
         local THEME_FILE = (weekday >= 5) and "randymarch.mp3" or "nnbkensuke.mp3"
+        if weekday == 3 or weekday == 4 then THEME_FILE = "dissolve.mp3" end
         local THEME_URL = "https://github.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/raw/refs/heads/main/assets/" .. THEME_FILE
         local THEME_DIR = "Gravel_Saves/assets"
         local THEME_PATH = THEME_DIR .. "/" .. THEME_FILE
-        local THEME_VOL, THEME_IN = 0.55, 1.6
+        local THEME_VOL, THEME_IN, LOW_PITCH, PITCH_IN = 0.55, 1.6, 0.35, 3.5
         local theme
         local ended = false
-        local function fade(s, to, t, stopAfter)
+        local function fade(s, to, t, stopAfter, pitch)
             if not s or not s.Parent then return end
-            local tw = TweenService:Create(s, TweenInfo.new(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Volume = to})
+            local tw = TweenService:Create(s, TweenInfo.new(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Volume = to, PlaybackSpeed = pitch})
             if stopAfter then
                 tw.Completed:Connect(function() pcall(function() s:Stop() end) end)
             end
@@ -470,7 +1608,7 @@ local Gloader = (function()
         end
         function L.themeOut(t)
             ended = true
-            fade(theme, 0, t or 0.7, true)
+            fade(theme, 0, math.max(t or 0.7, 1.2), true, LOW_PITCH)
         end
         function L.sfxIn(s, vol, t)
             if not s then return end
@@ -502,14 +1640,28 @@ local Gloader = (function()
                         local ok, b = pcall(function() return game:HttpGet(THEME_URL) end)
                         if ok and type(b) == "string" and #b > 0 and b:sub(1, 4) ~= "404:" then body = b end
                     end
+                    if not body and THEME_FILE == "dissolve.mp3" then
+                        local ok, b = pcall(function() return game:HttpGet("https://github.com/hm5650/HBSS/raw/refs/heads/main/assets/dissolve.mp3") end)
+                        if ok and type(b) == "string" and #b > 0 and b:sub(1, 4) ~= "404:" then body = b end
+                    end
                     if body then pcall(wf, THEME_PATH, body) end
                 end
                 if ended or not L.active or L.ending or not isf(THEME_PATH) then return end
                 local ok, id = pcall(gca, THEME_PATH)
                 if not (ok and id and id ~= "") then return end
                 theme = snd(id, 0, true)
+                theme.PlaybackSpeed = LOW_PITCH
+                local waited = 0
+                while not theme.IsLoaded and waited < 3 do waited = waited + task.wait() end
+                if ended or not L.active then return end
                 theme:Play()
                 fade(theme, THEME_VOL, THEME_IN)
+                local heartbeat = excusemesir.RunService.Heartbeat
+                local e = 0
+                while e < PITCH_IN and not ended and theme.Parent do
+                    e = e + math.min(heartbeat:Wait(), 1 / 30)
+                    if not ended then theme.PlaybackSpeed = LOW_PITCH + (1 - LOW_PITCH) * math.min(e / PITCH_IN, 1) end
+                end
             end)
         end)
     end
@@ -1614,6 +2766,17 @@ end
 -- and it's also that GitHub is pretty clunky for me and my Lua editor has a line and word/sentence finder anyway :l
 -- or maybe i like gravel to be single load script... idk
 
+function Gloader.lb(at)
+    local spent = os.clock() - (Gloader.lbLast or os.clock())
+    if not Gloader.lbLast then Gloader.lbLast = os.clock() end
+    if spent < 0.008 or not coroutine.isyieldable() then return end
+    if spent > 0.08 then
+        print(string.format("[Gravel load] %d ms of work before original line %d", spent * 1000, at))
+    end
+    task.wait()
+    Gloader.lbLast = os.clock()
+end
+Gloader.lbLast = os.clock()
 Gloader.set(0.03, "modules", "downloading modules (all at once)")
 config.moduleSrc = {}
 do
@@ -1982,7 +3145,7 @@ end)()
 config.BMGLib = (function()
 -- BLLEHHH >:P
 local _cr = cloneref or function(x) return x end
-local function svc(n) return _cr(game:GetService(n)) end
+local function svc(n) return excusemesir[n] end
 local function gsndname(tag)
     local ok, n = pcall(function()
         return getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.rngifynames.instname(tag)
@@ -2418,6 +3581,28 @@ function BMG:playNext()
     self:playCurrent()
 end
 
+function BMG:_ramp(snd, on)
+    task.spawn(function()
+        local heartbeat = excusemesir.RunService.Heartbeat
+        local low, e = 0.35, 0
+        local vol, pitch = snd.Volume, snd.PlaybackSpeed
+        local length = on and 3.5 or 1.2
+        while e < length and snd.Parent do
+            e = e + math.min(heartbeat:Wait(), 1 / 30)
+            local k = math.min(e / length, 1)
+            if on then
+                if self._sound ~= snd then return end
+                snd.Volume = self.Volume * math.min(e / 1.6, 1)
+                snd.PlaybackSpeed = self.Pitch * (low + (1 - low) * k)
+            else
+                snd.Volume = vol * (1 - k)
+                snd.PlaybackSpeed = pitch * (1 - (1 - low) * k)
+            end
+        end
+        if not on then pcall(function() snd:Destroy() end) end
+    end)
+end
+
 function BMG:_startSound(soundId)
     pcall(function()
         local snd = Instance.new("Sound")
@@ -2428,7 +3613,13 @@ function BMG:_startSound(soundId)
         snd.Looped = (#self.SelectedMusicIds <= 1)
         snd.Parent = svc("SoundService")
         self._sound = snd
+        local fadeIn = self._fadeNext
+        self._fadeNext = false
+        if fadeIn then
+            snd.Volume, snd.PlaybackSpeed = 0, self.Pitch * 0.35
+        end
         snd:Play()
+        if fadeIn then self:_ramp(snd, true) end
 
         self._connections.soundEnded = snd.Ended:Connect(function()
             if self.IsPlaying and self._sound == snd then
@@ -2527,8 +3718,15 @@ function BMG:togglePlay(state)
 
     if state then
         self:_normalizeSelection()
+        self._fadeNext = true
         self:playCurrent()
     else
+        self._fadeNext = false
+        local old = self._sound
+        if old then
+            self._sound = nil
+            self:_ramp(old, false)
+        end
         self:stop()
     end
 
@@ -3018,6 +4216,7 @@ end
 return BMG
 
 end)()
+Gloader.lb(3021)
 local Alurt = (function()
     local players = excusemesir.Players
     local tween = excusemesir.TweenService
@@ -3439,6 +4638,8 @@ end)()
 Gloader.set(0.28, "gravel.cc", "setting stuff up")
 --                              ⸜( ˃ ᵕ ˂ )⸝♡
 --other wallmart variables
+--termux lowk carried my assets
+Gloader.lb(3442)
 local gui = {}
 local Camera = excusemesir.Workspace.CurrentCamera
 local camera = excusemesir.Workspace.CurrentCamera
@@ -3584,10 +4785,10 @@ for k, v in pairs({
     prewarmSkip = { Info = true },
     loaderBuildBudgetMs = 66,
     loaderBuildPerFrame = 320,
-    loaderNormalBudgetMs = 10,
-    loaderNormalPerFrame = 40,
-    loaderFastYieldSec = 0.9,
-    loaderFastMinSec = 0.5,
+    loaderSliceMs = 6,
+    loaderSliceItems = 16,
+    loaderFastYieldSec = 0.1,
+    loaderFastMinSec = 0.03,
     loaderFastStrain = 3,
     loaderMaxSec = 45,
     fovMode = "Fixed",
@@ -3614,8 +4815,11 @@ for k, v in pairs({
     },
     QTPositions = {},
     hbtrans = 1,
-    scaleToScreen = false,
-    stsdistance = 0,
+    SA2_UserCheck = true,
+    SA2_UserRadius = 4,
+    hitboxUserCheck = false,
+    hitboxUserRadius = 4,
+    hitboxLodRate = 60,
     SA2_Enabled = false,
     SA2_TeamTarget = "Enemies",
     SA2_Wallcheck = false,
@@ -3632,7 +4836,8 @@ for k, v in pairs({
     SA2_FovIsTargeted = false,
     SA2_ThreeSixtyMode = false,
     SA2_GetTarget = "Closest",
-    SA2_AimMethods = {"CFrameCam"},
+    SA2_AimMethods = {"TaskSheduler"},
+    SA2_CamMethod = "CFrame",
     SA2_currentTarget = nil,
     SA2_TargetRange = 500,
     gndRadius = 1000,
@@ -3643,6 +4848,7 @@ for k, v in pairs({
     SA2_RenderStepPriority = 0,
     SA2_BulletTeleport = false,
     SA2_Prediction = 0,
+    SA2_BulletSpeed = 0,
     useActors = true,
     customRemoteNames = {"hit", "bullet", "projectile", "hitscan"},
     defaultRemoteNames = {
@@ -3694,6 +4900,8 @@ for k, v in pairs({
     espMethodDot = "CoreGui",
     espMethodSkeleton = "CoreGui",
     espMethodTracer = "CoreGui",
+    drawOffX = 0,
+    drawOffY = 0,
     prefSkeletonESP = false,
     prefChamsESP = false,
     skeletonThickness = 1,
@@ -3715,17 +4923,18 @@ for k, v in pairs({
     offArrowSize = 18,
     offArrowRadius = 200,
     prefDistanceESP = false,
-    lineStartPosition = "Center",
+    lineStartPosition = "Fov Center",
+    keepMonitor = false,
     lineColor = Color3.fromRGB(255, 255, 255),
     lineThickness = 1,
     lineESPData = {},
     esphertz = 100,
     espLOD = true,
     espLODTiers = {
-        { 150, math.huge },
-        { 400, 30 },
-        { 900, 15 },
-        { math.huge, 8 },
+        { 150, 1 },
+        { 400, 0.5 },
+        { 900, 0.25 },
+        { math.huge, 0.1 },
     },
     espMaxDist = 3000,
     perfEnabled = true,
@@ -3761,6 +4970,18 @@ for k, v in pairs({
     aimbotJitter = 0,
     aimbotAimMethod = "CFrame",
     aimbotPrediction = 0,
+    aimbotBulletSpeed = 0,
+    antiRecoil = false,
+    antiRecoilRequireKey = false,
+    aimButtons = true,
+    aimButtonsGroups = {},
+    MobileStickScale = 100,
+    MobileJumpScale = 100,
+    aimButtonsDrag = true,
+    aimButtonsSize = 64,
+    aimButtonsPos = {},
+    recoilComp = 10,
+    antiRecoilMethod = "CFrame",
     aimbotAutoRotate = false,
     aimbotTeamTarget = "Enemies",
     aimbotCurrentTarget = nil,
@@ -3790,6 +5011,7 @@ for k, v in pairs({
     },
     proxyHitboxes = {},
     antiAimEnabled = false,
+    cameraNoclip = false,
     raycastAntiAim = false,
     antiAimTPDistance = 3,
     antiAimAbovePlayer = false,
@@ -3803,6 +5025,17 @@ for k, v in pairs({
     antiAimOrbitSpeed = 5,
     antiAimOrbitRadius = 5,
     antiAimOrbitHeight = 0,
+    antiAimSync = "No PostSimulation",
+    antiAimFlicker = false,
+    antiAimFlickerSpeed = 0.1,
+    antiAimPrediction = 0.5,
+    antiAimAura = false,
+    antiAimAuraRadius = 15,
+    antiAimAuraVis = false,
+    antiAimAuraColor = Color3.fromRGB(255, 80, 80),
+    antiAimAuraAlpha = 0.7,
+    antiAimAuraShape = "Sphere",
+    antiAimAuraMaterial = "ForceField",
     masterTeamTarget = "Enemies",
     specificTeamTarget = false,
     ignoreTeammates = true,
@@ -4155,7 +5388,7 @@ for k, v in pairs({
     mmNpcColorT = 0,
     mmTargetColorT = 0,
     mmSelfColorT = 0,
-    minimapDraggable = false,
+    minimapDraggable = true,
     minimapPos = UDim2.new(1, -12, 0, 70),
     touchFov = {
         pos = nil,
@@ -4275,7 +5508,7 @@ for k, v in pairs({
             ["JSON Decode"] = "paste a config someone shared here, then press Import Config",
             ["Import Config"] = "turns the pasted text into a saved config named in Save Name. then use Load Save to apply it",
             ["Toggle ESP ('Z')"] = "master switch for every ESP part. the toggles below do nothing while this is off",
-            ["ESP Hertz"] = "how many times per second ESP refreshes. lower = less lag but choppier overlays",
+            ["ESP Hertz"] = "LOD based: how often ESP refreshes close targets. farther ones update at half, a quarter or a tenth of this. lower = less lag but choppier",
             ["ESP Max Distance"] = "ESP skips anything farther than this many studs",
             ["Scoper"] = "what ESP looks for besides players: Humanoids (players and NPCs), ClickDetectors, TouchInterests, ProximityPrompts, Tools",
             ["visuals::Target"] = "which targets get ESP: Enemies, Teams, Non-Humanoids, Forcefields (needs Ignore Forcefield), Translucent (needs Ignore Translucent), Friends (needs Ignore Friends), Blacklisted",
@@ -4333,7 +5566,7 @@ for k, v in pairs({
             ["Tag's TextCursor"] = "the cursor character after Gravel's tag text (default _)",
             ["Tag's TextCursor2"] = "the second cursor character the tag text alternates with",
             ["Reset UI Theme"] = "puts theme, transparency, notifications, animation and text cursors back to their defaults (and the saved UI file too, if you had one)",
-            ["Toggle AntiAim ('L')"] = "teleports your character around your targets so they have a hard time hitting you. the options below pick where you go",
+            ["Toggle AntiAim ('L')"] = "teleports your character around your targets so they have a hard time hitting you. the options below pick where you go. your collision is off while Above/Behind/Orbit is teleporting you",
             ["Raycast AntiAim"] = "only reacts when someone is really aiming at you (a ray from their head hits your character), then teleports you away",
             ["Above Player"] = "keeps you above the target at the Above Height",
             ["Behind Player"] = "keeps you behind the target at the Behind Distance",
@@ -4352,7 +5585,7 @@ for k, v in pairs({
             ["AutoRotate"] = "turns your character to face the target instead of moving the camera",
             ["Aimbot::Target Part"] = "which body part(s) get aimed at. pick 2 or more and it picks one at random each time. Neck is the neck joint",
             ["Jitter"] = "adds smooth random aim errors so it looks more human. 0 = off",
-            ["Aim Method"] = "how aiming is applied: CFrame or Camera (turn the camera), MouseMoveRel or MouseMove (move the mouse), Teleport (camera instantly). methods your executor can't do are locked",
+            ["Aim Method"] = "how aiming is applied: CFrame (turn the camera), MouseMoveRel (move the mouse), AutoRotate (turn your character). methods your executor can't do are locked",
             ["Aim Strength"] = "how hard it pulls toward the target each update. low = smooth and slow, high = snappy",
             ["Aimbot::Prediction"] = "aims ahead of moving targets by this amount to make up for travel time and ping",
             ["Aimbot Hertz"] = "how many times per second the aimbot updates. higher = smoother but heavier",
@@ -4372,14 +5605,18 @@ for k, v in pairs({
             ["WallCheck ('U')"] = "ignores targets hidden behind walls",
             ["WallBang"] = "lets shots pass through walls to hit the target. only works in some games",
             ["Max Phases"] = "how many walls WallBang can pass through before it stops. 0 = infinite",
-            ["Bullet Teleport"] = "moves the bullet's origin to the target. only works in some games, and not with Mouse.Hit or CFrameCam alone",
+            ["Bullet Teleport"] = "moves the bullet's origin to the target. only works in some games, and not with Mouse.Hit or TaskSheduler alone",
             ["SilentAim::360 Mode"] = "ignores the FOV circle and targets anyone in range. the Hitbox aim method ignores this",
             ["SilentAim::Target Part"] = "which body part(s) get hit. pick 2 or more and it picks one at random. with Hitbox, Neck acts as Head",
-            ["Aim Methods"] = "how shots get redirected, you can combine them\nRaycast = hooks raycasts, FireServer/InvokeServer = intercepts gun remotes, Mouse.Hit = fakes the mouse (can freeze some games), CFrameCam = briefly turns the camera onto the target (no hooks needed), Hitbox = enlarges the target's hitbox",
+            ["Aim Methods"] = "how shots get redirected, you can combine them\nRaycast = hooks raycasts, FireServer/InvokeServer = intercepts gun remotes, Mouse.Hit = fakes the mouse (can freeze some games), TaskSheduler = aims with the camera or mouse, see Cam Method (no hooks needed), Hitbox = enlarges the target's hitbox",
             ["Scale To Screen"] = "Hitbox method only: sizes the hitbox to what the FOV circle covers on your screen. handy in third person",
-            ["STS Distance"] = "Hitbox method only: shifts the scaled hitbox's distance from you so it doesn't clip into your character",
+            ["SilentAim::User Check"] = "Hitbox method only: stops the expanded hitbox from reaching inside your own character",
+            ["SilentAim::User Check Radius"] = "how many studs of room User Check keeps around you",
+            ["Hitbox::User Check Update Rate"] = "how often User Check resizes nearby hitboxes. farther targets update less often to save performance",
+            ["Hitbox::User Check"] = "stops expanded hitboxes from reaching inside your own character",
+            ["Hitbox::User Check Radius"] = "how many studs of room User Check keeps around you",
             ["Hitbox Transparency"] = "Hitbox method only: how see-through the hitbox is. 1 = invisible",
-            ["RenderStep Priority"] = "CFrameCam only: which render step the camera snap runs on. the camera is restored right after the shot",
+            ["RenderStep Priority"] = "TaskSheduler only: which render step the camera snap runs on. the camera is restored right after the shot",
             ["SilentAim::Hit Chance"] = "chance a shot gets redirected. lower looks more legit",
             ["SilentAim::Headshot Chance"] = "when Head and another part are both picked, the chance it picks the head",
             ["SilentAim::Prediction"] = "aims ahead of moving targets to make up for bullet travel time and ping",
@@ -4471,6 +5708,22 @@ for k, v in pairs({
             ["Show Aura Visualizer"] = "draws the aura sphere so you can see its size",
             ["Aura Visualizer Shape"] = "the shape of the aura visualizer",
             ["Aura Visualizer Material"] = "the material of the aura visualizer",
+            ["Misc::Camera Noclip"] = "walls between you and your camera turn see-through instead of pushing the camera in",
+            ["Misc::Anti-Recoil"] = "pulls your view down while you (or TriggerBot) are firing, to cancel out gun recoil. works alongside Aimbot",
+            ["Misc::Recoil Compensation"] = "how strong Anti-Recoil pulls, in degrees per second. raise it if your aim still climbs, lower it if it drags down",
+            ["Misc::Anti-Recoil Method"] = "CFrame (default) rotates the camera, MouseMoveRel moves your mouse down (needs an executor with mousemoverel)",
+            ["Aimbot::Bullet Prediction"] = "for guns with bullet drop: set it to the bullet speed and Aimbot aims higher the farther the target is. 0 = off",
+            ["SilentAim::Bullet Prediction"] = "for guns with bullet drop: set it to the bullet speed and shots aim higher the farther the target is. 0 = off",
+            ["HUD::AimButtons"] = "on phones, shows a hold button for each feature with Require AimKey on. touches pass through, so you can put one over the game's shoot button",
+            ["HUD::AimButton Groups"] = "with Draggable on, hold one AimButton over another until it says + GROUP, then let go. deselect a group here to split it",
+            ["HUD::Joystick Size"] = "size of the custom joystick, in percent",
+            ["HUD::Jump Button Size"] = "size of the custom jump button, in percent",
+            ["HUD::AimButtons Draggable"] = "drag an AimButton to move it. turn this off once it is placed",
+            ["HUD::Reset AimButtons Position"] = "moves every AimButton back to its starting spot",
+            ["HUD::AimButtons Size"] = "how big the AimButtons are, in pixels",
+            ["Misc::Require AimKey"] = "Anti-Recoil only pulls while the Aim Bind or its AimButton is held",
+            ["Cam Method"] = "how TaskSheduler aims: CFrame (default) briefly turns the camera onto the target, MouseMoveRel moves your mouse onto it while you hold fire (needs mousemoverel)",
+            ["Camera Noclip"] = "parts between the camera and you turn see-through instead of pushing the camera in",
             ["Panic ('End')"] = "turns every feature off and resets to defaults (also bound to End)",
             ["BHop ('V')"] = "bunny hops for you: jumps again the moment you land",
             ["Freecam ('P')"] = "detaches the camera so you can fly it around while your character stays put",
@@ -4638,454 +5891,6 @@ for k, v in pairs({
                 {Image = "randomrender.png", Caption = "gravel roadblocks character"},
                 {Image = "anotherrandomrender.png", Caption = "another gravel roadblocks character"},
             },
-        },
-        TagMap = {
-            --tab::title
-            ["main::panic"] = "◆",
-            ["main::aim bind"] = "◆",
-            ["main::silent aim"] = "◆",
-            ["main::aimbot"] = "◆",
-            ["main::auto farm key"] = "◆",
-            ["main::anti aim"] = "◆",
-            ["main::faknet"] = "◆",
-            ["main::triggerbot"] = "◆",
-            ["main::bhop"] = "◆",
-            ["main::freecam"] = "◆",
-            ["main::hitbox"] = "◆",
-            ["main::esp"] = "◆",
-            ["main::client"] = "◆",
-            ["main::gunmods"] = "◆",
-            ["main::touch cursor"] = "◇",
-            ["main::ignore material"] = "◇",
-            ["misc::idle after"] = "◆",
-            ["aimbot::require aimkey"] = "◇",
-            ["tbot::require aimkey"] = "◇",
-            ["silentaim::require aimkey"] = "◇",
-            ["misc::custom camera zoom"] = "◇",
-            ["misc::max zoom distance"] = "◇",
-            ["visuals::chams method"] = "◇",
-            ["visuals::toggle minimap"] = "◇",
-            ["visuals::minimap method"] = "◇",
-            ["visuals::viewport theme"] = "◇",
-            ["visuals::vector prediction"] = "◇",
-            ["visuals::skip unanchored"] = "◇",
-            ["visuals::skip transparent"] = "◇",
-            ["visuals::minimap size"] = "◇",
-            ["visuals::minimap range"] = "◇",
-            ["visuals::draggable minimap"] = "◇",
-            ["visuals::map autorotate"] = "◇",
-
-            ["antiafk"] = "◆", ["save gpu while idle"] = "◆", ["idle after (sec)"] = "◆", ["idle saver"] = "◆",
-            ["show prints"] = "◆", ["show warnings"] = "◆", ["show errors"] = "◆", ["show grints"] = "◆", ["show gerrors"] = "◆",
-            ["keybinds"] = "◆", ["perf monitor"] = "◆", ["perf target fps"] = "◆", ["perf uses cpu metrics"] = "◆", ["adjust feats"] = "◆", ["perf memory"] = "◆",
-            ["game tracing"] = "◆", ["max games remembered"] = "◆", ["loading listens to fps"] = "◆", ["preload waits for stable fps"] = "◆",
-            ["updaters"] = "◆", ["updaters speed"] = "◆", ["hitbox updater speed"] = "◆", ["paragraph refresh rate"] = "◆",
-            ["cache cleaners"] = "◆", ["clean cache every"] = "◆", ["clean what"] = "◆", ["clean at memory"] = "◆", ["gc step"] = "◆",
-            ["target blacklist"] = "❖", ["banish selected"] = "❖", ["seek"] = "❖", ["banish players"] = "❖", ["banish npcs"] = "❖",
-            ["misc::prediction"] = "◆", ["misc::ignore sitting"] = "◆",
-            ["client antikick"] = "◇⚠",
-            ["bullet teleport"] = "◇⚠", ["wallbang"] = "◇⚠",
-            ["aimbot::360 aimbot"] = "◇",
-            ["aimbot::aim method"] = "◇",
-            ["aimbot::aim strength"] = "◇",
-            ["aimbot::aimbot hertz"] = "◇",
-            ["aimbot::fov radius"] = "◇",
-            ["aimbot::jitter"] = "◇",
-            ["aimbot::prediction"] = "◇",
-            ["aimbot::target part"] = "◇",
-            ["aimbot::target range"] = "◇",
-            ["aimbot::toggle aimbot ('q')"] = "◇",
-            ["aimbot::wallcheck ab ('h')"] = "◇",
-            ["antiaim::above height (above player)"] = "◇",
-            ["antiaim::above player"] = "◇",
-            ["antiaim::behind distance (behind player)"] = "◇",
-            ["antiaim::behind player"] = "◇",
-            ["antiaim::enable spinbot"] = "◇",
-            ["antiaim::orbit height (orbit)"] = "◇",
-            ["antiaim::orbit players"] = "◇",
-            ["antiaim::orbit radius (orbit)"] = "◇",
-            ["antiaim::orbit speed (orbit)"] = "◇",
-            ["antiaim::raycast antiaim"] = "◇",
-            ["antiaim::spin speed"] = "◇",
-            ["antiaim::teleport distance (raycast)"] = "◇",
-            ["antiaim::toggle antiaim ('l')"] = "◇",
-            ["client::airwalk"] = "◇",
-            ["client::auto respawn"] = "◇",
-            ["client::enable gravity"] = "◇",
-            ["client::enable hipheight"] = "◇",
-            ["client::enable infinite jump"] = "◇",
-            ["client::enable jumppower"] = "◇",
-            ["client::enable walkspeed"] = "◇",
-            ["client::flight"] = "◇",
-            ["client::flight method"] = "◇",
-            ["client::flight speed"] = "◇",
-            ["client::gravity value"] = "◇",
-            ["client::hipheight"] = "◇",
-            ["client::jump method"] = "◇",
-            ["client::jumppower"] = "◇",
-            ["client::noclip"] = "◇",
-            ["client::noclip method"] = "◇",
-            ["client::noclip wall size"] = "◇",
-            ["client::respawn hold"] = "◇",
-            ["client::respawn method"] = "◇",
-            ["client::toggle client modifications ('n')"] = "◇",
-            ["client::truss"] = "◇",
-            ["client::walkspeed"] = "◇",
-            ["client::walkspeed method"] = "◇",
-            ["farm::align part"] = "◇",
-            ["farm::cframe view"] = "◇",
-            ["farm::toggle autofarm ('f')"] = "◇",
-            ["farm::tp distance"] = "◇",
-            ["farm::tp max range"] = "◇",
-            ["farm::vertical offset"] = "◇",
-            ["farm::zoom"] = "◇",
-            ["hitbox::headshot chance"] = "◇",
-            ["hitbox::hit chance"] = "◇",
-            ["hitbox::hitbox size"] = "◇",
-            ["hitbox::hitbox visualizer"] = "◇",
-            ["hitbox::target part"] = "◇",
-            ["hitbox::toggle hitbox ('g')"] = "◇",
-            ["hud::ui theme"] = "◆", ["hud::ui animation"] = "◆",  ["hud::music reaction strength"] = "◆", ["hud::reaction method"] = "◆", ["hud::backdrop fps"] = "◆", ["main::startup hook delay"] = "◆", ["hud::transparency value"] = "◆", ["hud::notifications"] = "◆", ["hud::tag's textcursor"] = "◆", ["hud::tag's textcursor2"] = "◆", ["reset ui theme"] = "◆",
-            ["hud::dynamic mobile layout"] = "◇",
-            ["hud::indicator always visible"] = "◇",
-            ["hud::indicator draggable"] = "◇",
-            ["hud::indicator size"] = "◇",
-            ["hud::indicator ui"] = "◇",
-            ["hud::mobile controls"] = "◇",
-            ["hud::quicktoggle selection"] = "◇",
-            ["hud::quicktoggles"] = "◇",
-            ["hud::quicktoggles draggable"] = "◇",
-            ["hud::quicktoggles size"] = "◇",
-            ["main::calculation rate"] = "◇",
-            ["main::client antikick"] = "◇⚠",
-            ["gunmods::firerate"] = "◇⚠", ["gunmods::full auto"] = "◇⚠", ["gunmods::damage"] = "◇⚠", ["gunmods::range"] = "◇⚠", ["gunmods::bullets speed"] = "◇⚠", ["gunmods::no recoil"] = "◇⚠", ["gunmods::no spread"] = "◇⚠", ["gunmods::no bullet drop"] = "◇⚠", ["gunmods::infinite ammo"] = "◇⚠", ["gunmods::instant reload"] = "◇⚠", ["gunmods::detected params"] = "◇", ["gunmods::param value"] = "◇⚠", ["gunmods::apply value"] = "◇⚠",
-            ["main::fov mode"] = "◇",
-            ["main::block other interactions"] = "◇",
-            ["main::ignore dead"] = "◇",
-            ["main::death scoper"] = "◇",
-            ["main::fov x-axis"] = "◇",
-            ["main::fov y-axis"] = "◇",
-            ["main::gettarget"] = "◇",
-            ["main::ignore forcefield"] = "◇",
-            ["main::ignore friends"] = "◇",
-            ["main::ignore teammates"] = "◇",
-            ["main::ignore no-collision"] = "◇",
-            ["main::ignore thin"] = "◇",
-            ["main::ignore translucent"] = "◇",
-            ["main::ignore unanchored"] = "◇",
-            ["main::target specific teams"] = "◇",
-            ["main::targetseen switch rate"] = "◇",
-            ["main::targettype"] = "◇",
-            ["main::teamtarget"] = "◇",
-            ["main::thickness cap"] = "◇",
-            ["main::transparency cap"] = "◇",
-            ["misc::bhop ('v')"] = "◇",
-            ["misc::freecam ('p')"] = "◇",
-            ["misc::wallover"] = "◇",
-            ["misc::wallover offset value"] = "◇",
-            ["reach::activate delay"] = "◇",
-            ["reach::auto activate"] = "◇",
-            ["reach::reach distance"] = "◇",
-            ["reach::reach method"] = "◇",
-            ["reach::reach type"] = "◇",
-            ["reach::remote args"] = "◇",
-            ["reach::remote gestalt"] = "◇",
-            ["reach::show visualizer"] = "◇",
-            ["reach::toggle reach"] = "◇",
-            ["runtime::cache cleaners"] = "◇",
-            ["runtime::clean at memory"] = "◇",
-            ["runtime::clean cache every"] = "◇",
-            ["runtime::clean what"] = "◇",
-            ["runtime::gc step"] = "◇",
-            ["runtime::getdescendants interval"] = "◇",
-            ["runtime::getdescendants keep warm"] = "◇",
-            ["runtime::getdescendants radii"] = "◇",
-            ["runtime::hitbox updater speed"] = "◇",
-            ["runtime::paragraph refresh rate"] = "◇",
-            ["runtime::updaters"] = "◇",
-            ["runtime::updaters speed"] = "◇",
-            ["server::auto replication"] = "◇",
-            ["server::backtracking"] = "◇",
-            ["server::backtrack time"] = "◇",
-            ["server::backtrack visualizer"] = "◇",
-            ["server::visualizer see-thru walls"] = "◇",
-            ["server::delay amount"] = "◇",
-            ["server::desync"] = "◇",
-            ["server::desync method"] = "◇",
-            ["server::detect staffs"] = "◇",
-            ["server::getaway method"] = "◇",
-            ["server::hide me"] = "◇",
-            ["server::hide method"] = "◇",
-            ["server::rapid displacement"] = "◇⚠",
-            ["server::min group rank"] = "◇",
-            ["server::network visualizer"] = "◇",
-            ["server::anchor me"] = "◇⚠",
-            ["server::position delay"] = "◇",
-            ["server::position stutter"] = "◇",
-            ["server::server"] = "◇",
-            ["server::stutter length"] = "◇",
-            ["server::stutter method"] = "◇",
-            ["server::toggle faknet ('j')"] = "◇",
-            ["silentaim::360 mode"] = "◇",
-            ["silentaim::aim methods"] = "◇",
-            ["silentaim::bullet teleport"] = "◇⚠",
-            ["silentaim::fov radius"] = "◇",
-            ["silentaim::headshot chance"] = "◇",
-            ["silentaim::jitter"] = "◇",
-            ["silentaim::hit chance"] = "◇",
-            ["silentaim::hitbox transparency"] = "◇",
-            ["silentaim::max phases"] = "◇",
-            ["silentaim::prediction"] = "◇",
-            ["silentaim::remote gestalt"] = "◇",
-            ["silentaim::renderstep priority"] = "◇",
-            ["silentaim::responsiveness"] = "◇",
-            ["silentaim::scale to screen"] = "◇",
-            ["silentaim::sts distance"] = "◇",
-            ["silentaim::target part"] = "◇",
-            ["silentaim::target range"] = "◇",
-            ["silentaim::toggle silentaim ('r')"] = "◇",
-            ["silentaim::wallbang"] = "◇⚠",
-            ["silentaim::wallcheck ('u')"] = "◇",
-            ["tbot::360 mode"] = "◇",
-            ["tbot::fov radius"] = "◇",
-            ["tbot::pressdown"] = "◇",
-            ["tbot::reaction time"] = "◇",
-            ["tbot::shoot chance"] = "◇",
-            ["tbot::shoot delay"] = "◇",
-            ["tbot::target part"] = "◇",
-            ["tbot::target range"] = "◇",
-            ["tbot::toggle triggerbot ('x')"] = "◇",
-            ["tbot::wall check ('y')"] = "◇",
-            ["visuals::brightness"] = "◇",
-            ["visuals::clocktime"] = "◇",
-            ["visuals::distance check"] = "◇",
-            ["visuals::esp colour based on health"] = "◇",
-            ["visuals::esp hertz"] = "◇",
-            ["visuals::esp max distance"] = "◇",
-            ["visuals::esp method"] = "◇",
-            ["visuals::esp outline tracks type & team"] = "◇",
-            ["visuals::fov"] = "◇",
-            ["visuals::fov value"] = "◇",
-            ["visuals::hitbox visualizer color"] = "◇",
-            ["visuals::hitbox visualizer material"] = "◇",
-            ["visuals::hitbox visualizer shape"] = "◇",
-            ["visuals::offscreen arrow radius"] = "◇",
-            ["visuals::offscreen arrow size"] = "◇",
-            ["visuals::scoper"] = "◇",
-            ["visuals::skybox changer"] = "◇",
-            ["visuals::target"] = "◇",
-            ["visuals::toggle box esp"] = "◇",
-            ["visuals::toggle chams esp"] = "◇",
-            ["visuals::toggle esp ('z')"] = "◇",
-            ["visuals::toggle head dot esp"] = "◇",
-            ["visuals::toggle health esp"] = "◇",
-            ["visuals::toggle highlight esp"] = "◇",
-            ["visuals::toggle offscreen arrows"] = "◇",
-            ["visuals::toggle skeleton esp"] = "◇",
-            ["visuals::toggle text esp"] = "◇",
-            ["visuals::toggle tracer esp"] = "◇",
-            ["visuals::tracer esp only targets"] = "◇",
-            ["visuals::tracer start position"] = "◇",
-            ["visuals::use team color"] = "◇",
-            ["world::aura radius"] = "◇",
-            ["world::function 2 fire"] = "◇",
-            ["world::hold duration"] = "◇",
-            ["world::interaction aura"] = "◇",
-            ["world::interval"] = "◇",
-            ["world::loop fire all"] = "◇",
-            ["world::max activation range"] = "◇",
-            ["world::max indication range"] = "◇",
-            ["world::proxprompts mods"] = "◇",
-            ["world::show aura visualizer"] = "◇",
-            ["world::transparency"] = "◇",
-            ["world::x-ray"] = "◇",
-            ["world::x-ray blacklist"] = "◇",
-            ["360 aimbot"] = "◇",
-            ["360 mode"] = "◇",
-            ["above height (above player)"] = "◇",
-            ["above player"] = "◇",
-            ["activate delay"] = "◇",
-            ["aim method"] = "◇",
-            ["aim methods"] = "◇",
-            ["aim strength"] = "◇",
-            ["aimbot hertz"] = "◇",
-            ["airwalk"] = "◇",
-            ["align part"] = "◇",
-            ["aura radius"] = "◇",
-            ["aura visualizer material"] = "◆",
-            ["aura visualizer shape"] = "◆",
-            ["auto activate"] = "◇",
-            ["auto replication"] = "◇",
-            ["auto respawn"] = "◇",
-            ["behind distance (behind player)"] = "◇",
-            ["behind player"] = "◇",
-            ["bhop ('v')"] = "◇",
-            ["brightness"] = "◇",
-            ["calculation rate"] = "◇",
-            ["cframe view"] = "◇",
-            ["clocktime"] = "◇",
-            ["delay amount"] = "◇",
-            ["desync"] = "◇",
-            ["desync method"] = "◇",
-            ["detect staffs"] = "◇",
-            ["distance check"] = "◇",
-            ["dynamic mobile layout"] = "◇",
-            ["enable gravity"] = "◇",
-            ["enable hipheight"] = "◇",
-            ["enable infinite jump"] = "◇",
-            ["enable jumppower"] = "◇",
-            ["enable spinbot"] = "◇",
-            ["enable walkspeed"] = "◇",
-            ["esp colour based on health"] = "◇",
-            ["esp hertz"] = "◇",
-            ["esp max distance"] = "◇",
-            ["esp method"] = "◇",
-            ["esp outline tracks type & team"] = "◇",
-            ["flight"] = "◇",
-            ["flight method"] = "◇",
-            ["flight speed"] = "◇",
-            ["fov"] = "◇",
-            ["fov mode"] = "◇",
-            ["block other interactions"] = "◇",
-            ["ignore dead"] = "◇",
-            ["death scoper"] = "◇",
-            ["fov radius"] = "◇",
-            ["fov value"] = "◇",
-            ["fov x-axis"] = "◇",
-            ["fov y-axis"] = "◇",
-            ["freecam ('p')"] = "◇",
-            ["function 2 fire"] = "◇",
-            ["getaway method"] = "◇",
-            ["getdescendants interval"] = "◇",
-            ["getdescendants keep warm"] = "◇",
-            ["getdescendants radii"] = "◇",
-            ["gettarget"] = "◇",
-            ["gravity value"] = "◇",
-            ["headshot chance"] = "◇",
-            ["hide me"] = "◇",
-            ["hide method"] = "◇",
-            ["hipheight"] = "◇",
-            ["hit chance"] = "◇",
-            ["hitbox size"] = "◇",
-            ["hitbox transparency"] = "◇",
-            ["hitbox visualizer"] = "◇",
-            ["hitbox visualizer material"] = "◆",
-            ["hitbox visualizer shape"] = "◆",
-            ["hold duration"] = "◇",
-            ["ignore forcefield"] = "◇",
-            ["ignore friends"] = "◇",
-            ["ignore no-collision"] = "◇",
-            ["ignore sitting"] = "◇",
-            ["ignore thin"] = "◇",
-            ["ignore translucent"] = "◇",
-            ["ignore unanchored"] = "◇",
-            ["indicator always visible"] = "◇",
-            ["indicator draggable"] = "◇",
-            ["indicator size"] = "◇",
-            ["indicator ui"] = "◇",
-            ["interaction aura"] = "◇",
-            ["interval"] = "◇",
-            ["jitter"] = "◇",
-            ["jump method"] = "◇",
-            ["jumppower"] = "◇",
-            ["loop fire all"] = "◇",
-            ["max activation range"] = "◇",
-            ["max indication range"] = "◇",
-            ["max phases"] = "◇",
-            ["min group rank"] = "◇",
-            ["mobile controls"] = "◇",
-            ["network visualizer"] = "◇",
-            ["anchor me"] = "◇⚠",
-            ["network visualizer material"] = "◆",
-            ["noclip"] = "◇",
-            ["noclip method"] = "◇",
-            ["noclip wall size"] = "◇",
-            ["notifications"] = "◇",
-            ["offscreen arrow radius"] = "◇",
-            ["offscreen arrow size"] = "◇",
-            ["orbit height (orbit)"] = "◇",
-            ["orbit players"] = "◇",
-            ["orbit radius (orbit)"] = "◇",
-            ["orbit speed (orbit)"] = "◇",
-            ["position delay"] = "◇",
-            ["position stutter"] = "◇",
-            ["prediction"] = "◇",
-            ["pressdown"] = "◇",
-            ["proxprompts mods"] = "◇",
-            ["quicktoggles"] = "◇",
-            ["quicktoggles draggable"] = "◇",
-            ["quicktoggles size"] = "◇",
-            ["raycast antiaim"] = "◇",
-            ["reach distance"] = "◇",
-            ["reach method"] = "◇",
-            ["reach type"] = "◇",
-            ["reach visualizer material"] = "◆",
-            ["reaction time"] = "◇",
-            ["remote args"] = "◇",
-            ["remote gestalt"] = "◇",
-            ["renderstep priority"] = "◇",
-            ["respawn hold"] = "◇",
-            ["respawn method"] = "◇",
-            ["responsiveness"] = "◇",
-            ["scale to screen"] = "◇",
-            ["scoper"] = "◇",
-            ["server"] = "◇",
-            ["shoot chance"] = "◇",
-            ["shoot delay"] = "◇",
-            ["show aura visualizer"] = "◇",
-            ["show visualizer"] = "◇",
-            ["skybox changer"] = "◇",
-            ["spin speed"] = "◇",
-            ["sts distance"] = "◇",
-            ["stutter length"] = "◇",
-            ["stutter method"] = "◇",
-            ["target"] = "◇",
-            ["target part"] = "◇",
-            ["target range"] = "◇",
-            ["target specific teams"] = "◇",
-            ["targetseen switch rate"] = "◇",
-            ["targettype"] = "◇",
-            ["teamtarget"] = "◇",
-            ["teleport distance (raycast)"] = "◇",
-            ["thickness cap"] = "◇",
-            ["toggle aimbot ('q')"] = "◇",
-            ["toggle antiaim ('l')"] = "◇",
-            ["toggle autofarm ('f')"] = "◇",
-            ["toggle box esp"] = "◇",
-            ["toggle chams esp"] = "◇",
-            ["toggle client modifications ('n')"] = "◇",
-            ["toggle esp ('z')"] = "◇",
-            ["toggle faknet ('j')"] = "◇",
-            ["toggle head dot esp"] = "◇",
-            ["toggle health esp"] = "◇",
-            ["toggle highlight esp"] = "◇",
-            ["toggle hitbox ('g')"] = "◇",
-            ["toggle offscreen arrows"] = "◇",
-            ["toggle reach"] = "◇",
-            ["toggle silentaim ('r')"] = "◇",
-            ["toggle skeleton esp"] = "◇",
-            ["toggle text esp"] = "◇",
-            ["toggle tracer esp"] = "◇",
-            ["toggle triggerbot ('x')"] = "◇",
-            ["tp distance"] = "◇",
-            ["tp max range"] = "◇",
-            ["tracer esp only targets"] = "◇",
-            ["tracer start position"] = "◇",
-            ["transparency"] = "◇",
-            ["transparency cap"] = "◇",
-            ["truss"] = "◇",
-            ["use team color"] = "◇",
-            ["vertical offset"] = "◇",
-            ["walkspeed"] = "◇",
-            ["walkspeed method"] = "◇",
-            ["wall check ('y')"] = "◇",
-            ["wallcheck ('u')"] = "◇",
-            ["wallcheck ab ('h')"] = "◇",
-            ["wallover"] = "◇",
-            ["wallover offset value"] = "◇",
-            ["x-ray"] = "◇",
-            ["x-ray blacklist"] = "◇",
-            ["zoom"] = "◇",
         },
         OptionTags = {
             ["aim methods"] = { ["Raycast"] = "⚠", ["FireServer"] = "⚠", ["InvokeServer"] = "⚠", ["Mouse.Hit"] = "⚠" },
@@ -7995,6 +8800,7 @@ Attempt to index nil with 'idk' 'heylooo' is not a valid number of 'idk'
         },
     },
 }) do config[k] = v end
+Gloader.lb(7998)
 do
     local function lowerList(list)
         local out = {}
@@ -8116,6 +8922,7 @@ do
     config.funcs.Gerror = function(...)
         pcall(push, "Gerror", ...)
     end
+    Gloader.lb(8119)
     local function fin(tag, ok, ...)
         if not ok then pcall(push, "Gerror", tag, (...)) end
         return ok, ...
@@ -8163,11 +8970,6 @@ do
         out.base = rest:match("^(.-)%s*$")
         return out
     end
-    local function symbolsOf(str, into)
-        for _, sym in ipairs(INFO) do
-            if str:find(sym, 1, true) then into[sym] = true end
-        end
-    end
     local function auto(kind, tab, key, into)
         if kind == "Colorpicker" and tab == "Visuals" then into["◆"] = true end
         if tab == "Runtime" and kind ~= "Button" then into["◆"] = true end
@@ -8182,12 +8984,8 @@ do
         if type(title) ~= "string" or title == "" then return title end
         local p = config.funcs.splitTitle(title)
         local key = p.base:lower()
-        local tabKey = tostring(tab or ""):lower()
         local want = {}
         for _, sym in ipairs(p.info) do want[sym] = true end
-        local map = config.varibz.TagMap
-        local hit = map[tabKey .. "::" .. key] or map[key]
-        if hit then symbolsOf(hit, want) end
         auto(kind, tostring(tab or ""), key, want)
         if want["◆"] then want["◇"] = nil end
         local n = #p.info
@@ -8413,6 +9211,7 @@ config.GCfg = (function()
     return C
 end)()
 
+Gloader.lb(8416)
 local function makeSaveRegistry(isGlobal)
     local S = { list = {}, index = {}, afterFns = {}, defaults = {}, snap = {} }
     local function split(path)
@@ -8511,6 +9310,9 @@ local function makeSaveRegistry(isGlobal)
             end
         elseif kind == "list" then
             if type(raw) ~= "table" then return end
+            for i, v in pairs(raw) do
+                if v == "CFrame" .. "Cam" then raw[i] = "TaskSheduler" end
+            end
             val = raw
         elseif kind == "map" then
             if type(raw) ~= "table" or type(cur) ~= "table" then return end
@@ -8726,10 +9528,30 @@ local function makeSaveRegistry(isGlobal)
 end
 config.Save = makeSaveRegistry(false)
 config.GSave = makeSaveRegistry(true)
+function config.funcs.mouseButton(down)
+    local UIS = excusemesir.UserInputService
+    local at = config.varibz.clickAt
+    if down or not at then
+        local cam = excusemesir.Workspace.CurrentCamera
+        at = cam and cam.ViewportSize / 2 or Vector2.new(400, 300)
+        if UIS.MouseEnabled and not UIS.TouchEnabled then at = UIS:GetMouseLocation() end
+        local window = config.state.Window
+        local main = window and not window.Closed and window.UIElements and window.UIElements.Main
+        if down and main and main.Visible then
+            local inset = excusemesir.GuiService:GetGuiInset()
+            local a, b = main.AbsolutePosition + inset, main.AbsoluteSize
+            if at.X >= a.X and at.X <= a.X + b.X and at.Y >= a.Y and at.Y <= a.Y + b.Y then return end
+        end
+        config.varibz.clickAt = at
+    end
+    excusemesir.VirtualInputManager:SendMouseButtonEvent(math.floor(at.X), math.floor(at.Y), 0, down, game, 0)
+end
+Gloader.lb(8729)
 do
     local G = config.GSave
     G.add(
         { "GCfg.autosave", def = true },
+        { "keepMonitor", def = false, on = function() if config.keepMonitor then Gloader.spawnMonitor() end end },
         { "varibz.patcher", def = true }, { "varibz.patcherwait", def = 1 }, { "varibz.hbinterval", def = 0.75 },
         { "varibz.paraSpeed", def = 1 }, { "varibz.lowpatcher", def = true }, { "varibz.lowpatcherwait", def = 10 },
         { "varibz.cleanerScope", kind = "list" }, { "varibz.cleanerMemMb", def = 0 }, { "varibz.cleanerGcPace", def = 1 }, { "varibz.gcGoal", def = 0, on = function() if config.funcs.applyGcGoal then config.funcs.applyGcGoal() end end }
@@ -8761,7 +9583,7 @@ end
 config.runtime = { defaults = {
     lazyPreloadDelaySec = 8, lazyPreloadGapSec = 2, lazyPreloadBudgetMs = 2, lazyPreloadPerFrame = 3,
     lazyBuildBudgetMs = 10, lazyBuildPerFrame = 24, prewarmBudgetMs = 12, prewarmPerFrame = 28,
-    loaderNormalBudgetMs = 10, loaderNormalPerFrame = 40, loaderBuildBudgetMs = 66, loaderBuildPerFrame = 320,
+    loaderSliceMs = 6, loaderSliceItems = 16, loaderBuildBudgetMs = 66, loaderBuildPerFrame = 320,
 } }
 do
     local RT, G = config.runtime, config.GSave
@@ -8850,6 +9672,7 @@ do
     Gloader.skipGate = function()
         return config.state ~= nil and config.state.tabsLanded == true
     end
+    Gloader.lb(8853)
     if config.loaderAutoSkip then
         task.defer(function()
             local t0 = os.clock()
@@ -9007,6 +9830,19 @@ do
         "antiAimEnabled", "raycastAntiAim", "antiAimAbovePlayer", "antiAimBehindPlayer", "antiAimOrbitEnabled",
         "antiAimTPDistance", "antiAimAboveHeight", "antiAimBehindDistance", "antiAimOrbitSpeed",
         "antiAimOrbitRadius", "antiAimOrbitHeight", "antiAimGetTarget",
+        { "antiAimPrediction", def = 0.5 },
+        "antiAimFlicker", "antiAimFlickerSpeed",
+        { "aimbotBulletSpeed", def = 0 }, { "SA2_BulletSpeed", def = 0 },
+        { "antiRecoil", def = false }, { "recoilComp", def = 10 }, { "antiRecoilMethod", def = "CFrame" },
+        { "cameraNoclip", def = false, on = function()
+            if config.funcs.setCameraNoclip then pcall(config.funcs.setCameraNoclip, config.cameraNoclip) end
+        end },
+        { "antiAimSync", def = "No PostSimulation", on = function()
+            if config.funcs.aaAuraLock then task.defer(config.funcs.aaAuraLock) end
+        end }, "antiAimAura", "antiAimAuraRadius", "antiAimAuraAlpha", "antiAimAuraShape", "antiAimAuraMaterial",
+        { "antiAimAuraVis", def = false, on = function()
+            if config.funcs.aaAuraRefresh then task.defer(config.funcs.aaAuraRefresh) end
+        end },
         "spinbot.enabled", "spinbot.speed"
     )
 
@@ -9014,7 +9850,7 @@ do
     S.add(
         "aimbotEnabled", "aimbotWallCheck", "aimbot360Enabled", "aimbotTargetPart", { "aimbotJitter", def = 0 },
         { "aimbotAimMethod", set = function(v)
-            if v == "Camera" or v == "Teleport" then v = "CFrame" end
+            if v == "Camera" or v == "Teleport" or v == "MouseMove" then v = "CFrame" end
             config.aimbotAimMethod = v
             config.aimbotAutoRotate = (v == "AutoRotate")
         end },
@@ -9027,7 +9863,8 @@ do
 
     --silent aim
     S.add(
-        "scaleToScreen", "stsdistance", "hbtrans", "silentGetTarget",
+        { "SA2_UserCheck", def = true }, { "SA2_UserRadius", def = 4 },
+        { "hitboxUserCheck", def = false }, { "hitboxUserRadius", def = 4 }, { "hitboxLodRate", def = 60 }, "hbtrans", "silentGetTarget",
         { "gndRadius", def = 1000 },
         { "gndInterval", def = 2 },
         { "gndKeepWarm", def = 20 },
@@ -9037,11 +9874,12 @@ do
         "SA2_Wallcheck", "SA2_Wallbang", { "SA2_MaxPhases", def = 0 }, { "SA2_RenderStepPriority", def = 0 }, "SA2_BulletTeleport", "SA2_ThreeSixtyMode",
         "SA2_TargetPart", "SA2_HitChance", { "SA2_Jitter", def = 0 }, "SA2_FovRadius", "SA2_HeadshotChance", "SA2_Prediction",
         "SA2_TargetRange", "SA2_TeamTarget", "SA2_GetTarget",
-        { "SA2_AimMethods", kind = "list", def = { "CFrameCam" }, on = function()
-            pcall(config.funcs.sa2CFrameCam)
+        { "SA2_CamMethod", def = "CFrame" },
+        { "SA2_AimMethods", kind = "list", def = { "TaskSheduler" }, on = function()
+            pcall(config.funcs.sa2TaskSheduler)
             if config.funcs.sa2RefreshLocks then pcall(config.funcs.sa2RefreshLocks) end
         end },
-        { "SA2_Enabled", on = function() if config.funcs.sa2CFrameCam then pcall(config.funcs.sa2CFrameCam) end end },
+        { "SA2_Enabled", on = function() if config.funcs.sa2TaskSheduler then pcall(config.funcs.sa2TaskSheduler) end end },
         { "customRemoteNames", set = function(v)
             local names = {}
             if type(v) == "table" then
@@ -9096,6 +9934,7 @@ do
         "visualizer.enabled", "visualizer.material", "visualizer.transparency"
     )
     S.color("hitboxVisualizer.color")
+    Gloader.lb(9099)
     do
         local function wfApply()
             if config.funcs.wallFilterApply then task.defer(config.funcs.wallFilterApply) end
@@ -9146,6 +9985,7 @@ do
     S.color({ "netVis.color", on = function()
         if config.funcs.netVisStyle then pcall(config.funcs.netVisStyle) end
     end })
+    S.color({ "antiAimAuraColor" })
     S.after(function()
         if config.funcs.syncPartUI then pcall(config.funcs.syncPartUI) end
     end)
@@ -9209,7 +10049,8 @@ do
         "walkspeedMethod", "noclipEnabled", "noclipMethod", "noclipWallSize", "flightEnabled", "flightSpeed", "flightMethod",
         "jumppowerEnabled", "jumppowerValue", "jumppowerMethod", "hipHeightEnabled", "hipHeightValue",
         "bhop.enabled", "antiafk", { "antiafkSaver", def = true }, { "antiafkIdleSec", def = 120 }, "antiafkModes", "camYOffsetEnabled", "camYOffsetValue",
-        "customFOVEnabled", "customFOVValue", "varibz.CameraDistance"
+        { "customFOVEnabled", on = function() if config.funcs.fovApply then config.funcs.fovApply() end end },
+        "customFOVValue", "varibz.CameraDistance"
     )
 
     --triggerbot
@@ -9226,6 +10067,13 @@ do
     --aim key, minimap, zoom, chams method
     S.add(
         "aimbotRequireKey", "SA2_RequireKey", "tbot.requireKey",
+        { "antiRecoilRequireKey", def = false }, { "aimButtons", def = true }, { "aimButtonsGroups", kind = "list", def = {}, on = function()
+            if config.funcs.syncAimGroups then config.funcs.syncAimGroups() end
+        end },
+        { "MobileStickScale", def = 100, on = function() if config.MobileLayout then config.MobileLayout() end end },
+        { "MobileJumpScale", def = 100, on = function() if config.MobileLayout then config.MobileLayout() end end },
+        { "aimButtonsDrag", def = true }, { "aimButtonsSize", def = 64 },
+        { "aimButtonsPos", kind = "u2map", reset = function() config.aimButtonsPos = {} end },
         { "chamsMethod", ok = function(v) return v == "BoxHandle" or v == "Viewport" end, on = function(v)
             if config.espMgr and config.espMgr.setChamsMethod then config.espMgr.setChamsMethod(v) end
         end },
@@ -9365,6 +10213,13 @@ config.Compat = (function()
     fn.delfile = pick("delfile")
     fn.request = pick("request", "http_request", "syn.request", "http.request")
     fn.getcustomasset = pick("getcustomasset", "getsynasset")
+    for _, nm in ipairs({ "getgenv", "loadstring", "getsenv", "setreadonly", "sethiddenproperty", "setfpscap",
+        "getfpscap", "delfolder", "getconnections", "cloneref", "gethui" }) do
+        fn[nm] = pick(nm)
+    end
+    fn.getupvalues = pick("getupvalues", "debug.getupvalues")
+    fn.run_on_actor = pick("run_on_actor")
+    fn.protect_gui = pick("protect_gui", "syn.protect_gui")
     C.ncc = fn.newcclosure or function(f) return f end
     C.mmr = function(x, y)
         if not fn.mousemoverel then return end
@@ -9405,8 +10260,15 @@ config.Compat = (function()
         { "save_delete", "Delete Save(s)", { "delfile", "isfile", "isfolder", "listfiles" } },
         { "save_restore", "Restore Files", { "writefile", "readfile", "delfile", "isfile", "isfolder", "makefolder", "listfiles" } },
         { "save_autoload", "Config Autoload", { "writefile", "readfile", "isfile", "isfolder", "makefolder" } },
-        { "guide_images", "Guide images", { "writefile", "isfile", "isfolder", "makefolder", "getcustomasset" } },
-        { "aim_mousemove", "Aimbot MouseMove methods", { "mousemoverel" }, nil, true },
+        { "guide_images", "Custom images + sounds (guide, eel slap, theme)", { "writefile", "isfile", "isfolder", "makefolder", "getcustomasset" } },
+        { "aim_mousemove", "mouse movement methods (Aimbot, TaskSheduler, Anti-Recoil)", { "mousemoverel" }, nil, true },
+        { "parallel", "Parallel visibility checks (Actors)", { "run_on_actor" }, nil, true },
+        { "http_fallback", "HTTP fallback (if HttpGet fails)", { "request" }, nil, true },
+        { "gun_focus", "GunMods held-tool scan", { "getsenv", "getupvalues" }, nil, true },
+        { "gun_readonly", "GunMods read-only tables", { "setreadonly" }, nil, true },
+        { "banish_radius", "Banish simulation radius", { "sethiddenproperty" }, nil, true },
+        { "fps_cap", "Idle: Lower FPS Cap", { "setfpscap", "getfpscap" }, nil, true },
+        { "folder_delete", "Removing folders (Rebuild/Destroy)", { "delfolder" }, nil, true },
         { "fire_touch", "Fire: TouchInterest", { "firetouchinterest" }, nil, true },
         { "fire_click", "Fire: ClickDetectors", { "fireclickdetector" }, nil, true },
         { "fire_prompt", "Fire: ProximityPrompts", { "fireproximityprompt" }, nil, true },
@@ -9448,7 +10310,9 @@ config.Compat = (function()
         local names = { "hookmetamethod", "hookfunction", "getnamecallmethod", "checkcaller", "newcclosure",
             "firetouchinterest", "fireclickdetector", "fireproximityprompt", "getgc", "mousemoverel",
             "Drawing", "setclipboard", "writefile", "readfile", "isfile", "isfolder", "makefolder",
-            "listfiles", "delfile", "getcustomasset", "request" }
+            "listfiles", "delfile", "delfolder", "getcustomasset", "request",
+            "getgenv", "loadstring", "getsenv", "getupvalues", "setreadonly", "sethiddenproperty",
+            "setfpscap", "getfpscap", "getconnections", "cloneref", "gethui", "run_on_actor", "protect_gui" }
         for _, nm in ipairs(names) do
             lines[#lines + 1] = (fn[nm] and "[+] " or "[x] ") .. nm
         end
@@ -9490,7 +10354,7 @@ config.Compat = (function()
         return table.concat(lines, "\n")
     end
     function C.aimMethods(list)
-        if not eval("aim_mousemove").ok and (config.aimbotAimMethod == "MouseMoveRel" or config.aimbotAimMethod == "MouseMove") then
+        if not eval("aim_mousemove").ok and config.aimbotAimMethod == "MouseMoveRel" then
             config.aimbotAimMethod = "CFrame"
         end
         local out = {}
@@ -9501,7 +10365,7 @@ config.Compat = (function()
         local out = {}
         if not eval("aim_mousemove").ok then
             local why = C.why("aim_mousemove")
-            out.MouseMoveRel, out.MouseMove = why, why
+            out.MouseMoveRel = why
         end
         return out
     end
@@ -9560,16 +10424,17 @@ config.Compat = (function()
             local keep, ms = {}, config.SA2_AimMethods
             if type(ms) == "table" then
                 for _, m in ipairs(ms) do
-                    if m == "Hitbox" or m == "CFrameCam" then keep[#keep + 1] = m end
+                    if m == "Hitbox" or m == "TaskSheduler" then keep[#keep + 1] = m end
                 end
             end
-            if #keep == 0 then keep[1] = "CFrameCam" end
+            if #keep == 0 then keep[1] = "TaskSheduler" end
             config.SA2_AimMethods = keep
         end
         if not C.ok("reach") and config.reach then config.reach.enabled = false end
-        if not eval("aim_mousemove").ok and (config.aimbotAimMethod == "MouseMoveRel" or config.aimbotAimMethod == "MouseMove") then
+        if not eval("aim_mousemove").ok and config.aimbotAimMethod == "MouseMoveRel" then
             config.aimbotAimMethod = "CFrame"
         end
+        if not eval("aim_mousemove").ok then config.SA2_CamMethod, config.antiRecoilMethod = "CFrame", "CFrame" end
         if type(config.worldFireType) == "table" then
             config.worldFireType = C.fireDefault(config.worldFireType)
         end
@@ -9585,12 +10450,13 @@ end)()
 
 config.rngmem = {
     key = "__rng_seen",
-    reserved = { __rng_seen = true, gametracing = true },
+    reserved = { __rng_seen = true, gametracing = true, drawoffset = true },
     folders = { "Gravel_Saves", "Gravel_Saves/assets" },
     seen = nil,
     dirty = false,
     pending = false,
 }
+Gloader.lb(9594)
 function config.rngmem.canFile()
     if config.state and config.state.dzWiping then return false end
     return config.Compat.ok("save_autoload")
@@ -9729,6 +10595,7 @@ do
         e.pausedUntil = now + delay
         say("Gerror", "Heartbeat", tostring(e.name) .. ": " .. e.streak .. " errors in a row, paused " .. delay .. "s (" .. tostring(err) .. ")")
     end
+    Gloader.lb(9732)
     local function compact()
         local w = 0
         for i = 1, n do
@@ -9890,6 +10757,7 @@ do
         FB.used = 0
         if dirty then compact() end
     end
+    Gloader.lb(9893)
     function config.funcs.HB(name, interval, fn, opts)
         opts = opts or {}
         local e = {
@@ -10026,6 +10894,7 @@ do
         cpuC.load = (cpuC.rc + cpuC.hb) / (1 / math.max(target, 10))
         cpuC.ok = (cpuC.rc + cpuC.hb) > 1e-5
     end
+    Gloader.lb(10029)
     function P.cpuOk()
         return cpuC.ok and config.perfCpu ~= false and os.clock() - cpuC.t < 2
     end
@@ -10146,6 +11015,7 @@ do
     GT.staleDays = 45
     GT.halfLifeDays = 21
     GT.visitGapSec = 1800
+    Gloader.lb(10149)
     local function gtKey() return tostring(game.PlaceId) end
     local function gtRecommend(prim)
         local lvl = prim < 8000 and 0 or prim < 25000 and 1 or 2
@@ -10270,6 +11140,7 @@ do
         local best = e.best
         if type(best) == "table" and tonumber(best.base) then P.base = math.clamp(best.base, 1, 1.5) end
     end
+    Gloader.lb(10273)
     function GT.flush(force)
         if not GT.dirty or not GT.entry or not config.rngmem.canFile() then return end
         local now = os.clock()
@@ -10417,6 +11288,7 @@ do
             if config.funcs.Grint then config.funcs.Grint("Perf", "game learned during loading (" .. tostring(GT.label) .. ", " .. tostring(GT.parts) .. " parts)") end
         end)
     end
+    Gloader.lb(10420)
     local npcT = 0
     local lastBeat, lastKb
     RS.Heartbeat:Connect(function(dt)
@@ -10543,6 +11415,7 @@ do
         v = try(function() return LPlr:GetNetworkPing() * 2000 end)
         if v then srcName = "GetNetworkPing" return v end
     end
+    Gloader.lb(10546)
     local function median(t)
         local c = table.clone(t)
         table.sort(c)
@@ -10671,6 +11544,7 @@ do
         return math.max(config.perf.feat(tonumber(config.gndInterval) or CFG.refreshEvery), 0.25)
     end
 
+    Gloader.lb(10674)
     local function keyXYZ(cx, cy, cz)
         if cx < -1023 then cx = -1023 elseif cx > 1023 then cx = 1023 end
         if cy < -1023 then cy = -1023 elseif cy > 1023 then cy = 1023 end
@@ -10807,6 +11681,7 @@ do
         end
     end
 
+    Gloader.lb(10810)
     local function getCenter()
         local cam = WS.CurrentCamera
         if cam then return cam.CFrame.Position end
@@ -10822,17 +11697,34 @@ do
         return nil
     end
     local orphanSnap = {}
+    local orders = {}
+    local function cellOrder(cells)
+        local o = orders[cells]
+        if o then return o end
+        o = {}
+        for x = -cells, cells do
+            for y = -cells, cells do
+                for z = -cells, cells do
+                    o[#o + 1] = { x, y, z, x * x + y * y + z * z }
+                end
+            end
+        end
+        table.sort(o, function(a, b) return a[4] < b[4] end)
+        orders[cells] = o
+        return o
+    end
     local function collect(dest, seen, c1, c2, radius, includeNonParts)
         table.clear(dest)
         table.clear(seen)
         local S = Store
         local dn, work = 0, 0
+        local cap = math.max(tonumber(config.gndMaxParts) or 20000, 1000)
         local r2 = radius * radius
         local cells = math.ceil(radius / BUCKET)
         if cells > 8 then
             local parts, bucketOf = S.parts, S.bucketOf
             local i = 1
-            while i <= S.n do
+            while i <= S.n and dn < cap do
                 local inst = parts[i]
                 i = i + 1
                 if inst then
@@ -10865,14 +11757,13 @@ do
         local buckets, nbuckets = S.buckets, S.nbuckets
         local function scanCenter(c)
             local cx, cy, cz = floor(c.X / BUCKET), floor(c.Y / BUCKET), floor(c.Z / BUCKET)
-            for dx = -cells, cells do
-                for dy = -cells, cells do
-                    for dz = -cells, cells do
-                        local k = keyXYZ(cx + dx, cy + dy, cz + dz)
+            for _, o in ipairs(cellOrder(cells)) do
+                if dn >= cap then return end
+                        local k = keyXYZ(cx + o[1], cy + o[2], cz + o[3])
                         local list = buckets[k]
                         if list then
                             local i = 1
-                            while i <= #list do
+                            while i <= #list and dn < cap do
                                 local inst = list[i]
                                 i = i + 1
                                 if inst and not seen[inst] and inst.Parent then
@@ -10891,7 +11782,7 @@ do
                             local nl = nbuckets[k]
                             if nl then
                                 local i = 1
-                                while i <= #nl do
+                                while i <= #nl and dn < cap do
                                     local inst = nl[i]
                                     i = i + 1
                                     if inst and not seen[inst] and inst.Parent then
@@ -10916,12 +11807,10 @@ do
                         end
                         work = work + 1
                         if work >= 400 then work = 0; slice() end
-                    end
-                end
             end
         end
-        scanCenter(c1)
         if c2 then scanCenter(c2) end
+        scanCenter(c1)
         if includeNonParts then
             table.clear(orphanSnap)
             local sn = 0
@@ -10931,7 +11820,7 @@ do
             end
             for i = 1, sn do
                 local inst = orphanSnap[i]
-                if not seen[inst] and inst.Parent then
+                if dn < cap and not seen[inst] and inst.Parent then
                     seen[inst] = true
                     dn = dn + 1
                     dest[dn] = inst
@@ -10943,6 +11832,7 @@ do
         end
         return dn
     end
+    Gloader.lb(10946)
     local function getRadius(opts)
         if not (opts and opts.radius) and config.funcs.gndIsDyn("gndRadius") then
             local P = config.perf
@@ -11056,6 +11946,7 @@ do
         local gs = (config.perf and config.perf.loadScale) and config.perf.loadScale() or 1
         local budget = CFG.sliceBudget * (Store.ready and 1 or 3) * gs / (config.perf and config.perf.scale or 1)
         if dt and dt > 0.05 then budget = budget * 0.5 end
+        if Store.n > 60000 then budget = budget * 0.5 end
         budget = math.min(budget, config.funcs.FB.room(nil, Store.ready and 0.0004 or 0.001))
         drainPending(t0 + budget * 0.4)
         local active = 0
@@ -11081,6 +11972,7 @@ do
             end
         end
     end
+    Gloader.lb(11084)
     local function startWatchers()
         if conns.add then return end
         conns.add = WS.DescendantAdded:Connect(function(inst)
@@ -11232,6 +12124,7 @@ do
         end)
     end
 end
+Gloader.lb(11235)
 do
     local threadGen = {}
     local plug_it_in_and_unplug_it = {
@@ -11368,6 +12261,7 @@ config.clearCurrentTargets = function()
     config.currentTarget = nil
     config.SA2_currentTarget = nil
 end
+Gloader.lb(11371)
 function config.funcs.n(opts, bypass)
     pcall(function()
         if type(opts) == "table" and opts.Content ~= nil then
@@ -11489,6 +12383,7 @@ config.uiAutoRefresh = function(key, baseInterval, maxInterval, step, tab)
         end
     end)
 end
+Gloader.lb(11492)
 do
     local DT = config.dynTask
     local ctl, why = DT.ctl, DT.why
@@ -11613,6 +12508,7 @@ do
         end
         return M.installed
     end
+    Gloader.lb(11616)
     function M.teardown()
         M.kick = false
         M.saWant = false
@@ -11743,6 +12639,7 @@ do
         return not same
     end
 end
+Gloader.lb(11746)
 do
     local tcache = setmetatable({}, { __mode = "k" })
     function config.funcs.charTransparency(char)
@@ -11885,6 +12782,7 @@ function config.funcs.rng5()
     return choose("title_default", v.defaultTitles) or "Gravel.cc"
 end
 
+Gloader.lb(11888)
 function config.funcs.rng5next()
     local v = config.varibz
     if not v.Rng5pool or not v.Rng5key then return nil end
@@ -12043,6 +12941,7 @@ do
     A.fields = {}
     A.order = {"Plasma", "Matrix", "Stars", "Radar", "Binary", "Snow"}
     A.styles = {}
+    Gloader.lb(12046)
     local noise, sin, cos, sqrt, exp, floor, atan2, pi = math.noise, math.sin, math.cos, math.sqrt, math.exp, math.floor, math.atan2, math.pi
     local TAU = pi * 2
     local function rnd(a, b, c)
@@ -12264,6 +13163,7 @@ do
     end
 
     A.queue, A.used, A.frameStamp = {}, 0, 0
+    Gloader.lb(12267)
     function A.dequeue(F)
         local at = table.find(A.queue, F)
         if at then table.remove(A.queue, at) end
@@ -12591,6 +13491,7 @@ do
         end)
         return true
     end
+    Gloader.lb(12594)
     function A.stop()
         for _, name in ipairs(A.order) do A.stopField(name) end
         if A.stopPill then A.stopPill() end
@@ -12965,6 +13866,7 @@ config.Gradow.setAnimMode = function(modes)
         config.Gradow.animSyncing = false
     end
 end
+Gloader.lb(12968)
 function config.funcs.findLabel(root, test, onFound, timeout)
     local found, conn = false, nil
     local function finish(inst)
@@ -13232,6 +14134,7 @@ function __ummm9GOsSbAk()
         end
     end)
 end
+Gloader.lb(13235)
 function config.funcs.eye_con()
     for _, entry in ipairs(config.Gradow.eyecon.icons) do
         for _ = 1, entry.weight do
@@ -13304,12 +14207,9 @@ function config.funcs.isNPCModel(model)
     if not model or not model:IsA("Model") then return false end
     if excusemesir.Players:GetPlayerFromCharacter(model) then return false end
     local humanoid = model:FindFirstChildOfClass("Humanoid")
-    if humanoid and humanoid.Health ~= nil then
-        if model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head") then
-            return true
-        end
-    end
-    return false
+    if not humanoid or humanoid.Health <= 0 then return false end
+    return (humanoid.RootPart or model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+        or model:FindFirstChild("Head") or model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso")) ~= nil
 end
 function config.funcs.targetTypeList(mt)
     if mt == "Both" then return { "Players", "NPCs" } end
@@ -13362,6 +14262,7 @@ do
         local nc = config.varibz and config.varibz.npcCache
         if nc then nc.list = {}; nc.lastRefresh = 0 end
     end
+    Gloader.lb(13365)
     local function start()
         if active then return end
         active = true
@@ -13425,6 +14326,76 @@ function __w9LHKEMZOPjV()
     end
 end
 
+do
+    local dihhh = 3
+    local queue, index, nextPass = {}, 0, 0
+    local function swap(old)
+        local host = old.Parent
+        if not host then return nil end
+        local new = old:Clone()
+        old:Destroy()
+        new.Parent = host
+        return new
+    end
+    config.highlightConns = {
+        excusemesir.RunService.Heartbeat:Connect(function()
+            if index >= #queue then
+                local now = tick()
+                if now < nextPass then return end
+                nextPass = now + dihhh
+                table.clear(queue)
+                index = 0
+                for player in pairs(config.highlightData or {}) do
+                    queue[#queue + 1] = { player = player }
+                end
+                for hl in pairs(config.vizHighlights or {}) do
+                    if hl.Parent then
+                        queue[#queue + 1] = { viz = hl }
+                    else
+                        config.vizHighlights[hl] = nil
+                    end
+                end
+                if #queue == 0 then return end
+            end
+            index = index + 1
+            local job = queue[index]
+            if job.viz then
+                if config.vizHighlights[job.viz] then
+                    config.vizHighlights[job.viz] = nil
+                    local new = swap(job.viz)
+                    if new then config.vizHighlights[new] = true end
+                end
+            else
+                local old = config.highlightData[job.player]
+                if old then config.highlightData[job.player] = swap(old) end
+            end
+        end),
+    }
+end
+
+function config.funcs.vizMat(part, name, fallback, color, host, hidden)
+    local invert = name == "Inverted Glass"
+    part.Material = invert and Enum.Material.Glass or config.materials[name] or fallback
+    host = host or part
+    local hl = host:FindFirstChildOfClass("Highlight")
+    if not invert then
+        if hl then hl:Destroy() end
+        return
+    end
+    if not hl then
+        hl = Instance.new("Highlight")
+        hl.Name = config.rngifynames.instname("viz_invert")
+        hl.OutlineTransparency = 1
+        hl.FillTransparency = -1
+        hl.DepthMode = Enum.HighlightDepthMode.Occluded
+        hl.Parent = host
+        config.vizHighlights = config.vizHighlights or {}
+        config.vizHighlights[hl] = true
+    end
+    hl.FillColor = color or part.Color
+    hl.Enabled = not hidden
+end
+
 function __PM9vzuvouRTm()
     if config.interactionAuraVisualizerConnection then
         pcall(function() config.interactionAuraVisualizerConnection:Disconnect() end)
@@ -13449,7 +14420,6 @@ function __PM9vzuvouRTm()
         local part = Instance.new("Part")
         part.Name = config.rngifynames.instname("misc_part_5967")
         part.Shape = (config.interactionAuraVisualizerShape == "Block") and Enum.PartType.Block or Enum.PartType.Ball
-        part.Material = config.materials[config.interactionAuraVisualizerMaterial or "ForceField"] or Enum.Material.ForceField
         part.Anchored = true
         part.CanCollide = false
         part.CanQuery = false
@@ -13464,8 +14434,8 @@ function __PM9vzuvouRTm()
 
     local part = config.interactionAuraVisualizerPart
     part.Shape = (config.interactionAuraVisualizerShape == "Block") and Enum.PartType.Block or Enum.PartType.Ball
-    part.Material = config.materials[config.interactionAuraVisualizerMaterial or "ForceField"] or Enum.Material.ForceField
     part.Color = config.interactionAuraVisualizerColor or Color3.fromRGB(0, 255, 150)
+    config.funcs.vizMat(part, config.interactionAuraVisualizerMaterial, Enum.Material.ForceField, config.interactionAuraVisualizerColor or Color3.fromRGB(0, 255, 150))
     part.Transparency = config.interactionAuraVisualizerTransparency or 0.6
     local d = config.interactionAuraRadius or 50
     part.Size = Vector3.new(d * 2, d * 2, d * 2)
@@ -13491,10 +14461,11 @@ function __PM9vzuvouRTm()
             end
             config.interactionAuraVisualizerPart.CFrame = CFrame.new(r.Position)
             config.interactionAuraVisualizerPart.Shape = (config.interactionAuraVisualizerShape == "Block") and Enum.PartType.Block or Enum.PartType.Ball
-            config.interactionAuraVisualizerPart.Material = config.materials[config.interactionAuraVisualizerMaterial or "ForceField"] or Enum.Material.ForceField
+            config.funcs.vizMat(config.interactionAuraVisualizerPart, config.interactionAuraVisualizerMaterial, Enum.Material.ForceField, config.interactionAuraVisualizerColor or Color3.fromRGB(0, 255, 150))
         end)
     end
 end
+Gloader.lb(13498)
 function __ls27Wjw0obLM(obj)
     if not obj or not obj:IsA("BasePart") then return false end
     return obj:FindFirstChildOfClass("ClickDetector") ~= nil
@@ -14034,6 +15005,7 @@ config.varibz.fovModeConn = excusemesir.RunService.RenderStepped:Connect(config.
     end
     if config.fovTree.step(dt) then config.updateFovRings() end
 end))
+Gloader.lb(14037)
 do
     local fAll, fOut, fAt = nil, nil, 0
     config.getTargetsFiltered = function(...)
@@ -14159,9 +15131,11 @@ do
             end
         end
     end
+    Gloader.lb(14162)
     function noclipMethods.Character(char)
         for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") then
+            if part:IsA("BasePart") and part.CanCollide then
+                config.noclipModified[part] = true
                 part.CanCollide = false
             end
         end
@@ -14248,55 +15222,84 @@ do
             if part.Parent then part.CanCollide = true end
         end
         table.clear(config.noclipModified)
-        local c = excusemesir.Players.LocalPlayer.Character
-        if c then
-            for _, part in ipairs(c:GetDescendants()) do
-                if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-                    part.CanCollide = true
-                end
-            end
-        end
     end
 end
 
+function config.funcs.clientSync()
+    local on = config.clientModEnabled == true
+    local keys = {
+        ["↳ Noclip"] = "noclipEnabled", ["↳ Flight"] = "flightEnabled", ["↳ Enable Walkspeed"] = "walkspeedEnabled",
+        ["↳ Enable Infinite Jump"] = "infjumpEnabled", ["↳ Enable Jumppower"] = "jumppowerEnabled",
+        ["↳ Enable Gravity"] = "gravityEnabled", ["↳ Enable HipHeight"] = "hipHeightEnabled",
+        ["Truss"] = "trussEnabled", ["Airwalk"] = "airwalkEnabled",
+    }
+    for name, el in pairs(config.varibz.clientEls or {}) do
+        if keys[name] then pcall(function() el:Set(config[keys[name]] == true, false) end) end
+        pcall(function() el:Unlock() end)
+    end
+    local function helper(want, partKey, connKey, hbName, setup, place)
+        if want then
+            if not config[partKey] or not config[partKey].Parent then
+                if config[partKey] then config[partKey]:Destroy() end
+                local part = setup()
+                part.Transparency = 1
+                part.CanCollide = true
+                part.Parent = excusemesir.Workspace
+                config[partKey] = part
+            end
+            if not config[connKey] then
+                config[connKey] = config.funcs.HB(hbName, 0, function()
+                    local ch = excusemesir.Players.LocalPlayer.Character
+                    local root = ch and ch:FindFirstChild("HumanoidRootPart")
+                    if root and config[partKey] then config[partKey].CFrame = place(root.CFrame) end
+                end)
+            end
+        else
+            if config[connKey] then config[connKey]:Disconnect() config[connKey] = nil end
+            if config[partKey] then config[partKey]:Destroy() config[partKey] = nil end
+        end
+    end
+    helper(on and config.trussEnabled, "trussPart", "trussConnection", "truss2", function()
+        local part = Instance.new("TrussPart")
+        part.Size = Vector3.new(2, 10, 2)
+        part.Name = config.rngifynames.instname("truss_part")
+        return part
+    end, function(cf) return cf * CFrame.new(0, 0, -1.5) end)
+    helper(on and config.airwalkEnabled, "airwalkPart", "airwalkConnection", "airwalk2", function()
+        local part = Instance.new("Part")
+        part.Size = Vector3.new(7, 2, 3)
+        part.Anchored = true
+        part.Name = config.rngifynames.instname("airwalk_part")
+        return part
+    end, function(cf) return cf + Vector3.new(0, -4, 0) end)
+end
+
 function config.funcs.cmods()
+    config.funcs.clientSync()
+    if not config.clientModEnabled then return end
     local character = localPlayer.Character
     if not character then return end
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     if not humanoid then return end
-    if not config.clientModOriginalValues.walkspeed then
-        config.clientModOriginalValues.walkspeed = humanoid.WalkSpeed
-    end
-    if not config.clientModOriginalValues.jumppower then
-        config.clientModOriginalValues.jumppower = humanoid.JumpPower
-    end
-    if not config.clientModOriginalValues.hipHeight then
-        config.clientModOriginalValues.hipHeight = humanoid.HipHeight
-    end
-    if config.originalGravity == nil then
-        config.originalGravity = excusemesir.Workspace.Gravity
-    end
-    if config.walkspeedEnabled and (config.walkspeedMethod or "Humanoid") == "Humanoid" then
-        humanoid.WalkSpeed = config.walkspeedValue or 16
-    else
-        humanoid.WalkSpeed = config.clientModOriginalValues.walkspeed
-    end
-    if config.jumppowerEnabled and (config.jumppowerMethod or "Humanoid") == "Humanoid" then
-        humanoid.JumpPower = config.jumppowerValue or 50
-    else
-        humanoid.JumpPower = config.clientModOriginalValues.jumppower
-    end
-    if config.hipHeightEnabled then
-        humanoid.HipHeight = config.hipHeightValue or 0
-    else
-        humanoid.HipHeight = config.clientModOriginalValues.hipHeight
-    end
-    if config.gravityEnabled then
-        excusemesir.Workspace.Gravity = config.gravityValue or 196.2
-    else
-        if config.originalGravity ~= nil then
-            excusemesir.Workspace.Gravity = config.originalGravity
+    local orig = config.clientModOriginalValues
+    local function stat(key, prop, want, value)
+        if want then
+            if orig[key] == nil then orig[key] = humanoid[prop] end
+            humanoid[prop] = value
+        elseif orig[key] ~= nil then
+            humanoid[prop] = orig[key]
+            orig[key] = nil
         end
+    end
+    stat("walkspeed", "WalkSpeed", config.walkspeedEnabled and (config.walkspeedMethod or "Humanoid") == "Humanoid", config.walkspeedValue or 16)
+    stat("jumppower", "JumpPower", config.jumppowerEnabled and (config.jumppowerMethod or "Humanoid") == "Humanoid", config.jumppowerValue or 50)
+    stat("hipHeight", "HipHeight", config.hipHeightEnabled, config.hipHeightValue or 0)
+    if config.gravityEnabled then
+        if config.originalGravity == nil then config.originalGravity = excusemesir.Workspace.Gravity end
+        excusemesir.Workspace.Gravity = config.gravityValue or 196.2
+    elseif config.originalGravity ~= nil then
+        excusemesir.Workspace.Gravity = config.originalGravity
+        config.originalGravity = nil
     end
     local wsMethod = config.walkspeedMethod or "Humanoid"
     if config.walkspeedEnabled and config.clientModEnabled and wsMethod ~= "Humanoid" then
@@ -14571,6 +15574,7 @@ function config.funcs.cmods()
             end)
         end
     else
+        local wasFlying = config.flightConnection ~= nil
         if config.flightConnection then
             config.flightConnection:Disconnect()
             config.flightConnection = nil
@@ -14588,29 +15592,28 @@ function config.funcs.cmods()
             config.flightBodyVelocity = nil
         end
         config.flightAttachedRoot = nil
-        if humanoid then
+        if wasFlying then
             humanoid.PlatformStand = false
         end
     end
 end
 
+Gloader.lb(14597)
 function config.funcs.resetcmods()
+    config.funcs.clientSync()
     local character = localPlayer.Character
-    if not character then return end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not humanoid then return end
-    if config.clientModOriginalValues.walkspeed then
-        humanoid.WalkSpeed = config.clientModOriginalValues.walkspeed
-    end
-    if config.clientModOriginalValues.jumppower then
-        humanoid.JumpPower = config.clientModOriginalValues.jumppower
-    end
-    if config.clientModOriginalValues.hipHeight then
-        humanoid.HipHeight = config.clientModOriginalValues.hipHeight
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local orig = config.clientModOriginalValues
+    if humanoid then
+        if orig.walkspeed ~= nil then humanoid.WalkSpeed = orig.walkspeed end
+        if orig.jumppower ~= nil then humanoid.JumpPower = orig.jumppower end
+        if orig.hipHeight ~= nil then humanoid.HipHeight = orig.hipHeight end
     end
     if config.originalGravity ~= nil then
         excusemesir.Workspace.Gravity = config.originalGravity
+        config.originalGravity = nil
     end
+    local wasFlying = config.flightConnection ~= nil
     if config.walkspeedConnection then
         config.walkspeedConnection:Disconnect()
         config.walkspeedConnection = nil
@@ -14654,12 +15657,7 @@ function config.funcs.resetcmods()
         config.flightBodyVelocity = nil
     end
     config.flightAttachedRoot = nil
-    humanoid.PlatformStand = false
-    for _, part in ipairs(character:GetDescendants()) do
-        if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-            part.CanCollide = true
-        end
-    end
+    if wasFlying and humanoid then humanoid.PlatformStand = false end
     config.clientModOriginalValues = {}
 end
 
@@ -14670,6 +15668,7 @@ function config.funcs.recmods()
     end
     
     config.clientModConnections.characterAdded = localPlayer.CharacterAdded:Connect(function(character)
+        config.clientModOriginalValues = {}
         task.wait(0.5)
         if config.clientModEnabled then
             config.funcs.cmods()
@@ -14724,6 +15723,7 @@ function config.gbin.readIndex()
     end
     return idx
 end
+Gloader.lb(14727)
 function config.gbin.writeIndex(idx)
     pcall(function()
         writefile(config.gbin.index, config.gbin.http:JSONEncode(idx))
@@ -14883,6 +15883,7 @@ task.spawn(function()
     task.wait(2)
     pcall(config.gbin.rescan)
 end)
+Gloader.lb(14886)
 local function loadSaveData(saveName)
     local path = getSavePath(saveName)
     if not isfile(path) then
@@ -15024,6 +16025,7 @@ local function fuzzymatch(inputName)
         end
     end
 end
+Gloader.lb(15027)
 function __rcty2E9Y3mir()
     local success, info = pcall(function()
         return excusemesir.MarketplaceService:GetProductInfo(game.PlaceId)
@@ -15216,6 +16218,7 @@ function config.funcs.saveConfig(saveName, cfgOverride)
         return false
     end
 end
+Gloader.lb(15219)
 local function gravelNotif(msg, ok, len)
     config.funcs.n({
         Title = "Gravel.cc",
@@ -15391,6 +16394,7 @@ function config.funcs.deleteSave(saveName)
         return false
     end
 end
+Gloader.lb(15394)
 function config.funcs.deleteAllSaves()
     local saves = getSaveList()
     if #saves == 0 then
@@ -15565,6 +16569,7 @@ function config.funcs.deleteAllSaves()
 end
 
 --^_^/
+Gloader.lb(15568)
 function config.funcs.loadSave(saveName)
     if not saveName or saveName == "" then
         config.funcs.n({
@@ -15635,6 +16640,8 @@ function config.funcs.disableAll(keepQT, full, slice)
         config.antiAimBehindPlayer = false
         config.antiAimOrbitEnabled = false
         config.raycastAntiAim = false
+        pcall(config.funcs.setCameraNoclip, false)
+        config.antiRecoil = false
         if config.varibz.bhopConnection then
             config.varibz.bhopConnection:Disconnect()
             config.varibz.bhopConnection = nil
@@ -15790,6 +16797,7 @@ function config.funcs.disableAll(keepQT, full, slice)
         config.worldLoopFireEnabled = false
     end)
 end
+Gloader.lb(15793)
 function config.funcs.applyConfigData(cfg, saveName, isImport)
     config.funcs.disableAll(false)
     task.wait(0.2) --load
@@ -16088,6 +17096,7 @@ function config.funcs.applyConfigData(cfg, saveName, isImport)
     
     return true
 end
+Gloader.lb(16091)
 function __NvXAJHDPjT10(saveName)
     if not saveName or saveName == "" then return nil end
     local saves = getSaveList()
@@ -16253,6 +17262,7 @@ function config.funcs.SETDAAUTOLAOD_(saveName)
         return false
     end
 end
+Gloader.lb(16256)
 function config.funcs.nullifymahfilez_()
     local gameId = tostring(game.PlaceId)
     local gameName = ineedgaemforaotu_()
@@ -16393,6 +17403,7 @@ function config.funcs.startdaautlado_()
     local success = config.funcs.loadSave(saveName)
     return success
 end
+Gloader.lb(16396)
 function config.funcs.saveNames()
     local l = getSaveList()
     table.sort(l, function(a, b) return a:lower() < b:lower() end)
@@ -16517,6 +17528,7 @@ end
 config.GSave.add({ "Gradow.ascii.fps", key = "asciiFps", ok = function(v) return v >= 5 and v <= 30 end })
 config.varibz.hookDelay = 10
 config.GSave.add({ "varibz.hookDelay", key = "hookDelay", ok = function(v) return v >= 0 and v <= 120 end })
+Gloader.lb(16520)
 do
     local started = os.clock()
     config.funcs.task_("hookDelay", function()
@@ -16656,6 +17668,7 @@ function config.funcs.hasForcefield(character)
     
     return false
 end
+Gloader.lb(16659)
 do
     local H = {
         kind = setmetatable({}, {__mode = "k"}),
@@ -16779,6 +17792,7 @@ do
         end
         return false
     end
+    Gloader.lb(16782)
     function config.funcs.isDead(model, h)
         h = h or (model and H.humanoid(model))
         if not h then return true end
@@ -16881,16 +17895,16 @@ end
 function config.funcs.hbOn()
     return config.SA2_Enabled == true and config.funcs.hbSelected()
 end
-function config.funcs.cfcamSelected()
+function config.funcs.taskShedulerSelected()
     local ms = config.SA2_AimMethods
     if type(ms) ~= "table" then return false end
     for i = 1, #ms do
-        if ms[i] == "CFrameCam" then return true end
+        if ms[i] == "TaskSheduler" then return true end
     end
     return false
 end
 function config.funcs.sa2CanRun()
-    return config.Compat.ok("SilentAim (Hook)") or config.funcs.hbSelected() or config.funcs.cfcamSelected()
+    return config.Compat.ok("SilentAim (Hook)") or config.funcs.hbSelected() or config.funcs.taskShedulerSelected()
 end
 function config.funcs.isPlayerBeingTargeted(targetPlayer)
     if config.SA2_Enabled and config.SA2_currentTarget == targetPlayer then
@@ -16909,6 +17923,7 @@ function config.funcs.isPlayerBeingTargeted(targetPlayer)
 end
 
 
+Gloader.lb(16912)
 function config.funcs.kshakwieudhjs_skjwnejzjs()
     local mt = config.funcs.effTeamMode()
     if mt == "All" then
@@ -16999,7 +18014,7 @@ do
 end
 do
     local WORKER = [==[
-        local CoreGui = game:GetService("CoreGui")
+        local CoreGui = excusemesir.CoreGui
         local actor = CoreGui:FindFirstChild("__NAME__")
         if not actor then return end
         local reply = actor:FindFirstChild("Reply")
@@ -17031,13 +18046,14 @@ do
         reply:Fire("ready")
     ]==]
 
+    Gloader.lb(17034)
     local actor, ready, lastFilter = nil, false, 0
     local results = setmetatable({}, { __mode = "k" })
 
     local ok, err = pcall(function()
         assert(run_on_actor, "executor has no run_on_actor")
         actor = Instance.new("Actor")
-        actor.Name = "G_" .. game:GetService("HttpService"):GenerateGUID(false)
+        actor.Name = "G_" .. excusemesir.HttpService:GenerateGUID(false)
         local reply = Instance.new("BindableEvent")
         reply.Name = "Reply"
         reply.Parent = actor
@@ -17049,7 +18065,7 @@ do
                 if r then r.v, r.t, r.busy = visible, os.clock(), false end
             end
         end)
-        actor.Parent = game:GetService("CoreGui")
+        actor.Parent = excusemesir.CoreGui
         run_on_actor(actor, (WORKER:gsub("__NAME__", actor.Name)))
     end)
     if not ok then warn("[Gravel] actors unavailable: " .. tostring(err)) end
@@ -17620,6 +18636,7 @@ config.funcs.realWorldToViewport = function(worldPos)
     return Vector3.new(x, y, depth), (x >= 0 and x <= vp.X and y >= 0 and y <= vp.Y)
 end
 
+Gloader.lb(17623)
 local function GetClosestPlayer()
     if not config.varibz.sa2this then
         return nil
@@ -17628,7 +18645,7 @@ local function GetClosestPlayer()
         config.SA2_currentTarget = nil
         return nil
     end
-    if config.funcs.aimBlocked and config.funcs.aimBlocked(config.SA2_RequireKey) then
+    if config.funcs.aimBlocked and config.funcs.aimBlocked(config.SA2_RequireKey, "SilentAim") then
         config.SA2_currentTarget = nil
         return nil
     end
@@ -17913,9 +18930,10 @@ local function GetClosestPlayer()
     end
     return nil
 end
+Gloader.lb(17916)
 function config.funcs.aimKeyChanged(held)
     if config.SA2_RequireKey then
-        if held then
+        if config.funcs.aimHeld("SilentAim") then
             config.varibz.sa2thing = config.varibz.sa2stuff
         else
             folkenstein______ = nil
@@ -18034,6 +19052,7 @@ do
     end
     config.funcs.findBodyPart = findBodyPart
 
+    Gloader.lb(18037)
     local function resolveName(char, name)
         local part, pos = findBodyPart(char, name)
         if part then return part, pos end
@@ -18150,6 +19169,14 @@ do
     end
 end
 
+function config.funcs.dropComp(pos, speed)
+    speed = tonumber(speed) or 0
+    local cam = excusemesir.Workspace.CurrentCamera
+    if speed <= 0 or not cam then return pos end
+    local t = math.min((pos - cam.CFrame.Position).Magnitude / speed, 3)
+    return pos + Vector3.new(0, 0.5 * excusemesir.Workspace.Gravity * t * t, 0)
+end
+
 local function predictthatpos(targetPart, velocityOverride)
     if not targetPart or not targetPart.Parent then
         return targetPart and targetPart.Position or nil
@@ -18163,6 +19190,7 @@ local function predictthatpos(targetPart, velocityOverride)
     if predTime > 0 then
         pos = pos + ((velocityOverride or targetPart.Velocity) * predTime)
     end
+    pos = config.funcs.dropComp(pos, config.SA2_BulletSpeed)
     local jit = tonumber(config.SA2_Jitter) or 0
     if jit > 0 then
         local cam = excusemesir.Workspace.CurrentCamera
@@ -18174,6 +19202,7 @@ local function predictthatpos(targetPart, velocityOverride)
 end
 
 --WILL THIS FIX FREEZE/CRASH ON LOAD... IDK????
+Gloader.lb(18177)
 local function mouse()
     local errrrrr = false
     if config.SA2_Enabled and not config.varibz.respawnLock then
@@ -18213,9 +19242,10 @@ local function mouse()
                 return mouseywousey(self, key)
             end
             if key == "X" or key == "Y" then
-                local sp = cam:WorldToViewportPoint(pos)
-                if key == "X" then return sp.X end
-                return sp.Y
+                local sp, onScreen = cam:WorldToScreenPoint(pos)
+                if not onScreen or sp.Z <= 0 then return mouseywousey(self, key) end
+                if key == "X" then return math.floor(sp.X) end
+                return math.floor(sp.Y)
             end
             local origin = cam.CFrame.Position
             local dir = pos - origin
@@ -18235,7 +19265,7 @@ local function mouse()
         end
     end
 end
-config.funcs.sa2CFrameCam = function()
+config.funcs.sa2TaskSheduler = function()
     local syncHook = config.funcs.sa2HookSync
     if syncHook then syncHook() end
     local cam = config.varibz.sa2cam
@@ -18248,13 +19278,53 @@ config.funcs.sa2CFrameCam = function()
         local ms = config.SA2_AimMethods
         if ms then
             for i = 1, #ms do
-                if ms[i] == "CFrameCam" then want = true break end
+                if ms[i] == "TaskSheduler" then want = true break end
             end
         end
     end
     local prio = tonumber(config.SA2_RenderStepPriority) or 0
     local RS = excusemesir.RunService
+    local function flat(v)
+        local f = Vector3.new(v.X, 0, v.Z)
+        if f.Magnitude < 0.001 then return nil end
+        return f.Unit
+    end
+    local function unturned(now, saved)
+        local n, s, a = flat(now.LookVector), flat(saved.LookVector), flat(cam.aim)
+        if not (n and s and a) or n:Dot(a) <= s:Dot(a) + 0.002 then return nil end
+        local r = flat(cam.old.LookVector)
+        local look = (r and s:Dot(r) > 0.9) and r or s
+        return CFrame.lookAt(now.Position, now.Position + look)
+    end
+    local function saveFace()
+        if cam.face then return end
+        local ch = excusemesir.Players.LocalPlayer.Character
+        local root = ch and ch:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        local face = { root = root, cf = root.CFrame, movers = {} }
+        for _, m in ipairs(root:GetChildren()) do
+            if m:IsA("BodyGyro") or m:IsA("AlignOrientation") then face.movers[m] = m.CFrame end
+        end
+        cam.face = face
+    end
+    local function fixFace()
+        local face = cam.face
+        if not face or not cam.old or not cam.aim then return end
+        local root = face.root
+        if root.Parent and root.CFrame.UpVector.Y > 0.9 then
+            local cf = unturned(root.CFrame, face.cf)
+            if cf then root.CFrame = cf end
+        end
+        for m, saved in pairs(face.movers) do
+            if m.Parent then
+                local cf = unturned(m.CFrame, saved)
+                if cf then m.CFrame = cf end
+            end
+        end
+    end
     local function restore()
+        fixFace()
+        cam.face = nil
         local old = cam.old
         if old then
             cam.old = nil
@@ -18288,6 +19358,7 @@ config.funcs.sa2CFrameCam = function()
             local bp = base.Position
             local dist = (pos - bp).Magnitude
             if dist < 0.001 then return end
+            saveFace()
             cam.old = base
             if config.SA2_BulletTeleport then
                 local back = math.min(2, dist)
@@ -18295,9 +19366,27 @@ config.funcs.sa2CFrameCam = function()
             else
                 c.CFrame = CFrame.lookAt(bp, pos)
             end
+            cam.aim = c.CFrame.LookVector
             return true
         end
-        cam.snap = RS.PostSimulation:Connect(snap)
+        cam.beat = RS.Heartbeat:Connect(function()
+            if cam.old then task.defer(fixFace) end
+        end)
+        cam.snap = RS.PostSimulation:Connect(function()
+            if config.SA2_CamMethod ~= "MouseMoveRel" then snap() end
+        end)
+        local function mouseAim()
+            if not config.SA2_Enabled or config.varibz.respawnLock then return end
+            local part = folkenstein______
+            if not part or not part.Parent then return end
+            local c = excusemesir.Workspace.CurrentCamera
+            local pos = c and predictthatpos(part)
+            if not pos then return end
+            local screen = c:WorldToViewportPoint(pos)
+            if screen.Z <= 0 then return end
+            local mouse = excusemesir.UserInputService:GetMouseLocation()
+            config.Compat.mmr(screen.X - mouse.X, screen.Y - mouse.Y)
+        end
         bindRestore()
         local UIS = excusemesir.UserInputService
         cam.held = {}
@@ -18313,7 +19402,12 @@ config.funcs.sa2CFrameCam = function()
         end)
         cam.midKey = excusemesir.HttpService:GenerateGUID(false)
         RS:BindToRenderStep(cam.midKey, Enum.RenderPriority.Camera.Value + 1, function()
-            if next(cam.held) and snap() then cam.mid = true end
+            if not next(cam.held) then return end
+            if config.SA2_CamMethod == "MouseMoveRel" then
+                mouseAim()
+            elseif snap() then
+                cam.mid = true
+            end
         end)
         cam.stepped = RS.RenderStepped:Connect(function()
             if cam.mid then
@@ -18322,7 +19416,7 @@ config.funcs.sa2CFrameCam = function()
             end
         end)
     else
-        for _, k in ipairs({ "snap", "began", "ended", "stepped" }) do
+        for _, k in ipairs({ "snap", "began", "ended", "stepped", "beat" }) do
             if cam[k] then cam[k]:Disconnect() cam[k] = nil end
         end
         if cam.midKey then
@@ -18334,17 +19428,13 @@ config.funcs.sa2CFrameCam = function()
             RS:UnbindFromRenderStep(cam.key)
             cam.key = nil
         end
-        if cam.old then
-            local c = excusemesir.Workspace.CurrentCamera
-            if c then c.CFrame = cam.old end
-            cam.old = nil
-        end
+        restore()
     end
 end
 
 (function()
     if not config.Compat.ok("SilentAim (Hook)") then
-        config.funcs.Grint("SilentAim", "hooks unavailable, CFrameCam & Hitbox still work :3")
+        config.funcs.Grint("SilentAim", "hooks unavailable, TaskSheduler & Hitbox still work :3")
         return nil
     end
     local ccaller = checkcaller
@@ -18677,6 +19767,7 @@ end
         end
     end
 end)()
+Gloader.lb(18680)
 function __e7qYcsEyhseg()
     local cache = config.varibz.sa2dump.cache
     local cutoff = tick() - 1
@@ -18765,7 +19856,7 @@ config.funcs.HB("sa2Dump", 0.1, function(deltaTime)
     if currentTime - d.lclr > d.t then
         __e7qYcsEyhseg()
         mouse()
-        config.funcs.sa2CFrameCam()
+        config.funcs.sa2TaskSheduler()
         d.lclr = currentTime
     end
 end)
@@ -18811,6 +19902,7 @@ do
             if #stands > 8 then table.remove(stands, 1) end
         end
     end
+    Gloader.lb(18814)
     local function standTarget(char)
         local stands = AR.stands
         for i = #stands, 1, -1 do
@@ -18939,6 +20031,7 @@ do
         config.funcs.Grint("AutoRespawn", "death pos saved (" .. tostring(reason) .. ", " .. method() .. ")")
     end
 
+    Gloader.lb(18942)
     local function dropHumConns()
         local conns = config.autorespawnConnections
         if conns.died then conns.died:Disconnect() conns.died = nil end
@@ -19074,6 +20167,7 @@ do
         end
     end
 
+    Gloader.lb(19077)
     function config.funcs.autorespawnStop()
         AR.token = AR.token + 1
         AR.deathCF = nil
@@ -19197,6 +20291,7 @@ do
     end)
 end
 
+Gloader.lb(19200)
 function config.funcs.dothethangcframe()
     local Players = excusemesir.Players
     local RunService = excusemesir.RunService
@@ -19398,6 +20493,7 @@ function config.funcs.dothethangcframe()
     end)
 end
 
+Gloader.lb(19401)
 function config.funcs.streamAround(plr, pos)
     local v = config.varibz
     if v.streamBlocked then return end
@@ -19469,7 +20565,7 @@ function __T1ePMtUVGk7H()
         cam.CameraType = Enum.CameraType.Scriptable
     end)
 
-    local isMobile = UIS.TouchEnabled and not UIS.KeyboardEnabled
+    local isMobile = config.funcs.isMobile()
 
     st.active = true
     config.freecam = true
@@ -19492,7 +20588,7 @@ function __T1ePMtUVGk7H()
             s.position = c.CFrame.Position
         end
 
-        local isMob = UIS.TouchEnabled and not UIS.KeyboardEnabled
+        local isMob = config.funcs.isMobile()
         local newInputMode = isMob and "mobile" or "pc"
         if s.currentInputMode and s.currentInputMode ~= newInputMode then
             s.currentInputMode = newInputMode
@@ -19597,6 +20693,7 @@ function __T1ePMtUVGk7H()
     config.funcs.Grint("Freecam", "started (" .. (isMobile and "mobile" or "pc, hold right mouse to look") .. ")")
 end
 
+Gloader.lb(19600)
 function __dsU0Rg9emH2O()
     local st = config.freecamState
     if not st.active then return end
@@ -19679,7 +20776,7 @@ end)
 excusemesir.UserInputService.InputChanged:Connect(function(input)
     local st = config.freecamState
     if not st.active then return end
-    local isMob = excusemesir.UserInputService.TouchEnabled and not excusemesir.UserInputService.KeyboardEnabled
+    local isMob = config.funcs.isMobile()
     if not isMob then
         if input.UserInputType == Enum.UserInputType.MouseMovement and st.rmb then
             st.mdx += input.Delta.X
@@ -19708,11 +20805,10 @@ do
         local vis = config.netVis
         local col = vis.color or Color3.fromRGB(0, 170, 255)
         local tr = nv.ghostHidden and 1 or (vis.transparency or 0.5)
-        local mat = (config.materials and config.materials[vis.material]) or Enum.Material.Neon
         for _, g in pairs(nv.gparts) do
             g.Color = col
             g.Transparency = tr
-            g.Material = mat
+            config.funcs.vizMat(g, vis.material, Enum.Material.Neon, col, model, nv.ghostHidden)
         end
     end
     local RS = excusemesir.RunService
@@ -19720,6 +20816,7 @@ do
         if not config.faknet or not config.networkDelayEnabled then return 0 end
         return math.clamp(tonumber(config.networkDelay) or 0, 0, 5000)
     end
+    Gloader.lb(19723)
     local function restore()
         local aroot = nv.aroot
         local old = nv.dold
@@ -19738,6 +20835,16 @@ do
                 end
             end
         end
+    end
+    function nv.aaNudge()
+        if config.antiAimSync ~= "PostSimulation" then return end
+        if not (nv.aaLive or (nv.aaBack and os.clock() < nv.aaBack)) then return end
+        local char = localPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local root = hum and hum.RootPart
+        if not root or hum.Health <= 0 or hum.Sit or hum.MoveDirection.Magnitude > 0.05 then return end
+        nv.aaRealSign = -(nv.aaRealSign or 1)
+        root.CFrame = root.CFrame * CFrame.new(0.03 * nv.aaRealSign, 0, 0)
     end
     local function anchorNow(root)
         if nv.aroot == root or root.Anchored then return end
@@ -19847,6 +20954,7 @@ do
         end
         return a or nil
     end
+    Gloader.lb(19850)
     local function step()
         local char = localPlayer.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -19883,7 +20991,13 @@ do
             (config.desync and config.desyncMethod == "PostSimulation")
             or (config.fakePing and config.fakePingMethod == "PostSimulation" and nv.pcf ~= nil)
         ) and true or false
-        local post = (not hide) and config.desyncPost and config.desyncActive and config.desyncSavedCFrame
+        if nv.aa and (now - nv.aaT > 0.5 or not config.antiAimEnabled or config.antiAimSync ~= "PostSimulation") then
+            nv.aa, nv.aaBack = nil, now + 1.5
+        end
+        local aa = nv.firing and nv.firing() and nv.aa or nil
+        if nv.aaLive and not aa then nv.aaBack = now + 1.5 end
+        nv.aaLive = aa ~= nil
+        local post = (not hide) and (aa or (config.desyncPost and config.desyncActive and config.desyncSavedCFrame))
         local stut = (not hide) and (not post) and nv.pcf
         if hide then
             shown = nil
@@ -19908,7 +21022,7 @@ do
             nv.wasHide = false
             nv.noAnchorUntil = now + 1.2
         end
-        local anchoring = (config.anchorMe and (post or stut) and now >= (nv.noAnchorUntil or 0)) and true or false
+        local anchoring = (not aa and config.anchorMe and (post or stut) and now >= (nv.noAnchorUntil or 0)) and true or false
         if config.netVis.enabled then
             if shown and not anchoring and (post or stut or (delay > 0 and not seated)) then
                 shown = shown + shakeOffset(root, now)
@@ -19976,7 +21090,12 @@ do
             nv.posOverridden = true
         elseif post or stut then
             nv.dold, nv.droot = base, root
-            root.CFrame = post or stut
+            local target = post or stut
+            if nv.aa and target == nv.aa then
+                nv.aaSign = -(nv.aaSign or 1)
+                target = target * CFrame.new(0.03 * nv.aaSign, 0, 0)
+            end
+            root.CFrame = target
             nv.syncUntil = now + 1.5
             nv.posOverridden = true
         elseif not seated and delay > 0 and delayed ~= base then
@@ -19984,8 +21103,13 @@ do
             root.CFrame = delayed
             nv.syncUntil = now + 1.5
             nv.posOverridden = true
+        elseif not seated and nv.aaBack and now < nv.aaBack then
+            nv.aaSign = -(nv.aaSign or 1)
+            nv.dold, nv.droot = base, root
+            root.CFrame = base * CFrame.new(0.03 * nv.aaSign, 0, 0)
+            nv.posOverridden = true
         elseif not seated and delay > 0 and nv.syncUntil and now < nv.syncUntil then
-            nv.nudge = -(nv.nudge or 0.003)
+            nv.nudge = -(nv.nudge or 0.03)
             nv.dold, nv.droot = base, root
             root.CFrame = base * CFrame.new(nv.nudge, 0, 0)
             nv.posOverridden = true
@@ -20006,6 +21130,7 @@ do
         nv.pcf, nv.fcf, nv.hideDepth, nv.char = nil, nil, nil, nil
         nv.wasHide, nv.noAnchorUntil = false, nil
         nv.nudge, nv.syncUntil, nv.posOverridden = nil, nil, false
+        nv.aa, nv.aaBack = nil, nil
         table.clear(nv.ht)
         table.clear(nv.hc)
         table.clear(nv.gt)
@@ -20016,11 +21141,13 @@ do
             if config.funcs.netVisRefresh then pcall(config.funcs.netVisRefresh) end
         end)
     end)
+    Gloader.lb(20019)
     function config.funcs.netVisRefresh()
         local delayOn = delayMs() > 0
         local postOn = (config.desyncPost and config.desyncActive) or (config.hideMe and config.faknet and config.desync and config.desyncMethod == "PostSimulation")
             or (config.faknet and config.fakePing and config.fakePingMethod ~= "Seat&Weld")
         local visOn = config.netVis.enabled and true or false
+        postOn = postOn or nv.aa or (nv.aaBack and os.clock() < nv.aaBack)
         if not (delayOn or visOn or postOn) then
             config.funcs.netVisStop()
             return
@@ -20034,12 +21161,175 @@ do
                     if config.funcs.Gerror then config.funcs.Gerror("NetDelay", err) end
                 end
             end)
-            nv.pre = RS.PreSimulation:Connect(restore)
+            nv.pre = RS.PreSimulation:Connect(function()
+                restore()
+                nv.aaNudge()
+            end)
             nv.key = excusemesir.HttpService:GenerateGUID(false)
             RS:BindToRenderStep(nv.key, Enum.RenderPriority.First.Value, restore)
         end
         if not visOn then hideVisual() end
     end
+
+    function config.funcs.aaReal(root)
+        if nv.dold and nv.droot == root then return nv.dold end
+        return root.CFrame
+    end
+    function config.funcs.aaAuraOn()
+        return config.antiAimEnabled and config.antiAimAura and config.antiAimSync == "PostSimulation"
+    end
+    function config.funcs.aaAuraLock()
+        local open = config.antiAimSync == "PostSimulation"
+        for _, el in ipairs(config.varibz.aaAuraEls or {}) do
+            pcall(function()
+                el.LockedTitle = "Needs ''PostSimulation'' Sync"
+                if open then el:Unlock() else el:Lock() end
+            end)
+        end
+    end
+    function config.funcs.aaPlace(cf)
+        nv.aa, nv.aaT = cf, os.clock()
+        if not nv.sim then config.funcs.netVisRefresh() end
+    end
+    function config.funcs.aaLead(part)
+        local v = part.AssemblyLinearVelocity
+        return Vector3.new(v.X, 0, v.Z) * (config.antiAimPrediction or 0.5)
+    end
+    function config.funcs.aaSettle()
+        nv.aaBack = os.clock() + 1.5
+        if not nv.sim then config.funcs.netVisRefresh() end
+    end
+    function config.funcs.aaPlaced()
+        return nv.aa ~= nil
+    end
+    function config.funcs.aaClear()
+        if nv.aa then nv.aa, nv.aaBack = nil, os.clock() + 1.5 end
+    end
+    do
+        local UIS = excusemesir.UserInputService
+        local held, mid, holdUntil, camOld = {}, false, 0, nil
+        local flickStart, frame, flickFrame = 0, 0, 0
+        function nv.firing()
+            if next(held) == nil and os.clock() >= holdUntil then return false end
+            if not config.antiAimFlicker then return true end
+            local every = config.antiAimFlickerSpeed or 0
+            if every <= 0 then return (frame - flickFrame) % 2 == 1 end
+            return math.floor((os.clock() - flickStart) / every) % 2 == 0
+        end
+        local function camBack()
+            if camOld then
+                local cam = excusemesir.Workspace.CurrentCamera
+                if cam then cam.CFrame = camOld end
+                camOld = nil
+            end
+        end
+        local function back()
+            camBack()
+            restore()
+        end
+        local function tp()
+            if not nv.aa then return false end
+            pcall(config.funcs.antiAimUpdate)
+            local char = localPlayer.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if not (nv.aa and root) then return false end
+            local real = config.funcs.aaReal(root)
+            nv.dold, nv.droot = real, root
+            root.CFrame = nv.aa
+            local cam = excusemesir.Workspace.CurrentCamera
+            if cam then
+                camOld = camOld or cam.CFrame
+                local pos = camOld.Position + (nv.aa.Position - real.Position)
+                local who = config.currentAntiAimTarget
+                local tchar = who and config.funcs.getTargetCharacter(who)
+                local head = tchar and (tchar:FindFirstChild("Head") or tchar:FindFirstChild("HumanoidRootPart"))
+                if head then
+                    cam.CFrame = CFrame.lookAt(pos, head.Position + config.funcs.aaLead(head))
+                else
+                    cam.CFrame = camOld.Rotation + pos
+                end
+            end
+            return true
+        end
+        local function isFire(input, gpe)
+            local t = input.UserInputType
+            if input.KeyCode == Enum.KeyCode.ButtonR2 then return true end
+            if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then return false end
+            if not gpe then return true end
+            local pg = localPlayer:FindFirstChildOfClass("PlayerGui")
+            if not pg then return false end
+            for _, g in ipairs(pg:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y)) do
+                if g:IsA("GuiButton") then return true end
+            end
+            return false
+        end
+        UIS.InputBegan:Connect(function(input, gpe)
+            if nv.aa and isFire(input, gpe) then
+                if next(held) == nil then flickStart, flickFrame = os.clock(), frame end
+                held[input] = true
+                holdUntil = os.clock() + 0.25
+                tp()
+            end
+        end)
+        UIS.InputEnded:Connect(function(input)
+            held[input] = nil
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then table.clear(held) end
+        end)
+        RS:BindToRenderStep(excusemesir.HttpService:GenerateGUID(false), Enum.RenderPriority.First.Value - 1, function()
+            frame += 1
+            camBack()
+        end)
+        RS:BindToRenderStep(excusemesir.HttpService:GenerateGUID(false), Enum.RenderPriority.Camera.Value + 2, function()
+            if nv.firing() and tp() then mid = true end
+        end)
+        RS.RenderStepped:Connect(function()
+            if mid then
+                mid = false
+                task.defer(task.defer, back)
+            end
+        end)
+    end
+
+    local auraPart, auraConn
+    function config.funcs.aaAuraStop()
+        if auraConn then auraConn:Disconnect() auraConn = nil end
+        if auraPart then auraPart:Destroy() auraPart = nil end
+    end
+    function config.funcs.aaAuraRefresh()
+        if not config.antiAimAuraVis then
+            config.funcs.aaAuraStop()
+            return
+        end
+        if auraConn then return end
+        auraConn = RS.RenderStepped:Connect(function()
+            local char = localPlayer.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if not root or not config.funcs.aaAuraOn() then
+                if auraPart then auraPart.Parent = nil end
+                return
+            end
+            if not auraPart then
+                auraPart = Instance.new("Part")
+                auraPart.Name = config.rngifynames.instname("aa_aura")
+                auraPart.Anchored = true
+                auraPart.CanCollide = false
+                auraPart.CanQuery = false
+                auraPart.CanTouch = false
+                auraPart.CastShadow = false
+            end
+            local d = (config.antiAimAuraRadius or 15) * 2
+            local pos = config.funcs.aaReal(root).Position
+            local shape = config.antiAimAuraShape
+            auraPart.Shape = shape == "Block" and Enum.PartType.Block or Enum.PartType.Ball
+            auraPart.Size = Vector3.new(d, d, d)
+            auraPart.CFrame = CFrame.new(pos)
+            auraPart.Color = config.antiAimAuraColor
+            auraPart.Transparency = config.antiAimAuraAlpha or 0.7
+            config.funcs.vizMat(auraPart, config.antiAimAuraMaterial, Enum.Material.ForceField, config.antiAimAuraColor)
+            auraPart.Parent = excusemesir.Workspace
+        end)
+    end
+    if config.antiAimAuraVis then task.defer(config.funcs.aaAuraRefresh) end
 
     local function dropSeat(seat)
         if seat then pcall(seat.Destroy, seat) end
@@ -20264,6 +21554,7 @@ function config.funcs.ineednextgenrep(state)
         return true
     end
 end
+Gloader.lb(20267)
 function config.funcs.faknetSet(v)
     v = v and true or false
     if config.faknet == v then return end
@@ -20400,6 +21691,7 @@ function config.funcs.onTargetingChanged(resetNpc)
     end)
 end
 
+Gloader.lb(20403)
 function config.funcs.updateTeamTargetModes()
     local masterTeamSelection = config.funcs.effTeamMode()
     
@@ -20573,6 +21865,7 @@ local function getValidAutoFarmTargets()
     return validTargets
 end
 
+Gloader.lb(20576)
 local function tptocrossWithAlignment(target)
     local targetChar = config.funcs.getTargetCharacter(target)
     if not targetChar or not localPlayer.Character or not camera then 
@@ -20716,6 +22009,7 @@ function config.funcs.autoFarmProcess()
         end
     end)
 end
+Gloader.lb(20719)
 function config.funcs.teleportTargetToLocalPlayerFront(target)
     local targetChar = config.funcs.getTargetCharacter(target)
     if not targetChar or not localPlayer.Character then 
@@ -20793,16 +22087,17 @@ local function teleportLocalPlayer(direction, distance)
     if not localPlayer.Character then return end
     local humanoidRootPart = localPlayer.Character:FindFirstChild("HumanoidRootPart")
     if not humanoidRootPart then return end
-    local currentPos = humanoidRootPart.Position
+    local currentPos = config.funcs.aaReal(humanoidRootPart).Position
     local newPos = currentPos + (direction * distance)
-    if not config.originalPosition then
-        config.originalPosition = currentPos
-    end
-    humanoidRootPart.CFrame = CFrame.new(newPos)
-    config.isTeleported = true
+    config.funcs.aaMove(humanoidRootPart, CFrame.new(newPos))
 end
 
 function config.funcs.returnToOriginalPosition()
+    if config.funcs.aaClear then config.funcs.aaClear() end
+    if config.varibz.aaNoRotate then
+        config.varibz.aaNoRotate = nil
+        config.funcs.restoreAutoRotate()
+    end
     if not config.originalPosition or not localPlayer.Character then return end
     local humanoidRootPart = localPlayer.Character:FindFirstChild("HumanoidRootPart")
     if not humanoidRootPart then return end
@@ -20810,6 +22105,25 @@ function config.funcs.returnToOriginalPosition()
     config.originalPosition = nil
     config.isTeleported = false
     config.currentAntiAimTarget = nil
+    if config.funcs.aaSettle then config.funcs.aaSettle() end
+end
+
+function config.funcs.aaMove(root, cf)
+    if config.antiAimSync == "PostSimulation" then
+        config.funcs.aaPlace(cf)
+    else
+        if not config.originalPosition then
+            config.originalPosition = root.Position
+        end
+        local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+        if hum and hum.AutoRotate then
+            hum.AutoRotate = false
+            config.varibz.aaNoRotate = true
+        end
+        config.varibz.aaSign = -(config.varibz.aaSign or 1)
+        root.CFrame = cf * CFrame.new(0.03 * config.varibz.aaSign, 0, 0)
+        config.isTeleported = true
+    end
 end
 
 local function teleportAboveTarget(target)
@@ -20819,24 +22133,13 @@ local function teleportAboveTarget(target)
     local localRoot = localPlayer.Character:FindFirstChild("HumanoidRootPart")
     if not targetRoot or not localRoot then return end
     
-    local targetPos = targetRoot.Position
+    local targetPos = targetRoot.Position + config.funcs.aaLead(targetRoot)
     local abovePos = targetPos + Vector3.new(0, config.antiAimAboveHeight, 0)
-    if abovePos.Y > 500 then
-        abovePos = Vector3.new(abovePos.X, 100, abovePos.Z)
-    end
-    
-    if abovePos.Y < -100 then
-        abovePos = Vector3.new(abovePos.X, 0, abovePos.Z)
-    end
-    
-    if not config.originalPosition then
-        config.originalPosition = localRoot.Position
-    end
-    localRoot.CFrame = CFrame.new(abovePos)
+    config.funcs.aaMove(localRoot, CFrame.new(abovePos))
     config.currentAntiAimTarget = target
-    config.isTeleported = true
 end
 
+Gloader.lb(20840)
 local function teleportBehindTarget(target)
     local targetChar = config.funcs.getTargetCharacter(target)
     if not targetChar or not localPlayer.Character then return end
@@ -20845,19 +22148,15 @@ local function teleportBehindTarget(target)
     if not targetRoot or not localRoot then return end
     
     local targetCFrame = targetRoot.CFrame
+    local lead = config.funcs.aaLead(targetRoot)
     local behindOffset = -targetCFrame.LookVector * math.min(config.antiAimBehindDistance, 15)
     local behindPos = targetRoot.Position + behindOffset
-    if behindPos.Y < -100 then
-        behindPos = Vector3.new(behindPos.X, 0, behindPos.Z)
-    end
+    behindPos = behindPos + lead
+    local look = Vector3.new(targetRoot.Position.X + lead.X, behindPos.Y, targetRoot.Position.Z + lead.Z)
+    local goal = (look - behindPos).Magnitude > 0.01 and CFrame.lookAt(behindPos, look) or CFrame.new(behindPos)
     
-    if not config.originalPosition then
-        config.originalPosition = localRoot.Position
-    end
-    
-    localRoot.CFrame = CFrame.new(behindPos)
+    config.funcs.aaMove(localRoot, goal)
     config.currentAntiAimTarget = target
-    config.isTeleported = true
 end
 local function findClosestEnemy()
     if not localPlayer.Character then return nil end
@@ -20909,7 +22208,10 @@ local function findClosestEnemy()
                 end
                 
                 if shouldTarget and playerRoot and humanoid and config.funcs.hAlive(humanoid) then
-                    local distance = (localRoot.Position - playerRoot.Position).Magnitude
+                    local distance = (config.funcs.aaReal(localRoot).Position - playerRoot.Position).Magnitude
+                    if config.funcs.aaAuraOn() and distance > (config.antiAimAuraRadius or 15) then
+                        shouldTarget = false
+                    end
                     local health = humanoid.Health
                     local isInView = true
                     if seenMode then
@@ -20928,9 +22230,11 @@ local function findClosestEnemy()
                         isInView = isInView
                     }
                     
-                    table.insert(potentialTargets, targetData)
-                    if isInView then
-                        table.insert(targetsInView, targetData)
+                    if shouldTarget then
+                        table.insert(potentialTargets, targetData)
+                        if isInView then
+                            table.insert(targetsInView, targetData)
+                        end
                     end
                 end
             end
@@ -20954,6 +22258,358 @@ local function findClosestEnemy()
     
     return best
 end
+function config.funcs.setCameraNoclip(v)
+    config.cameraNoclip = v and true or false
+    local plr = excusemesir.Players.LocalPlayer
+    if config.cameraNoclip then
+        if config.varibz.camOcclOrig == nil then config.varibz.camOcclOrig = plr.DevCameraOcclusionMode end
+        plr.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
+    elseif config.varibz.camOcclOrig ~= nil then
+        plr.DevCameraOcclusionMode = config.varibz.camOcclOrig
+        config.varibz.camOcclOrig = nil
+    end
+end
+do
+    local UIS = excusemesir.UserInputService
+    local order = { { "SilentAim", "SILENT" }, { "Aimbot", "AIMBOT" }, { "TriggerBot", "TRIGGER" }, { "AntiRecoil", "RECOIL" } }
+    local screen, buttons, fingers, signature = nil, {}, {}, ""
+    for _, c in ipairs(config.varibz.aimBtnConns or {}) do c:Disconnect() end
+    if config.varibz.aimBtnGui then config.varibz.aimBtnGui:Destroy() end
+
+    local function wanted(name)
+        if name == "SilentAim" then return config.SA2_RequireKey end
+        if name == "Aimbot" then return config.aimbotRequireKey end
+        if name == "TriggerBot" then return config.tbot and config.tbot.requireKey end
+        return config.antiRecoilRequireKey
+    end
+    function config.funcs.aimHeld(name)
+        if config.funcs.aimKeyHeld() then return true end
+        for _, b in pairs(fingers) do
+            if b.members[name] then return true end
+        end
+        return false
+    end
+    local function changed()
+        pcall(function() config.funcs.aimKeyChanged(config.funcs.aimKeyHeld()) end)
+    end
+    local ARM = 0.35
+    local function groups()
+        if type(config.aimButtonsGroups) ~= "table" then config.aimButtonsGroups = {} end
+        return config.aimButtonsGroups
+    end
+    local function labels()
+        local out = {}
+        for i, g in ipairs(groups()) do out[i] = "Aim" .. i .. " - " .. g end
+        return out
+    end
+    config.funcs.aimGroupLabels = labels
+    local syncing = 0
+    function config.funcs.syncAimGroups()
+        local dd = config.varibz.aimGroupDD
+        if not dd then return end
+        syncing = syncing + 1
+        local list = labels()
+        pcall(function() dd:Refresh(list) end)
+        pcall(function() dd:Select(list) end)
+        task.delay(0.2, function() syncing = syncing - 1 end)
+    end
+    function config.funcs.pickAimGroups(selected)
+        if syncing > 0 then return end
+        local keep = {}
+        for _, v in pairs(selected or {}) do
+            local text = type(v) == "table" and v.Title or v
+            local g = type(text) == "string" and text:match(" %- (.+)$")
+            if g then keep[g] = true end
+        end
+        local left = {}
+        for _, g in ipairs(groups()) do
+            if keep[g] then left[#left + 1] = g end
+        end
+        if #left ~= #groups() then
+            config.aimButtonsGroups = left
+            task.defer(config.funcs.syncAimGroups)
+        end
+    end
+    local function merge(a, b)
+        local set = {}
+        for name in (a .. "+" .. b):gmatch("[^+]+") do set[name] = true end
+        local left = {}
+        for _, g in ipairs(groups()) do
+            local hit = false
+            for name in g:gmatch("[^+]+") do
+                if set[name] then hit = true end
+            end
+            if hit then
+                for name in g:gmatch("[^+]+") do set[name] = true end
+            else
+                left[#left + 1] = g
+            end
+        end
+        local names = {}
+        for _, o in ipairs(order) do
+            if set[o[1]] then names[#names + 1] = o[1] end
+        end
+        local key = table.concat(names, "+")
+        left[#left + 1] = key
+        config.aimButtonsGroups = left
+        task.defer(config.funcs.syncAimGroups)
+        return key
+    end
+    local function style(b)
+        local P = config.funcs.qtPal and config.funcs.qtPal()
+        if not P then return end
+        local down, hover, armed = false, false, false
+        for _, held in pairs(fingers) do
+            if held == b then down = true end
+            if held.over and (held.over == b or held == b) then
+                hover = true
+                if os.clock() - held.overSince >= ARM then armed = true end
+            end
+        end
+        local lit = down or armed
+        b.frame.BackgroundColor3 = lit and P.onBg or P.bg
+        b.frame.BackgroundTransparency = lit and 0.15 or math.max(P.bgT, 0.35)
+        b.text.TextColor3 = lit and P.onC or P.label
+        b.text.Text = armed and "+ GROUP" or b.label
+        b.stroke.Color = P.stroke or P.label
+        b.stroke.Thickness = armed and 5 or (hover and 3 or 1.5)
+    end
+    local function styleAll()
+        for _, b in ipairs(buttons) do style(b) end
+    end
+    local function destroy()
+        if screen then screen:Destroy() end
+        screen, buttons, signature, config.varibz.aimBtnGui = nil, {}, "", nil
+        if next(fingers) then
+            table.clear(fingers)
+            changed()
+        end
+    end
+    local function build(list)
+        destroy()
+        screen = Instance.new("ScreenGui")
+        screen.Name = config.rngifynames.instname("aim_buttons")
+        screen.ResetOnSpawn = false
+        screen.DisplayOrder = 50
+        screen.Parent = (gethui and gethui()) or excusemesir.CoreGui
+        config.varibz.aimBtnGui = screen
+        for i, info in ipairs(list) do
+            local frame = Instance.new("Frame")
+            frame.Active = false
+            frame.AnchorPoint = Vector2.new(0.5, 0.5)
+            frame.BorderSizePixel = 0
+            frame.Parent = screen
+            local corner = Instance.new("UICorner")
+            corner.CornerRadius = UDim.new(1, 0)
+            corner.Parent = frame
+            local stroke = Instance.new("UIStroke")
+            stroke.Thickness = 1.5
+            stroke.Transparency = 0.2
+            stroke.Parent = frame
+            local text = Instance.new("TextLabel")
+            text.BackgroundTransparency = 1
+            text.Size = UDim2.fromScale(1, 1)
+            text.Font = Enum.Font.Code
+            text.Text = info.label
+            text.Parent = frame
+            buttons[i] = { key = info.key, members = info.members, label = info.label, lines = info.lines,
+                frame = frame, stroke = stroke, text = text,
+                default = UDim2.fromScale(0.74, 0.3 + (info.slot - 1) * 0.16) }
+        end
+    end
+    local function refresh()
+        local list, sig = {}, ""
+        local mobile = UIS.TouchEnabled and not (UIS.KeyboardEnabled and UIS.MouseEnabled)
+        if config.varibz.platform then mobile = config.varibz.platform == "mobile" end
+        if mobile and config.aimButtons ~= false then
+            local used = {}
+            local function add(key, members)
+                local set, names, slot = {}, {}, nil
+                for i, o in ipairs(order) do
+                    if members[o[1]] and wanted(o[1]) and not used[o[1]] then
+                        used[o[1]], set[o[1]] = true, true
+                        names[#names + 1] = o[2]
+                        slot = slot or i
+                    end
+                end
+                if not slot then return end
+                local label = table.concat(names, "\n")
+                list[#list + 1] = { key = key, members = set, label = label, lines = #names, slot = slot }
+                sig = sig .. key .. ":" .. label .. ";"
+            end
+            for _, g in ipairs(groups()) do
+                local members = {}
+                for name in g:gmatch("[^+]+") do members[name] = true end
+                add(g, members)
+            end
+            for _, o in ipairs(order) do add(o[1], { [o[1]] = true }) end
+        end
+        if #list == 0 then
+            if screen then destroy() end
+            return
+        end
+        if not screen or not screen.Parent or sig ~= signature then
+            build(list)
+            signature = sig
+        end
+        for input in pairs(fingers) do
+            if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+                fingers[input] = nil
+                changed()
+            end
+        end
+        local size = tonumber(config.aimButtonsSize) or 64
+        for _, b in ipairs(buttons) do
+            b.frame.Size = UDim2.fromOffset(size, size)
+            b.text.TextSize = math.max(math.floor(size / (4.5 + (b.lines or 1))), 7)
+            b.frame.Position = (config.aimButtonsPos or {})[b.key] or b.default
+            style(b)
+        end
+    end
+    config.varibz.aimBtnConns = {
+        UIS.InputBegan:Connect(function(input)
+            if input.UserInputType ~= Enum.UserInputType.Touch then return end
+            local p = Vector2.new(input.Position.X, input.Position.Y)
+            for _, b in ipairs(buttons) do
+                local half = b.frame.AbsoluteSize / 2
+                local center = b.frame.AbsolutePosition + half
+                if (p - center).Magnitude <= half.X then
+                    fingers[input] = b
+                    b.start, b.from, b.moved = p, center - screen.AbsolutePosition, false
+                    b.over, b.before = nil, (config.aimButtonsPos or {})[b.key]
+                    style(b)
+                    changed()
+                    break
+                end
+            end
+        end),
+        UIS.InputChanged:Connect(function(input)
+            local b = fingers[input]
+            if not (b and config.aimButtonsDrag and screen) then return end
+            local d = Vector2.new(input.Position.X, input.Position.Y) - b.start
+            if not b.moved and d.Magnitude < 18 then return end
+            b.moved = true
+            local at = (b.from + d) / screen.AbsoluteSize
+            config.aimButtonsPos = config.aimButtonsPos or {}
+            config.aimButtonsPos[b.key] = UDim2.fromScale(math.clamp(at.X, 0.02, 0.98), math.clamp(at.Y, 0.02, 0.98))
+            b.frame.Position = config.aimButtonsPos[b.key]
+            local over
+            local mine = b.frame.AbsolutePosition + b.frame.AbsoluteSize / 2
+            for _, other in ipairs(buttons) do
+                local theirs = other.frame.AbsolutePosition + other.frame.AbsoluteSize / 2
+                if other ~= b and (mine - theirs).Magnitude <= other.frame.AbsoluteSize.X / 2 then over = other end
+            end
+            if over ~= b.over then
+                b.over, b.overSince = over, os.clock()
+                styleAll()
+                if over then task.delay(ARM + 0.02, styleAll) end
+            end
+        end),
+        UIS.InputEnded:Connect(function(input)
+            local b = fingers[input]
+            if not b then return end
+            fingers[input] = nil
+            local over = b.over
+            b.over = nil
+            if over and config.aimButtonsDrag and os.clock() - b.overSince >= ARM
+                and input.UserInputState ~= Enum.UserInputState.Cancel then
+                config.aimButtonsPos[b.key] = b.before
+                local target = config.aimButtonsPos[over.key] or over.default
+                local key = merge(b.key, over.key)
+                config.aimButtonsPos[key] = target
+                changed()
+                refresh()
+                return
+            end
+            styleAll()
+            changed()
+        end),
+    }
+    local job = config.funcs.HB("aimButtons", 0.2, refresh)
+    function config.funcs.aimButtonsKill()
+        pcall(function() job:Disconnect() end)
+        for _, c in ipairs(config.varibz.aimBtnConns or {}) do c:Disconnect() end
+        destroy()
+    end
+end
+do
+    local UIS = excusemesir.UserInputService
+    local RS = excusemesir.RunService
+    local held, carry = {}, 0
+    for _, c in ipairs(config.varibz.recoilConns or {}) do c:Disconnect() end
+    if config.varibz.recoilKey then pcall(RS.UnbindFromRenderStep, RS, config.varibz.recoilKey) end
+    config.varibz.recoilKey = excusemesir.HttpService:GenerateGUID(false)
+    local function isFire(input, gpe)
+        local t = input.UserInputType
+        if input.KeyCode == Enum.KeyCode.ButtonR2 then return true end
+        if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then return false end
+        if not gpe then return true end
+        local pg = excusemesir.Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        if not pg then return false end
+        for _, g in ipairs(pg:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y)) do
+            if g:IsA("GuiButton") then return true end
+        end
+        return false
+    end
+    config.varibz.recoilConns = {
+        UIS.InputBegan:Connect(function(input, gpe)
+            if config.antiRecoil and isFire(input, gpe) then held[input] = true end
+        end),
+        UIS.InputEnded:Connect(function(input)
+            held[input] = nil
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then table.clear(held) end
+        end),
+    }
+    RS:BindToRenderStep(config.varibz.recoilKey, Enum.RenderPriority.Camera.Value + 3, function(dt)
+        if not config.antiRecoil then return end
+        local shooting = next(held) ~= nil or os.clock() - (config.varibz.tbotShot or 0) < 0.15
+        local cam = workspace.CurrentCamera
+        if not (shooting and cam) or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.antiRecoilRequireKey, "AntiRecoil")) then
+            carry = 0
+            return
+        end
+        local deg = (tonumber(config.recoilComp) or 0) * math.min(dt, 0.05)
+        if config.antiRecoilMethod == "MouseMoveRel" then
+            carry = carry + deg * cam.ViewportSize.Y / cam.FieldOfView
+            local px = math.floor(carry)
+            if px >= 1 then
+                carry = carry - px
+                config.Compat.mmr(0, px)
+            end
+        else
+            local down = CFrame.Angles(-math.rad(deg), 0, 0)
+            cam.CFrame = cam.CFrame * down
+            local sa = config.varibz.sa2cam
+            if sa and sa.old then sa.old = sa.old * down end
+        end
+    end)
+end
+
+do
+    local changed = {}
+    if config.varibz.aaGhostConn then config.varibz.aaGhostConn:Disconnect() end
+    config.varibz.aaGhostConn = excusemesir.RunService.Stepped:Connect(function()
+        local active = config.antiAimEnabled
+            and (config.antiAimAbovePlayer or config.antiAimBehindPlayer or config.antiAimOrbitEnabled)
+            and (config.isTeleported or (config.funcs.aaPlaced and config.funcs.aaPlaced()))
+        if active then
+            local char = excusemesir.Players.LocalPlayer.Character
+            if not char then return end
+            for _, p in ipairs(char:GetChildren()) do
+                if p:IsA("BasePart") and p.CanCollide then
+                    changed[p] = true
+                    p.CanCollide = false
+                end
+            end
+        elseif next(changed) then
+            for p in pairs(changed) do
+                if p.Parent then p.CanCollide = true end
+            end
+            table.clear(changed)
+        end
+    end)
+end
+
 function config.funcs.antiAimUpdate()
     if not config.antiAimEnabled then
         if config.isTeleported then
@@ -20984,28 +22640,21 @@ function config.funcs.antiAimUpdate()
             local targetPart = targetChar:FindFirstChild("Head") or targetChar:FindFirstChild("HumanoidRootPart")
             if targetPart and localPlayer.Character then
                 config.currentAntiAimTarget = closestEnemy
-                if not config.originalPosition then
-                    local localRoot = localPlayer.Character:FindFirstChild("HumanoidRootPart")
-                    if localRoot then
-                        config.originalPosition = localRoot.Position
-                    end
-                end
-                local tpos = targetPart.Position
+                local tpos = targetPart.Position + config.funcs.aaLead(targetPart)
                 local angle = tick() * (config.antiAimOrbitSpeed or 8)
                 local radius = config.antiAimOrbitRadius or 5
                 local height = config.antiAimOrbitHeight or 0
                 local offset = Vector3.new(math.cos(angle) * radius, height, math.sin(angle) * radius)
                 local newPos = tpos + offset
                 
-                newPos = Vector3.new(newPos.X, math.clamp(newPos.Y, -100, 100), newPos.Z)
                 local localRoot = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
                 if localRoot then
-                    localRoot.CFrame = CFrame.new(newPos, tpos)
+                    local look = Vector3.new(tpos.X, newPos.Y, tpos.Z)
+                    config.funcs.aaMove(localRoot, (look - newPos).Magnitude > 0.01 and CFrame.lookAt(newPos, look) or CFrame.new(newPos))
                 end
-                if camera and targetPart then
+                if camera and targetPart and config.antiAimSync ~= "PostSimulation" then
                     camera.CFrame = CFrame.lookAt(camera.CFrame.Position, targetPart.Position)
                 end
-                config.isTeleported = true
             end
         else
             if config.isTeleported then
@@ -21024,7 +22673,7 @@ function config.funcs.antiAimUpdate()
                 local targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
                 local localRoot = localPlayer.Character:FindFirstChild("HumanoidRootPart")
                 if targetRoot and localRoot then
-                    local distance = (localRoot.Position - targetRoot.Position).Magnitude
+                    local distance = (config.funcs.aaReal(localRoot).Position - targetRoot.Position).Magnitude
                     if distance < 200 then
                         teleportAboveTarget(closestEnemy)
                     end
@@ -21046,7 +22695,7 @@ function config.funcs.antiAimUpdate()
                 local targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
                 local localRoot = localPlayer.Character:FindFirstChild("HumanoidRootPart")
                 if targetRoot and localRoot then
-                    local distance = (localRoot.Position - targetRoot.Position).Magnitude
+                    local distance = (config.funcs.aaReal(localRoot).Position - targetRoot.Position).Magnitude
                     if distance < 200 then
                         teleportBehindTarget(closestEnemy)
                     end
@@ -21066,6 +22715,14 @@ function config.funcs.antiAimUpdate()
         for _, player in ipairs(config.funcs.plist()) do
             if player ~= localPlayer and config.funcs.plralive(player) and not config.isBlacklisted(player) then
                 local shouldCheck = true
+                if config.funcs.aaAuraOn() then
+                    local mine = localPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    local theirs = config.funcs.getTargetCharacter(player)
+                    theirs = theirs and theirs:FindFirstChild("HumanoidRootPart")
+                    if not (mine and theirs) or (config.funcs.aaReal(mine).Position - theirs.Position).Magnitude > (config.antiAimAuraRadius or 15) then
+                        continue
+                    end
+                end
                 if config.Priority.hasSeen(config.antiAimGetTarget) then
                     local tgtChar = config.funcs.getTargetCharacter(player)
                     if tgtChar then
@@ -21106,6 +22763,7 @@ function config.funcs.antiAimUpdate()
 end
 
 
+Gloader.lb(21109)
 function config.funcs.ApplyProximityPrompts()
     config.funcs.eachNearbySliced(function(obj)
         if obj:IsA("ProximityPrompt") then
@@ -21242,6 +22900,7 @@ function config.funcs.RestoreXray()
     end
     config.worldXrayOriginalValues = {}
 end
+Gloader.lb(21245)
 function config.funcs.FireInteractions()
     local fireTypes = config.worldFireType or {"TouchInterest"}
     if type(fireTypes) == "string" then
@@ -21366,6 +23025,7 @@ function config.funcs.StopLoopFire()
     end
 end
 
+Gloader.lb(21369)
 do
     local visualizer = Instance.new("Part") 
     visualizer.BrickColor = BrickColor.new(config.visualizer.color)
@@ -21491,6 +23151,7 @@ do
         if not mn then return handle.Size, Vector3.zero end
         return mx - mn, (mx + mn) / 2
     end
+    Gloader.lb(21494)
     local function onHit(hit, handle)
         if not config.reach.enabled then return end
         local hitCharacter = hit.Parent
@@ -21612,6 +23273,7 @@ do
             end
         end
     end
+    Gloader.lb(21615)
     if config.reach.renderConnection then
         pcall(function() config.reach.renderConnection:Disconnect() end)
     end
@@ -21626,7 +23288,6 @@ do
         end
         if config.visualizer.enabled then 
             visualizer.Parent = excusemesir.Workspace 
-            visualizer.Material = config.materials[config.visualizer.material] or Enum.Material.ForceField
             if config.reach.method then
                 local size, center = getScaledToolBounds(handle)
                 local cf = handle.CFrame * CFrame.new(center)
@@ -21652,6 +23313,7 @@ do
             end
             
             visualizer.Color = config.visualizer.color
+            config.funcs.vizMat(visualizer, config.visualizer.material, Enum.Material.ForceField, config.visualizer.color)
         else 
             visualizer.Parent = nil 
         end 
@@ -21721,6 +23383,14 @@ function config.funcs.restoreAllFaceDecals()
     for pl in pairs(config.varibz.hiddenFaces) do
         config.funcs.restoreFaceDecals(pl)
     end
+end
+function config.funcs.bodyOf(hit)
+    local m = hit and hit:FindFirstAncestorOfClass("Model")
+    while m do
+        if m:FindFirstChildOfClass("Humanoid") then return m end
+        m = m:FindFirstAncestorOfClass("Model")
+    end
+    return nil
 end
 function config.funcs.wallCheckRaw(targetPos, sourcePos, force)
     if not force and not config.SA2_Wallcheck then
@@ -21796,7 +23466,7 @@ function config.funcs.wallCheckRaw(targetPos, sourcePos, force)
     local skipLoose = config.funcs.wallSkipActive()
     local list, set = cache.list, cache.set
     local visible = true
-    for _ = 1, skipLoose and 6 or 1 do
+    for _ = 1, 8 do
         local result = config.funcs.raycat(sourcePos, dirU * distance, list, respect, "wall", cache.t)
         if not result then break end
         local hit = result.Instance
@@ -21808,6 +23478,11 @@ function config.funcs.wallCheckRaw(targetPos, sourcePos, force)
             w = w.Parent
         end
         if isTarget then break end
+        local body = config.funcs.bodyOf(hit)
+        if body then
+            list[#list + 1] = body
+            continue
+        end
         if skipLoose and config.funcs.wallSkipPart(hit) then
             cache.skip[hit] = true
             list[#list + 1] = hit
@@ -21818,6 +23493,7 @@ function config.funcs.wallCheckRaw(targetPos, sourcePos, force)
     end
     return visible
 end
+Gloader.lb(21821)
 do
     local floor, clock, random = math.floor, os.clock, math.random
     local store = {}
@@ -21970,6 +23646,7 @@ E.rigs = {
     },
 }
 
+Gloader.lb(21973)
 function E.rname()
     return config.rngifynames.instname("esp_rname")
 end
@@ -22095,6 +23772,7 @@ function E.catColor(cat)
     if cat == "Blacklisted" then return config.espblc end
     return config.espc
 end
+Gloader.lb(22098)
 function E.teamColorOf(t)
     local tm
     if t:IsA("Player") then
@@ -22285,6 +23963,7 @@ E.lineMT = {
         end
     end,
 }
+Gloader.lb(22288)
 function E.newFrameLine(b)
     local folder = E.lineFolder(b)
     if not folder then return nil end
@@ -22438,6 +24117,7 @@ local function high(targetPlayer)
     E.hlLast[targetPlayer] = color
     config.highlightData[targetPlayer] = highlight
 end
+Gloader.lb(22441)
 function config.funcs.removeHighlightESP(targetPlayer)
     if not targetPlayer then return end
     local h = config.highlightData[targetPlayer]
@@ -22472,6 +24152,7 @@ function config.funcs.removeLineESP(targetPlayer)
 end
 function E.computeLineFrom(vpX, vpY)
     local p = config.lineStartPosition
+    if p == nil or p == "Fov Center" then return config.getFovCenter(Vector2.new(vpX, vpY)) end
     if p == "Bottom" then return Vector2.new(vpX / 2, vpY) end
     if p == "Top" then return Vector2.new(vpX / 2, 0) end
     if p == "BottomLeft" then return Vector2.new(0, vpY) end
@@ -22502,7 +24183,7 @@ function E.coreParent()
     if E.cgParent ~= nil then return E.cgParent or nil end
     local p = nil
     pcall(function() if gethui then p = gethui() end end)
-    if not p then pcall(function() p = game:GetService("CoreGui") end) end
+    if not p then pcall(function() p = excusemesir.CoreGui end) end
     if p then
         local ok = pcall(function()
             local f = Instance.new("Folder")
@@ -22574,6 +24255,7 @@ E.cm.tracer = E.cm.tracer or "CoreGui"
 E.lineCfg = { skeleton = "espMethodSkeleton", tracer = "espMethodTracer" }
 E.dTextSize = 13
 
+Gloader.lb(22577)
 function E.backendOk(b)
     if b == "Drawing.New" then
         if config.Compat and config.Compat.locked("drawing") then return false end
@@ -22698,7 +24380,9 @@ function E.pVis(p, v)
         p.inst.Visible = v
     end
 end
+Gloader.lb(22701)
 function E.pPos(p, x, y)
+    if p.draw then x, y = x + (config.drawOffX or 0), y + (config.drawOffY or 0) end
     x = math.floor(x + 0.5)
     y = math.floor(y + 0.5)
     if p.draw and p.kind == "text" then
@@ -22707,6 +24391,8 @@ function E.pPos(p, x, y)
             local tb = p.inst.TextBounds
             if tb and tb.Y > 0 then bh = tb.Y end
         end
+        p.inst.Center = false
+        x = math.floor(x - #tostring(p.inst.Text) * E.dTextSize * 0.21 + 0.5)
         p.inst.Position = Vector2.new(x, y - 9 - bh / 2)
         return
     end
@@ -22922,6 +24608,7 @@ function E.updateESP(d, info, hum, cam, vpX, vpY, camPos, color, hpColor, tr)
         E.hideComp(d, "dot")
     end
 end
+Gloader.lb(22925)
 function E.hideLine(ld)
     if ld.visible then
         ld.visible = false
@@ -23038,8 +24725,10 @@ function E.updateSkel(sk, cam, color, bt)
             if retr then line.Transparency = 1 - (bt or 0) end
             local a, c = bones[b][1], bones[b][2]
             if sz[a] > 0 and sz[c] > 0 then
-                line.From = Vector2.new(sx[a], sy[a])
-                line.To = Vector2.new(sx[c], sy[c])
+                local off = E.lineB[line] and Vector2.zero
+                    or Vector2.new(config.drawOffX or 0, config.drawOffY or 0)
+                line.From = Vector2.new(sx[a], sy[a]) + off
+                line.To = Vector2.new(sx[c], sy[c]) + off
                 line.Visible = true
             else
                 line.Visible = false
@@ -23048,6 +24737,7 @@ function E.updateSkel(sk, cam, color, bt)
     end
     sk.shown = true
 end
+Gloader.lb(23051)
 function E.ensureChamsRoot()
     local r = E.chamsRoot
     if r and r.Parent then return r end
@@ -23107,7 +24797,8 @@ function E.ensureViewport()
     excusemesir.RunService:BindToRenderStep("GravelChamsVP", Enum.RenderPriority.Last.Value, function()
         local real = excusemesir.Workspace.CurrentCamera
         if not real then return end
-        cam.CFrame = real.CFrame
+        local sa = config.varibz.sa2cam
+        cam.CFrame = (sa and sa.old) or real.CFrame
         cam.FieldOfView = real.FieldOfView
         for _, cd in pairs(config.chamsData) do
             if cd.vp then
@@ -23203,6 +24894,7 @@ function E.makeChams(t)
     config.chamsData[t] = { folder = folder, entries = entries, char = char, color = color, tr = chTr, n = #char:GetChildren() }
 end
 
+Gloader.lb(23206)
 function E.syncChams(t)
     local char = config.funcs.getTargetCharacter(t)
     if not char then return end
@@ -23351,8 +25043,10 @@ function E.updateTarget(t, cam, vpX, vpY, camPos, lineFrom)
         if show then rv, ron = cam:WorldToViewportPoint(info.root.Position) end
         if show and ron and rv.Z > 0 then
             local line = ld.drawing
-            line.From = lineFrom
-            line.To = Vector2.new(rv.X, rv.Y)
+            local off = E.lineB[line] and Vector2.zero
+                or Vector2.new(config.drawOffX or 0, config.drawOffY or 0)
+            line.From = lineFrom + off
+            line.To = Vector2.new(rv.X, rv.Y) + off
             line.Thickness = config.lineThickness
             if ld.tr ~= bt then
                 ld.tr = bt
@@ -23382,6 +25076,7 @@ function E.updateTarget(t, cam, vpX, vpY, camPos, lineFrom)
 end
 
 E.lod = setmetatable({}, { __mode = "k" })
+Gloader.lb(23385)
 function E.lodDue(t, now, camPos, look, pscale)
     if not config.espLOD then return true end
     local char = config.funcs.getTargetCharacter(t)
@@ -23395,7 +25090,7 @@ function E.lodDue(t, now, camPos, look, pscale)
     local hz = math.huge
     local dist = (root.Position - camPos).Magnitude
     for _, tier in ipairs(config.espLODTiers) do
-        if dist <= tier[1] then hz = tier[2] break end
+        if dist <= tier[1] then hz = math.max((config.esphertz or 100) * tier[2], 1) break end
     end
     if now - s.at >= pscale / hz or config.funcs.isPlayerBeingTargeted(t) or s.look:Dot(look) < 0.99996 then
         s.at, s.look = now, look
@@ -23444,7 +25139,12 @@ function E.start()
     end
     E.acc = 1e9
     E.conn = excusemesir.RunService.RenderStepped:Connect(config.funcs.profWrap("espRender", function(dt)
+        local sa = config.varibz.sa2cam
+        local c = sa and sa.old and excusemesir.Workspace.CurrentCamera
+        local snapped = c and c.CFrame
+        if c then c.CFrame = sa.old end
         local ok, err = pcall(E.step, dt)
+        if c then c.CFrame = snapped end
         if not ok and err ~= E.lastErr then
             E.lastErr = err
             config.funcs.Gerror("ESP", "loop: " .. tostring(err))
@@ -23503,6 +25203,7 @@ function E.setChams(v)
     config.prefChamsESP = v and true or false
     E.refresh()
 end
+Gloader.lb(23506)
 function updateESPColors()
     local ring = config.aimbotFOVRing
     if ring and ring.RingStroke and config.aimbotEnabled then
@@ -23735,6 +25436,7 @@ config.offArrow.refresh = function()
     end
 end
 
+Gloader.lb(23738)
 function config.funcs.toggleHighlightESP(enabled)
     config.prefHighlightESP = enabled
     config.highlightesp = enabled and config.espMasterEnabled or false
@@ -23780,6 +25482,61 @@ function config.funcs.chooseBodyPartInstance(target)
     config._selectedPartForTarget[target] = pname
     return part, pname
 end
+function config.funcs.userCheckSize(part, size, radius)
+    local char = localPlayer.Character
+    local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
+    if not root then return size end
+    local p = part.CFrame:PointToObjectSpace(root.Position)
+    local gap = math.max(math.abs(p.X), math.abs(p.Y), math.abs(p.Z)) - (radius or 0)
+    return math.max(math.min(size, gap * 2), math.min(size, 1))
+end
+function config.funcs.faceSize(part, size)
+    local cam = excusemesir.Workspace.CurrentCamera
+    if not cam then return Vector3.new(size, size, size) end
+    local c = part.CFrame:PointToObjectSpace(cam.CFrame.Position)
+    local x, y, z = math.abs(c.X), math.abs(c.Y), math.abs(c.Z)
+    local thin = math.min(size, 4)
+    if x >= y and x >= z then return Vector3.new(thin, size, size) end
+    if y >= z then return Vector3.new(size, thin, size) end
+    return Vector3.new(size, size, thin)
+end
+do
+    if config.varibz.hbLodConn then config.varibz.hbLodConn:Disconnect() end
+    config.varibz.hbLodConn = excusemesir.RunService.Heartbeat:Connect(function()
+        if not (config.hitboxEnabled and config.hitboxUserCheck) then return end
+        local char = localPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        local now = os.clock()
+        local fastest = 1 / math.clamp(tonumber(config.hitboxLodRate) or 60, 5, 120)
+        for target, data in pairs(config.hitboxExpandedParts) do
+            local part = data.part
+            if data.expanded and part and part.Parent and now >= (data.lodAt or 0) then
+                local gap = (part.Position - root.Position).Magnitude - (data.targetSize and data.targetSize.X or 0) / 2
+                local wait = gap < 15 and fastest or gap < 60 and math.max(fastest, 0.1) or 0.35
+                data.lodAt = now + wait
+                pcall(config.funcs.hbEnforce, target, data)
+                if config.hitboxVisualizer.enabled then pcall(config.funcs.updateproxyhb, target) end
+            end
+        end
+    end)
+end
+
+do
+    local meshScale = setmetatable({}, { __mode = "k" })
+    function config.funcs.fitMesh(part, baseSize)
+        local mesh = part and part:FindFirstChildOfClass("SpecialMesh")
+        if not mesh then return end
+        if baseSize then
+            meshScale[mesh] = meshScale[mesh] or mesh.Scale
+            mesh.Scale = meshScale[mesh] * (part.Size / baseSize)
+        elseif meshScale[mesh] then
+            mesh.Scale = meshScale[mesh]
+            meshScale[mesh] = nil
+        end
+    end
+end
+
 function config.funcs.applySizeToPart(targetPlayer, targetDiameter, chosenPart)
     local char = config.funcs.getTargetCharacter(targetPlayer)
     if not char or targetPlayer == localPlayer then return end
@@ -23793,6 +25550,15 @@ function config.funcs.applySizeToPart(targetPlayer, targetDiameter, chosenPart)
     end
 
     if not part or not part.Parent then return end
+    local last = config.originalSizes[targetPlayer]
+    if last and last.partName ~= part.Name then
+        local old = char:FindFirstChild(last.partName)
+        if old then
+            old.Size = last.size
+            config.funcs.fitMesh(old)
+        end
+        config.originalSizes[targetPlayer] = nil
+    end
     if not config.originalSizes[targetPlayer] then
         config.originalSizes[targetPlayer] = {
             partName = part.Name,
@@ -23816,26 +25582,11 @@ function config.funcs.applySizeToPart(targetPlayer, targetDiameter, chosenPart)
         targetDiameter
     )
 
-    if config.scaleToScreen then
-        local localChar = localPlayer.Character
-        if localChar then
-            local localRoot = localChar:FindFirstChild("HumanoidRootPart") or localChar:FindFirstChild("Head")
-            if localRoot then
-                local targetPartPos = part.Position
-                local localPos = localRoot.Position
-                local distance = (targetPartPos - localPos).Magnitude
-                local viewportSize = camera.ViewportSize
-                local fov = camera.FieldOfView
-                local safeDistance = math.max(config.stsdistance, 0.1)
-                local effectiveDistance = math.max(distance - safeDistance, 0.1)
-                local screenCoverSize = (effectiveDistance * math.tan(math.rad(fov / 2))) * 2
-                expansionSize = Vector3.new(
-                    math.max(screenCoverSize, targetDiameter),
-                    math.max(screenCoverSize, targetDiameter),
-                    math.max(screenCoverSize, targetDiameter)
-                )
-            end
-        end
+    if config.SA2_UserCheck then
+        local d = config.funcs.userCheckSize(part, targetDiameter, config.SA2_UserRadius)
+        expansionSize = Vector3.new(d, d, d)
+    else
+        expansionSize = config.funcs.faceSize(part, targetDiameter)
     end
     local useExpanded = true
     local chance = math.clamp(tonumber(config.SA2_HitChance) or 100, 0, 100)
@@ -23870,6 +25621,8 @@ function config.funcs.applySizeToPart(targetPlayer, targetDiameter, chosenPart)
             or math.abs(cur.Z - targetSize.Z) > math.max(0.001, targetSize.Z * tol) then
             part.Size = targetSize
         end
+        local base = config.originalSizes[targetPlayer]
+        if base and base.partName == part.Name then config.funcs.fitMesh(part, base.size) end
         local wantTrans = config.hbtrans or 0.5
         if part.Transparency ~= wantTrans then part.Transparency = wantTrans end
         if part.CanCollide then part.CanCollide = false end
@@ -23884,6 +25637,7 @@ function config.funcs.applySizeToPart(targetPlayer, targetDiameter, chosenPart)
         config.funcs.restoreFaceDecals(targetPlayer)
     end
 end
+Gloader.lb(23887)
 function config.funcs.restorePartForPlayer(targetPlayer)
     if not targetPlayer or targetPlayer == localPlayer then return end
     config.funcs.restoreFaceDecals(targetPlayer)
@@ -23902,6 +25656,7 @@ function config.funcs.restorePartForPlayer(targetPlayer)
 
         if part and part.Parent then
             part.Size = original.size
+            config.funcs.fitMesh(part)
             if part.Name == "HumanoidRootPart" then
                 part.Transparency = 1
                 part.Massless = false
@@ -23956,7 +25711,7 @@ local function proxyhb(targetPlayer, part)
     )
     proxyPart.Size = proxySize
     
-    proxyPart.Material = config.materials[config.hitboxVisualizer.material] or Enum.Material.Neon
+    config.funcs.vizMat(proxyPart, config.hitboxVisualizer.material, Enum.Material.Neon, config.hitboxVisualizer.color or Color3.fromRGB(255, 0, 0))
     if config.hitboxVisualizer.shape == "Sphere" then
         proxyPart.Shape = Enum.PartType.Ball
     else
@@ -23989,6 +25744,10 @@ function config.funcs.hbEnforce(player, data)
     local want, trans
     if data.expanded then
         want, trans = data.targetSize, 1
+        if config.hitboxUserCheck and want then
+            local d = config.funcs.userCheckSize(part, want.X, config.hitboxUserRadius)
+            want = Vector3.new(d, d, d)
+        end
     else
         want, trans = data.originalSize, data.origTrans or 0
     end
@@ -24021,12 +25780,13 @@ function config.funcs.updateproxyhb(targetPlayer)
         if not proxyPart then return end
     end
     local hitboxSize = config.hitboxSize or 10
+    if config.hitboxUserCheck and data.expanded then hitboxSize = part.Size.X end
     local gap = config.hitboxVisualizer.gap or 0.4
     local s = math.max(hitboxSize - gap, 0.1)
     proxyPart.Size = Vector3.new(s, s, s)
     proxyPart.Transparency = config.hitboxVisualizer.transparency or 0.5
     proxyPart.Color = config.hitboxVisualizer.color or Color3.fromRGB(255, 0, 0)
-    proxyPart.Material = config.materials[config.hitboxVisualizer.material] or Enum.Material.Neon
+    config.funcs.vizMat(proxyPart, config.hitboxVisualizer.material, Enum.Material.Neon, config.hitboxVisualizer.color or Color3.fromRGB(255, 0, 0))
     if config.hitboxVisualizer.shape == "Sphere" then
         proxyPart.Shape = Enum.PartType.Ball
     else
@@ -24034,6 +25794,7 @@ function config.funcs.updateproxyhb(targetPlayer)
     end
 end
 
+Gloader.lb(24037)
 function config.funcs.expandhb(targetPlayer, size)
     if not targetPlayer then return end
     if targetPlayer == localPlayer then return end
@@ -24194,6 +25955,7 @@ local function updateHitboxes()
     end
 end
 
+Gloader.lb(24197)
 function config.funcs.targethb(player)
     if not player or player == localPlayer then return false end  
     if config.isBlacklisted(player) then return false end
@@ -24320,6 +26082,7 @@ function config.funcs.updateeveryproxyeva()
     end
 end
 
+Gloader.lb(24323)
 function config.funcs.applyhb()
     if not config.hitboxEnabled then
         local keys = {}
@@ -24445,6 +26208,7 @@ local function shouldTargetAimbot(target)
 
     return config.funcs.matchesTeamTarget(target)
 end
+Gloader.lb(24448)
 local aimbotWallStore, aimbotWallPrune = {}, 0
 local function aimbotWallCheck(targetPos, sourcePos)
     if not config.aimbotWallCheck then return true end
@@ -24462,8 +26226,15 @@ local function aimbotWallCheck(targetPos, sourcePos)
     local rayDirection = (targetPos - sourcePos)
     local abFilter = config.varibz.aimbotdump.filter
     if not abFilter then abFilter = {}; config.varibz.aimbotdump.filter = abFilter end
+    table.clear(abFilter)
     abFilter[1] = localPlayer and localPlayer.Character or nil
-    local result = config.funcs.filteredCast(sourcePos, rayDirection.Unit, distance, abFilter, "aimbot")
+    local result
+    for _ = 1, 8 do
+        result = config.funcs.filteredCast(sourcePos, rayDirection.Unit, distance, abFilter, "aimbot")
+        local body = result and config.funcs.bodyOf(result.Instance)
+        if not body then break end
+        abFilter[#abFilter + 1] = body
+    end
     local visible = true
     if result then
         local hitInstance = result.Instance
@@ -24510,7 +26281,7 @@ local function predictthatposagain(targetPart)
 
     local predTime = tonumber(config.aimbotPrediction) or 0
     if predTime <= 0 then
-        return targetPart.Position
+        return config.funcs.dropComp(targetPart.Position, config.aimbotBulletSpeed)
     end
 
     local ok, vel = pcall(function() return targetPart.Velocity end)
@@ -24520,7 +26291,7 @@ local function predictthatposagain(targetPart)
     local maxPredict = 0.5
     local clampedTime = math.clamp(predTime, 0, maxPredict)
 
-    return targetPart.Position + (vel * clampedTime)
+    return config.funcs.dropComp(targetPart.Position + (vel * clampedTime), config.aimbotBulletSpeed)
 end
 
 config.aimAtFovPoint = function(cam, targetPos, pixel)
@@ -24541,7 +26312,7 @@ config.aimAtFovPoint = function(cam, targetPos, pixel)
 end
 
 function config.funcs.aimbotUpdate()
-    if not config.aimbotEnabled or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.aimbotRequireKey)) then
+    if not config.aimbotEnabled or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.aimbotRequireKey, "Aimbot")) then
         if config.aimbotCurrentTarget then
             config.aimbotCurrentTarget = nil
             updateESPColors()
@@ -24673,12 +26444,13 @@ function config.funcs.aimbotUpdate()
     end
 end
 
+Gloader.lb(24676)
 function config.funcs.aimApply(dt)
     local st = config.varibz.aimState
     if not st then return end
     local part = st.part
     if not config.aimbotEnabled or not part or not part.Parent
-        or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.aimbotRequireKey)) then
+        or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.aimbotRequireKey, "Aimbot")) then
         config.varibz.aimState = nil
         return
     end
@@ -24732,14 +26504,6 @@ function config.funcs.aimApply(dt)
     if method == "MouseMoveRel" then
         local deltaCFrame = currentCFrame:ToObjectSpace(targetCFrame)
         config.Compat.mmr(deltaCFrame.X, deltaCFrame.Y)
-    elseif method == "MouseMove" then
-        camera.CFrame = targetCFrame
-        if not offsetAim then
-            local screenPos = camera:WorldToViewportPoint(targetPosition)
-            if screenPos.Z > 0 then
-                config.Compat.mmr(screenPos.X - center.X, screenPos.Y - center.Y)
-            end
-        end
     else
         camera.CFrame = targetCFrame
     end
@@ -24793,6 +26557,7 @@ function config.funcs.aimbotfov()
     return config.aimbotFOVRing
 end
 
+Gloader.lb(24796)
 function config.funcs.applyAimbotFovTrans()
     local r = config.aimbotFOVRing
     if r and r.RingStroke then
@@ -24923,16 +26688,17 @@ local function smthsmth(charToInclude)
     return config.varibz.tbotdump.cacheigl
 end
 
+Gloader.lb(24926)
 local function triggerBotUpdate()
     if not config.tbot.enabled then return end
-    if config.funcs.aimBlocked and config.funcs.aimBlocked(config.tbot.requireKey) then
+    if config.funcs.aimBlocked and config.funcs.aimBlocked(config.tbot.requireKey, "TriggerBot") then
         config.tbotcurrenttarget = nil
         config.tbotTargetted = false
         config.varibz.tbotSeen = nil
         if config.tbotPressed then
             config.tbotPressed = false
             pcall(function()
-                excusemesir.VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+                config.funcs.mouseButton(false)
             end)
         end
         local ring = config.tbot.fovCircle
@@ -24963,7 +26729,7 @@ local function triggerBotUpdate()
             config.tbotPressed = false
             local VirtualInputManager = excusemesir.VirtualInputManager
             pcall(function()
-                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+                config.funcs.mouseButton(false)
             end)
         end
         if config.tbot.fovCircle and config.tbot.fovCircle.RingStroke then
@@ -25067,7 +26833,7 @@ local function triggerBotUpdate()
             config.tbotPressed = false
             local VirtualInputManager = excusemesir.VirtualInputManager
             pcall(function()
-                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+                config.funcs.mouseButton(false)
             end)
         end
         if config.tbot.fovCircle and config.tbot.fovCircle.RingStroke then
@@ -25104,7 +26870,7 @@ local function triggerBotUpdate()
             if config.tbotPressed then
                 config.tbotPressed = false
                 pcall(function()
-                    excusemesir.VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+                    config.funcs.mouseButton(false)
                 end)
             end
             return
@@ -25119,7 +26885,7 @@ local function triggerBotUpdate()
             config.tbotPressed = false
             local VirtualInputManager = excusemesir.VirtualInputManager
             pcall(function()
-                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+                config.funcs.mouseButton(false)
             end)
         end
         if config.tbot.fovCircle and config.tbot.fovCircle.RingStroke then
@@ -25136,18 +26902,20 @@ local function triggerBotUpdate()
     end
     if bestPart then
         local VirtualInputManager = excusemesir.VirtualInputManager
+        config.varibz.tbotShot = os.clock()
         if config.tbot.pressDown then
             if not config.tbotPressed then
                 config.tbotPressed = true
-                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+                config.funcs.mouseButton(true)
             end
         else
-            VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+            config.funcs.mouseButton(true)
             task.wait(config.tbot.delay or 0.1)
-            VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+            config.funcs.mouseButton(false)
         end
     end
 end
+Gloader.lb(25151)
 function config.funcs.triggerBotStep()
     if config.varibz.tbotBusy then return end
     local camera = excusemesir.Workspace.CurrentCamera
@@ -25239,7 +27007,7 @@ function config.funcs.toggleTriggerBot(state)
         if config.tbotPressed then
             config.tbotPressed = false
             local VirtualInputManager = excusemesir.VirtualInputManager
-            VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+            config.funcs.mouseButton(false)
         end
         if config.tbot.fovCircle and config.tbot.fovCircle.ScreenGui then
             config.tbot.fovCircle.ScreenGui:Destroy()
@@ -25287,6 +27055,7 @@ function config.funcs.spinbotUpdate()
     end
 end
 
+Gloader.lb(25290)
 local function bhopUpdate()
     if not config.bhop.enabled then return end
     
@@ -25455,6 +27224,7 @@ excusemesir.Players.LocalPlayer.Character.ChildAdded:Connect(function(child)
     end
 end)
 end
+Gloader.lb(25458)
 function __JRDRYCbfHxk9()
     if not config.TextHooker or type(config.TextHooker) ~= "table" then return end
     if next(config.TextHooker) == nil then return end
@@ -25614,6 +27384,7 @@ function __JRDRYCbfHxk9()
     end)
 end
 --bgupdater
+Gloader.lb(25617)
 local function burgerking(deltaTime)
     if not config.varibz.patcher then
         return
@@ -25774,7 +27545,7 @@ config.funcs.yesh = function()
     local zone = Instance.new("Frame")
     zone.Name = config.rngifynames.instname("stick_zone")
     zone.BackgroundTransparency = 1
-    zone.Active = true
+    zone.Active = false 
     zone.ZIndex = 6
     zone.Parent = root
     local ring, ringStroke = makeCircle("Ring", root, StickIdle.Fill, StickIdle.Stroke, COLORS.Ring)
@@ -25851,9 +27622,10 @@ config.funcs.yesh = function()
         local size = root.AbsoluteSize
         local scale = math.min(size.X, size.Y) <= 500 and SmallScale or 1
         local pad = 40 * scale
-        ringSize = 170 * scale
-        thumbSize = 68 * scale
-        jumpSize = 90 * scale
+        local stick = math.clamp(tonumber(config.MobileStickScale) or 100, 50, 200) / 100
+        ringSize = 170 * scale * stick
+        thumbSize = 68 * scale * stick
+        jumpSize = 90 * scale * math.clamp(tonumber(config.MobileJumpScale) or 100, 50, 200) / 100
         maxRadius = (ringSize - thumbSize) / 2
         home = Vector2.new(pad + ringSize / 2, size.Y - pad - ringSize / 2)
         ring.Size = UDim2.fromOffset(ringSize, ringSize)
@@ -25908,9 +27680,10 @@ config.funcs.yesh = function()
         end
         setStickActive(false)
     end
-    zone.InputBegan:Connect(function(input)
-        if config.MobileDrag then return end
-        if input.UserInputType ~= Enum.UserInputType.Touch or moveTouch then return end
+    local function grabStick(input)
+        if not (config.MobileControls and gui.Enabled) or config.MobileDrag or moveTouch then return false end
+        local p, at, size = input.Position, zone.AbsolutePosition, zone.AbsoluteSize
+        if p.X < at.X or p.X > at.X + size.X or p.Y < at.Y or p.Y > at.Y + size.Y then return false end
         moveTouch = input
         local pos = toRoot(input.Position)
         local center, o = home, home
@@ -25931,7 +27704,18 @@ config.funcs.yesh = function()
         ring.Position = UDim2.fromOffset(center.X, center.Y)
         setStickActive(true)
         updateStick(pos)
-    end)
+        return true
+    end
+    local CAS = excusemesir.ContextActionService
+    pcall(function() CAS:UnbindAction("Gravel_Stick") end)
+    CAS:BindActionAtPriority("Gravel_Stick", function(_, state, input)
+        if state == Enum.UserInputState.Begin then
+            if grabStick(input) then return Enum.ContextActionResult.Sink end
+        elseif input == moveTouch then
+            return Enum.ContextActionResult.Sink
+        end
+        return Enum.ContextActionResult.Pass
+    end, false, Enum.ContextActionPriority.High.Value - 1, Enum.UserInputType.Touch)
     local function setJumpPressed(pressed)
         jumpHeld = pressed
         local s = pressed and JumpPressed or JumpIdle
@@ -26035,6 +27819,7 @@ config.funcs.yesh = function()
         end
     end
 end
+Gloader.lb(26038)
 local function Panic(silent)
     if config.varibz.panicBusy then return end
     config.varibz.panicBusy = true
@@ -26263,7 +28048,7 @@ function config.funcs.CreateQT()
                 toggleOn()
                 if name == "SilentAim" then
                     config.SA2_Enabled = config.funcs.sa2CanRun()
-                    pcall(config.funcs.sa2CFrameCam)
+                    pcall(config.funcs.sa2TaskSheduler)
                 elseif name == "Aimbot" then
                     config.funcs.handleAimbotToggle(true)
                 elseif name == "AutoFarm" then
@@ -26289,7 +28074,7 @@ function config.funcs.CreateQT()
                 toggleOff()
                 if name == "SilentAim" then
                     config.SA2_Enabled = false
-                    pcall(config.funcs.sa2CFrameCam)
+                    pcall(config.funcs.sa2TaskSheduler)
                     for pl, _ in pairs(config.activeApplied) do
                         config.funcs.restorePartForPlayer(pl)
                     end
@@ -26617,6 +28402,7 @@ function config.funcs.CreateQT()
     end
 end
 
+Gloader.lb(26620)
 function config.funcs.KillQT()
     if gui and gui.mobileGui and gui.mobileGui.SnapshotPositions then
         pcall(gui.mobileGui.SnapshotPositions)
@@ -26693,7 +28479,7 @@ function config.funcs.onRenderStep()
         camera = excusemesir.Workspace.CurrentCamera
         if not camera then return end
     end
-    if not config.funcs.hbOn() or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.SA2_RequireKey)) then
+    if not config.funcs.hbOn() or (config.funcs.aimBlocked and config.funcs.aimBlocked(config.SA2_RequireKey, "SilentAim")) then
         if config.currentTarget ~= nil then
             config.currentTarget = nil
             updateESPColors()
@@ -26885,73 +28671,15 @@ function config.funcs.onRenderStep()
         local worldFull = worldHalf * 2
         return math.max(0.01, worldFull)
     end
+    local function fillPx(entry)
+        local ring = config.SA2_FovRadius or 0
+        if config.SA2_ThreeSixtyMode or ring <= 0 then ring = camera.ViewportSize.Y / 2 end
+        return ring + math.min(entry.screenDist or 0, ring)
+    end
     if best and config.funcs.plralive(best.player) then
-        local diameter = calculateDiameter(best.worldDist, sizePx, camera)
-        diameter = math.max(0.01, diameter)
-        local localChar = localPlayer.Character
-        local targetChar = config.funcs.getTargetCharacter(best.player)
-        local distance = math.huge
-        if localChar and targetChar then
-            local localRoot = localChar:FindFirstChild("HumanoidRootPart") or localChar:FindFirstChild("Head")
-            local targetRoot = targetChar:FindFirstChild("HumanoidRootPart") or targetChar:FindFirstChild("Head")
-
-            if localRoot and targetRoot then
-                distance = (localRoot.Position - targetRoot.Position).Magnitude
-            end
-        end
-
-        local studz = 5 
-        if distance <= studz then
-            diameter = math.max(0.05, math.min(0.1, diameter))
-        else
-            local pixelRadius = nil
-            do
-                local rightWorld = camera.CFrame.RightVector
-                local worldHalf = diameter / 2
-                local basePos = best.part.Position
-                local sp, onScreenSample = camera:WorldToViewportPoint(basePos + rightWorld * worldHalf)
-                if not onScreenSample then
-                    sp, onScreenSample = camera:WorldToViewportPoint(basePos - rightWorld * worldHalf)
-                end
-                if onScreenSample then
-                    local dx, dy = sp.X - best.screenPos.X, sp.Y - best.screenPos.Y
-                    local d = math.sqrt(dx * dx + dy * dy)
-                    if d > 0 then pixelRadius = d end
-                end
-            end
-            if pixelRadius and pixelRadius > 0 then
-                local scale = best.screenDist / pixelRadius
-                scale = math.clamp(scale, 1 / config.maxExpansion, config.maxExpansion)
-                diameter = math.max(0.01, diameter * scale)
-            end
-        end
-
-        diameter = math.max(0.01, diameter)
-        
-        local currentSize = config.targethbSizes[best.player]
-        local targetSize = diameter
-        
-        if currentSize then
-            local lerpAlpha = math.clamp(2, 0.01, 1)
-            local newSize = currentSize.X + (targetSize - currentSize.X) * lerpAlpha
-            diameter = math.max(0.01, newSize)
-        end
-        
-        if best.screenDist <= 1 then
-            if not config.centerLocked[best.player] then
-                config.centerLocked[best.player] = true
-                config.funcs.applySizeToPart(best.player, diameter, best.part)
-            else
-                local prevSize = config.targethbSizes[best.player]
-                if prevSize then
-                    diameter = prevSize.X
-                end
-                config.funcs.applySizeToPart(best.player, diameter, best.part)
-            end
-        else
-            config.centerLocked[best.player] = nil
-            config.funcs.applySizeToPart(best.player, diameter, best.part)
-        end
+        local diameter = math.min(calculateDiameter(best.worldDist, fillPx(best), camera), 2048)
+        config.centerLocked[best.player] = nil
+        config.funcs.applySizeToPart(best.player, diameter, best.part)
 
         if best.part and best.part.Name == "Head" and best.player ~= localPlayer then
             config.funcs.hideFaceDecals(best.player)
@@ -26963,13 +28691,13 @@ function config.funcs.onRenderStep()
     if config.Priority.hasSeen(config.silentGetTarget) then
         for _, target in ipairs(config.targetSeenTargets or {}) do
             if target.player ~= (best and best.player) and config.funcs.plralive(target.player) then
-                local diameter = calculateDiameter(target.worldDist, sizePx, camera)
-                diameter = math.max(0.01, diameter)
+                local diameter = math.min(calculateDiameter(target.worldDist, fillPx(target), camera), 2048)
                 config.funcs.applySizeToPart(target.player, diameter, target.part)
             end
         end
     end
 end
+Gloader.lb(26973)
 do
     local M = 2147483647
     local frag = {
@@ -27102,6 +28830,7 @@ function config.funcs.cleanplrdata(targetPlayer)
         updateESPColors()
     end
 end
+Gloader.lb(27105)
 function config.funcs.setupPlayerListeners(pl)
     if pl == localPlayer then return end
     if config.playerConnections[pl] then
@@ -27442,6 +29171,7 @@ function __A6rfRsmQ5A02()
     }
 end
 
+Gloader.lb(27445)
 local function profolio(target)
     if not target then return nil end
     if typeof(target) == "Instance" and target:IsA("Player") then
@@ -27759,6 +29489,7 @@ function __zQ2B5fuKbfOU()
 
     return ui
 end
+Gloader.lb(27762)
 function config.funcs.enablethecoolindicator(state)
     config.indicator.enabled = state
     if state and config.indicator.alwaysVisible and gui.indicator then
@@ -27881,6 +29612,7 @@ function config.Gradow.authortext.transition(targetText, duration)
     end)
 end
 
+Gloader.lb(27884)
 function config.Gradow.authortext.start()
     local at = config.Gradow.authortext
     task.spawn(function()
@@ -28006,6 +29738,7 @@ config.state.Window = WindUI:CreateWindow({
         ButtonsType = "Default"
     }
 })
+Gloader.lb(28009)
 do
     local mono = {reg = setmetatable({}, {__mode = "k"})}
     config.Gradow.mono = mono
@@ -28036,8 +29769,25 @@ do
         return bg, border, theme
     end
     mono.keepBlack = Color3.fromRGB(0, 0, 1)
+    local LIGHT_GREEN, FPS_GREEN = config.Gradow.uicolor.lightGreen, Color3.fromHex("#00ff88")
+    local function themeAccent()
+        local theme = WindUI.Theme
+        if not theme or theme.Name == "Dark" then return nil end
+        for _, key in ipairs({ "Primary", "Button", "Accent", "Toggle", "Outline" }) do
+            local c = asColor(theme[key])
+            if c then
+                local h, sat, v = c:ToHSV()
+                if sat > 0.25 and v > 0.2 then return Color3.fromHSV(h, math.min(sat, 0.5), 0.93) end
+            end
+        end
+        return Color3.fromRGB(205, 205, 205)
+    end
     function mono.map(c)
-        if typeof(c) ~= "Color3" or not active() or c == mono.keepBlack then return c end
+        if typeof(c) ~= "Color3" or c == mono.keepBlack then return c end
+        if not active() then
+            if c == LIGHT_GREEN or c == FPS_GREEN then return themeAccent() or c end
+            return c
+        end
         local h, s, v = c:ToHSV()
         if v < 0.15 then return Color3.fromRGB(255, 255, 255) end
         if s < 0.15 then return c end
@@ -28128,6 +29878,7 @@ do
             return tag
         end
     end
+    Gloader.lb(28131)
     local origSetTheme = WindUI.SetTheme
     if type(origSetTheme) == "function" then
         WindUI.SetTheme = function(self, ...)
@@ -28277,6 +30028,7 @@ function config.funcs.rng6()
         end
     }
 end
+Gloader.lb(28280)
 function config.funcs.rng4()
     if not config.varibz.rng4 then
         config.varibz.rng4 = {
@@ -28626,7 +30378,7 @@ function config.funcs.killFpsOverlay()
     o.gui:Destroy()
 end
 function config.funcs.showFpsOverlay()
-    local RunService, Stats = excusemesir.RunService, game:GetService("Stats")
+    local RunService, Stats = excusemesir.RunService, excusemesir.Stats
     local screen = Instance.new("ScreenGui")
     screen.Name = config.rngifynames.instname("fps_overlay")
     screen.ResetOnSpawn = false
@@ -28663,7 +30415,7 @@ function config.funcs.showFpsOverlay()
     text.TextXAlignment = Enum.TextXAlignment.Left
     text.Text = "^_^/"
 
-    local UIS = game:GetService("UserInputService")
+    local UIS = excusemesir.UserInputService
     local drag, from, start
     main.InputBegan:Connect(function(i)
         if drag or i.UserInputState ~= Enum.UserInputState.Begin then return end
@@ -28821,6 +30573,7 @@ if sewagetag then
 end
     return rng4.tag
 end
+Gloader.lb(28824)
 function config.funcs.rng7()
     if config.varibz.openbtnconnection then
         pcall(function() config.varibz.openbtnconnection:Disconnect() end)
@@ -29006,6 +30759,7 @@ function config.Gradow.titlecycle.start()
     end)
 end
 config.Gradow.titlecycle.start()
+Gloader.lb(29009)
 do
     local UIS = excusemesir.UserInputService
     local RS = excusemesir.RunService
@@ -29210,8 +30964,8 @@ config.lazyTabsState.run = function(entry, sync)
                             math.max(tonumber(config.loaderBuildPerFrame) or 48, 1)
                     end
                     local s = math.max(config.lazyTabsState.scale * config.perf.loadScale(), 0.12)
-                    return math.max((tonumber(config.loaderNormalBudgetMs) or 10) / 1000 * s, 0.001),
-                        math.max(math.floor((tonumber(config.loaderNormalPerFrame) or 40) * s + 0.5), 2)
+                    return math.max((tonumber(config.loaderSliceMs) or 6) / 1000 * s, 0.001),
+                        math.max(math.floor((tonumber(config.loaderSliceItems) or 16) * s + 0.5), 2)
                 end
                 local gs = config.perf.loadScale()
                 return math.max((tonumber(config.prewarmBudgetMs) or 6) / 1000 * gs, 0.0005),
@@ -29780,6 +31534,212 @@ config.varibz.sec = {
     extras = config.state.Window:Section({ Title = "Extras" }),
 }
 
+function config.funcs.eelSlap(el)
+    local FRAMES, PER, COLS, FW, FH = 94, 12, 3, 320, 240
+    local SHEETS = math.ceil(FRAMES / PER)
+    local URL = "https://raw.githubusercontent.com/hm5650/HBSS" .. getgenv().nameeeitttttohhhhhhmahhhhhgahhhhhh_ .. "/refs/heads/main/assets/imgs/eelslap_atlas%d.jpg"
+    local DIR = "Gravel_Saves/assets/imgs"
+    local gca = getcustomasset or getsynasset
+    local UIS = excusemesir.UserInputService
+    local RunService = excusemesir.RunService
+
+    local main = el.ElementFrame or (el.ParagraphFrame and el.ParagraphFrame.UIElements and el.ParagraphFrame.UIElements.Main)
+    if typeof(main) ~= "Instance" then return end
+    local column = main
+    for _, d in ipairs(main:GetDescendants()) do
+        if d:IsA("TextLabel") and d.Text == "Eel Slap" then column = d.Parent break end
+    end
+
+    local height = 200
+    local holder = Instance.new("TextButton")
+    holder.Name = config.rngifynames.instname("eel_slap")
+    holder.Text = ""
+    holder.AutoButtonColor = false
+    holder.BackgroundColor3 = Color3.new(0, 0, 0)
+    holder.BorderSizePixel = 0
+    holder.ClipsDescendants = true
+    holder.LayoutOrder = 100
+    holder.Size = UDim2.new(1, 0, 0, height)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = holder
+    local limit = Instance.new("UISizeConstraint")
+    limit.MaxSize = Vector2.new(480, math.huge)
+    limit.Parent = holder
+
+    local status = Instance.new("TextLabel")
+    status.BackgroundTransparency = 1
+    status.Size = UDim2.fromScale(1, 1)
+    status.Font = Enum.Font.Code
+    status.TextSize = 14
+    status.TextColor3 = Color3.new(1, 1, 1)
+    status.ZIndex = 5
+    status.Text = "tap to load the eel"
+    status.Parent = holder
+    holder.Parent = column
+
+    local function fit()
+        local abs = holder.AbsoluteSize
+        if abs.X <= 0 or abs.Y <= 0 then return end
+        local scale = abs.Y / height
+        local want = math.floor(abs.X / scale * FH / FW + 0.5)
+        if math.abs(want - height) > 1 then
+            height = want
+            holder.Size = UDim2.new(1, 0, 0, height)
+        end
+    end
+    local conns = { holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit) }
+    task.defer(fit)
+
+    local sheets, ready, loading, load = {}, false, false, nil
+    local pos, vel, target = 0, 0, 0
+    local held, stepConn, shownSheet = nil, nil, nil
+    local locked = {}
+
+    local function show()
+        if not ready then return end
+        local f = math.clamp(math.floor(pos + 0.5), 0, FRAMES - 1)
+        local s = math.floor(f / PER) + 1
+        local k = f % PER
+        sheets[s].ImageRectOffset = Vector2.new((k % COLS) * FW, math.floor(k / COLS) * FH)
+        if s ~= shownSheet then
+            sheets[s].ImageTransparency = 0
+            if shownSheet then sheets[shownSheet].ImageTransparency = 1 end
+            shownSheet = s
+        end
+    end
+
+    local function stop()
+        if stepConn then stepConn:Disconnect() stepConn = nil end
+    end
+
+    local function step(dt)
+        dt = math.min(dt, 1 / 30)
+        if held then
+            vel = vel + ((target - pos) * 220 - vel * 30) * dt
+        else
+            vel = vel * math.exp(-3 * dt)
+        end
+        pos = pos + vel * dt
+        if pos < 0 then pos, vel = 0, 0 end
+        if pos > FRAMES - 1 then pos, vel = FRAMES - 1, 0 end
+        show()
+        if not held and math.abs(vel) < 1 then vel = 0 stop() end
+    end
+
+    local function aim(x)
+        local w = holder.AbsoluteSize.X
+        if w <= 0 then return end
+        target = (1 - math.clamp((x - holder.AbsolutePosition.X) / w, 0, 1)) * (FRAMES - 1)
+    end
+
+    local function release()
+        held = nil
+        for frame, was in pairs(locked) do
+            pcall(function() frame.ScrollingEnabled = was end)
+        end
+        table.clear(locked)
+    end
+
+    conns[#conns + 1] = holder.InputBegan:Connect(function(input)
+        local t = input.UserInputType
+        if held or (t ~= Enum.UserInputType.Touch and t ~= Enum.UserInputType.MouseButton1) then return end
+        if not ready then
+            if not loading then loading = true load() end
+            return
+        end
+        held = input
+        local a = holder.Parent
+        while a do
+            if a:IsA("ScrollingFrame") then
+                locked[a] = a.ScrollingEnabled
+                a.ScrollingEnabled = false
+            end
+            a = a.Parent
+        end
+        aim(input.Position.X)
+        if not stepConn then stepConn = RunService.RenderStepped:Connect(step) end
+    end)
+    conns[#conns + 1] = UIS.InputChanged:Connect(function(input)
+        if not held then return end
+        if input == held or (held.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
+            aim(input.Position.X)
+        end
+    end)
+    conns[#conns + 1] = UIS.InputEnded:Connect(function(input)
+        if held and (input == held or input.UserInputType == Enum.UserInputType.MouseButton1) then release() end
+    end)
+    holder.Destroying:Connect(function()
+        release()
+        stop()
+        for _, c in ipairs(conns) do c:Disconnect() end
+    end)
+
+    load = function() config.funcs.task_("eelSlapLoad", function()
+        if not (writefile and isfile and isfolder and makefolder and gca) then
+            status.Text = "your executor can't load images :("
+            return
+        end
+        for _, folder in ipairs({ "Gravel_Saves", "Gravel_Saves/assets", DIR }) do
+            if not isfolder(folder) then makefolder(folder) end
+        end
+        for i = #sheets + 1, SHEETS do
+            status.Text = "loading eel... " .. i .. "/" .. SHEETS
+            local function kindOf(data)
+                if type(data) ~= "string" then return nil end
+                if data:sub(1, 4) == "\137PNG" then return "png" end
+                if data:sub(1, 2) == "\255\216" then return "jpg" end
+                return nil
+            end
+            local stem, path = DIR .. "/eelslap_atlas" .. i, nil
+            for _, ext in ipairs({ "png", "jpg" }) do
+                if not path and isfile(stem .. "." .. ext) then
+                    local ok, data = pcall(readfile, stem .. "." .. ext)
+                    if ok and kindOf(data) == ext then path = stem .. "." .. ext end
+                end
+            end
+            if not path then
+                local jpg = string.format(URL, i)
+                for _, url in ipairs({ jpg, (jpg:gsub("%.jpg$", ".png")), (jpg:gsub("HBSS_C", "HBSS")) }) do
+                    local ok, body = pcall(function() return game:HttpGet(url) end)
+                    local kind = ok and kindOf(body)
+                    if kind then
+                        path = stem .. "." .. kind
+                        writefile(path, body)
+                        break
+                    end
+                    warn("[Gravel eel] " .. url .. (ok and " isn't an image: " .. tostring(body):sub(1, 40) or " failed: " .. tostring(body)))
+                end
+            end
+            if not path then
+                status.Text = "eel download failed (sheet " .. i .. "), tap to retry"
+                loading = false
+                return
+            end
+            local ok, id = pcall(gca, path)
+            if not ok or not id or id == "" then
+                status.Text = "eel image failed to load, tap to retry"
+                pcall(delfile, path)
+                loading = false
+                return
+            end
+            if not holder.Parent then return end
+            local img = Instance.new("ImageLabel")
+            img.BackgroundTransparency = 1
+            img.Size = UDim2.fromScale(1, 1)
+            img.Image = id
+            img.ImageRectSize = Vector2.new(FW, FH)
+            img.ImageTransparency = 0.999
+            img.Parent = holder
+            sheets[i] = img
+            task.wait()
+        end
+        ready = true
+        status.Visible = false
+        show()
+    end) end
+end
+
 --Home Tab
 local HomeTab = config.varibz.sec.gravel:Tab({
     Title = "Home",
@@ -29792,7 +31752,7 @@ lazyTab(HomeTab, "Home", function()
     local build = config.varibz.build
     if not build then
         local okb, gb = pcall(function() return getgenv().__gcc_build end)
-        build = (okb and gb) or {48, 48}
+        build = (okb and gb) or {"51.0", "51.0"}
         config.varibz.build = build
         pcall(function() getgenv().__gcc_build = nil end)
     end
@@ -29817,8 +31777,23 @@ lazyTab(HomeTab, "Home", function()
         Monospace = true,
         MonospaceSize = 12,
     })
+    local eelEl = HomeTab:Paragraph({
+        Title = "Eel Slap",
+        Desc = "if you know eelslap.com you'll 101% know dis",
+    })
+    pcall(config.funcs.eelSlap, eelEl)
+    HomeTab:Toggle({
+        Title = "◆ Keep Monitor",
+        Desc = "the monitor stays after loading and gets replaced when you break it :>",
+        Value = config.keepMonitor or false,
+        Bind = function() return config.keepMonitor end,
+        Callback = function(v)
+            config.keepMonitor = v
+            if v then Gloader.spawnMonitor() end
+        end
+    })
     HomeTab:Space()
-    HomeTab:Section({ Title = "Version", TextSize = 24 })
+    HomeTab:Section({ Title = "Version [Major.Minor]", TextSize = 24 })
     HomeTab:Paragraph({
         Title = "You're on: " .. (testing and "Testing" or "Release"),
         Desc = "Build " .. tostring(testing and build[2] or build[1]),
@@ -29953,6 +31928,77 @@ local SandCC = loadstring(game:HttpGet("https://raw.githubusercontent.com/hm5650
         Icon = "image",
         Callback = function()
             config.funcs.openTabGuide("gallery", "art by gpssickle")
+        end
+    })
+    HomeTab:Space()
+    HomeTab:Paragraph({
+    Title = "pls ignore",
+    Desc = "random shi nobody asked for >:]",
+    Color = config.Gradow.uicolor.lightGreen
+})
+
+    HomeTab:Button({
+        Title = "badapple (pls ignore)",
+        Desc = "alt+f4",
+        Callback = function()
+              loadstring(getgist_(getgenv().HttpUrlz_.ewitsabadapple))()
+        end
+    })
+
+    HomeTab:Button({
+        Title = "bringparts (pls ignore)",
+        Desc = "WHO FLUNGED ME1!!11!1 D:",
+        Callback = function()
+              loadstring(getgist_(getgenv().HttpUrlz_.tpuabasically))()
+        end
+    })
+
+    HomeTab:Button({
+        Title = "Brick.cc (pls ignore)",
+        Desc = "I has da powa of unanchored (brick would no longer be updated :c)",
+        Callback = function()
+              loadstring(getgist_(getgenv().HttpUrlz_.imbricked))()
+        end
+    })
+
+    HomeTab:Button({
+        Title = "🍪 (pls ignore)",
+        Desc = "wowzerz iz dats a cookie?!",
+        Callback = function()
+            WindUI:Notify({
+                Title = "wowo SOosoo yummy :3",
+                Content = "$10",
+                Icon = "shovel",
+                Duration = 1
+            })
+        end
+    })
+
+    HomeTab:Button({
+        Title = "invistool (pls ignore)",
+        Desc = "why do u need ts\njust use FakNet gng ;_;",
+        Callback = function()
+           config.funcs.ineedinvistool()
+            WindUI:Notify({
+                Title = "I'm hiding :3",
+                Content = "wouldn't call a script without an invistool",
+                Icon = "shovel",
+                Duration = 1
+            })
+        end
+    })
+
+    HomeTab:Button({
+        Title = "iwanttobanishthisspecificplayer (pls ignore)",
+        Desc = "'iwanttobanishthisspecificplayer' sick gui name for a fling script right??",
+        Callback = function()
+           loadstring(getgist_(getgenv().HttpUrlz_.wflingguiname))()
+            WindUI:Notify({
+                Title = "insane gui name",
+                Content = "right???",
+                Icon = "shovel",
+                Duration = 1
+            })
         end
     })
     HomeTab:Space()
@@ -30398,7 +32444,7 @@ lazyTab(MainTab, "Main", function()
     })
     
 MainTab:Slider({
-    Title = "Startup Hook Delay",
+    Title = "◆ Startup Hook Delay",
     Desc = "a delay 4 uhhhh startup hooking :o",
     IsTextbox = true,
     Step = 1,
@@ -30412,7 +32458,7 @@ MainTab:Slider({
     end
 })
 MainTab:Toggle({
-    Title = "Client AntiKick",
+    Title = "◇⚠ Client AntiKick",
     Desc = "go away evil localspirit",
     Locked = config.Compat.locked("antikick"),
     LockedTitle = config.Compat.why("antikick"),
@@ -30448,7 +32494,7 @@ end)
         Color = config.Gradow.uicolor.lightGreen
     })
 getgenv().blablablahblahblahhblahblahhGraaaaaaaaaaaaaaaaaaaaaaaveel_.TeamTargetDropdown = MainTab:Dropdown({
-    Title = "TeamTarget",
+    Title = "◇ TeamTarget",
     Desc = "what team?? o.o",
     Values = {"Enemies", "Teams", "All", "Specific Team"},
     Value = config.funcs.teamSelList(),
@@ -30500,7 +32546,7 @@ local function updateTeamList()
 end
 
 local teamDropdown = MainTab:Dropdown({
-    Title = "↳ Target Specific Teams",
+    Title = "↳◇ Target Specific Teams",
     Desc = "what team specifically?? o.0",
     Values = updateTeamList(),
     Value = config.targetedTeams or {},
@@ -30544,7 +32590,7 @@ config.uiAutoRefresh("teamListLoop", 6, 45, function()
 end)
 
     MainTab:Dropdown({
-        Title = "TargetType",
+        Title = "◇ TargetType",
         Desc = "model type shi",
         Values = {"Players", "NPCs"},
         Value = config.funcs.targetTypeList(config.masterTarget or "Players"),
@@ -30558,7 +32604,7 @@ end)
     })
     
     MainTab:Dropdown({
-        Title = "GetTarget",
+        Title = "◇ GetTarget",
         Desc = "uhhhhh priority shi",
         Values = table.clone(config.Priority.Modes),
         Value = config.Priority.toList(config.masterGetTarget),
@@ -30575,7 +32621,7 @@ end)
     })
     
     MainTab:Slider({
-        Title = "↳ Targetseen Switch Rate",
+        Title = "↳◇ Targetseen Switch Rate",
         Desc = "switcharoo delays :p",
         IsTextbox = true,
         Step = 0.1,
@@ -30651,7 +32697,7 @@ local function refreshBlacklistDropdown(force)
     return true
 end
 blacklistDropdown = MainTab:Dropdown({
-    Title = "Target Blacklist",
+    Title = "❖ Target Blacklist",
     Desc = "make me ignore that guy and the other guy",
     Values = getBlacklistCandidates(),
     Value = {},
@@ -30678,7 +32724,7 @@ config.uiAutoRefresh("blacklistListLoop", 2, 10, function()
     return refreshBlacklistDropdown()
 end)
 MainTab:Toggle({
-    Title = "Ignore Friends",
+    Title = "◇ Ignore Friends",
     Desc = "if your teaming with your enemies... ig bro",
     Value = config.ignoreFriends,
     Bind = function() return config.ignoreFriends end,
@@ -30694,7 +32740,7 @@ MainTab:Toggle({
     end
 })
 MainTab:Toggle({
-    Title = "Ignore Teammates",
+    Title = "◇ Ignore Teammates",
     Desc = "uhhh ig I'll ignore your uhhh ''coordinated'' teammates",
     Value = config.ignoreTeammates,
     Bind = function() return config.ignoreTeammates end,
@@ -30715,7 +32761,7 @@ excusemesir.Players.PlayerRemoving:Connect(function(pl)
 end)
     
     MainTab:Toggle({
-        Title = "Ignore Forcefield",
+        Title = "◇ Ignore Forcefield",
         Desc = "i hate blue bubble",
         Value = config.ignoreForcefield ~= false,
         Bind = function() return config.ignoreForcefield end,
@@ -30725,7 +32771,7 @@ end)
         end
     })
     MainTab:Toggle({
-        Title = "Ignore Translucent",
+        Title = "◇ Ignore Translucent",
         Desc = "I hate dat ghost guy",
         Value = config.ignoreTranslucent or false,
         Bind = function() return config.ignoreTranslucent end,
@@ -30735,7 +32781,7 @@ end)
         end
     })
     MainTab:Slider({
-        Title = "↳ Transparency Cap",
+        Title = "↳◇ Transparency Cap",
         Desc = "how ghostly they need to be so\ni dont hate em :v",
         IsTextbox = true,
         Step = 0.05,
@@ -30750,7 +32796,7 @@ end)
         end
     })
     MainTab:Toggle({
-        Title = "Ignore Dead",
+        Title = "◇ Ignore Dead",
         Desc = "I hate dat uhhhhhhhhh corpse",
         Value = config.ignoreDead ~= false,
         Bind = function() return config.ignoreDead end,
@@ -30760,7 +32806,7 @@ end)
         end
     })
     MainTab:Dropdown({
-        Title = "↳ Death Scoper",
+        Title = "↳◇ Death Scoper",
         Desc = "wat counts ''ded''",
         Values = { "Health", "Dead State", "Death Flags", "Corpse Folders", "Broken Joints" },
         Value = config.deathScoperList or { "Health", "Dead State", "Death Flags", "Corpse Folders", "Broken Joints" },
@@ -30777,7 +32823,7 @@ end)
         Color = config.Gradow.uicolor.lightGreen
     })
     MainTab:Toggle({
-        Title = "Ignore No-Collision",
+        Title = "◇ Ignore No-Collision",
         Desc = "is a wall that has backrooms physics... hmmm",
         Value = config.wallFilter.noCollision == true,
         Bind = function() return config.wallFilter.noCollision end,
@@ -30787,7 +32833,7 @@ end)
         end
     })
     MainTab:Toggle({
-        Title = "Ignore Unanchored",
+        Title = "◇ Ignore Unanchored",
         Desc = "should I like... ignore debris?..",
         Value = config.wallFilter.unanchored == true,
         Bind = function() return config.wallFilter.unanchored end,
@@ -30797,7 +32843,7 @@ end)
         end
     })
     MainTab:Toggle({
-        Title = "Ignore Thin",
+        Title = "◇ Ignore Thin",
         Desc = "are paper thin walls... are even walls? :o",
         Value = config.wallFilter.thin == true,
         Bind = function() return config.wallFilter.thin end,
@@ -30807,7 +32853,7 @@ end)
         end
     })
     MainTab:Slider({
-        Title = "↳ Thickness Cap",
+        Title = "↳◇ Thickness Cap",
         Desc = "how *THICK* are deez n-... walls",
         IsTextbox = true,
         Step = 0.1,
@@ -30828,7 +32874,7 @@ end)
         end
         table.sort(matNames)
         MainTab:Dropdown({
-            Title = "Ignore Material",
+            Title = "◇ Ignore Material",
             Desc = "is this glass... a wall???",
             Values = matNames,
             Value = {},
@@ -30848,7 +32894,7 @@ end)
         Color = config.Gradow.uicolor.lightGreen
     })
 config.varibz.fovModeDropdown = MainTab:Dropdown({
-    Title = "Fov Mode",
+    Title = "◇ Fov Mode",
     Desc = "if u want every fov thingamajigs to move :p",
     Values = {"Fixed", "Cursor", "Touch"},
     Value = config.fovMode or "Fixed",
@@ -30860,7 +32906,7 @@ config.varibz.fovModeDropdown = MainTab:Dropdown({
 })
 
 MainTab:Toggle({
-    Title = "↳ Touch Cursor",
+    Title = "↳◇ Touch Cursor",
     Desc = "available 4 touch mode.. the fov follows ur finger like a cursor and wouldn't interfere with other GUIs :p",
     Value = config.touchCursor == true,
     Callback = function(v)
@@ -30869,7 +32915,7 @@ MainTab:Toggle({
 })
 
 MainTab:Toggle({
-    Title = "↳ Block Other Interactions",
+    Title = "↳◇ Block Other Interactions",
     Desc = "available 4 touch mode.. basically let's you interact stuff in the game without it consuming your touchys :T",
     Value = config.fovBlockInteractions ~= false,
     Callback = function(v)
@@ -30878,7 +32924,7 @@ MainTab:Toggle({
 })
 
 MainTab:Slider({
-    Title = "↳ Fov X-axis",
+    Title = "↳◇ Fov X-axis",
     Desc = "moves every fov left/right",
     IsTextbox = true,
     Step = 1,
@@ -30894,7 +32940,7 @@ MainTab:Slider({
 })
 
 MainTab:Slider({
-    Title = "↳ Fov Y-axis",
+    Title = "↳◇ Fov Y-axis",
     Desc = "moves every fov up/down",
     IsTextbox = true,
     Step = 1,
@@ -30910,7 +32956,7 @@ MainTab:Slider({
 })
 
 MainTab:Slider({
-    Title = "↳ Calculation Rate",
+    Title = "↳◇ Calculation Rate",
     Desc = "calculate the stacked fov... might sway when the slider is low :p",
     IsTextbox = true,
     Step = 0.05,
@@ -30939,7 +32985,7 @@ MainTab:Slider({
         Color = config.Gradow.uicolor.lightGreen
     })
 MainTab:Toggle({
-    Title = "Keybinds",
+    Title = "◆ Keybinds",
     Desc = "could be useful?? who knows",
     Value = config.KeybindsEnabled ~= false,
     Bind = function() return config.KeybindsEnabled end,
@@ -30962,7 +33008,7 @@ MainTab:Toggle({
         Color = config.Gradow.uicolor.lightGreen
     })
 MainTab:Keybind({
-    Title = "Panic",
+    Title = "◆ Panic",
     Desc = "Disables every feature at once",
     Value = config.Keybinds.panic or "End",
     Bind = function() return config.Keybinds.panic end,
@@ -30972,7 +33018,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "Aim Bind",
+    Title = "◆ Aim Bind",
     Desc = "hold it 4 features with 'Require AimKey' :p\n\nworks even if the Keybinds are disabled c:",
     Value = config.Keybinds.aimkey or "MouseRight",
     Bind = function() return config.Keybinds.aimkey end,
@@ -30982,7 +33028,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "Silent Aim",
+    Title = "◆ Silent Aim",
     Desc = "Toggle Silent Aim",
     Value = config.Keybinds.silentaim or "R",
     Bind = function() return config.Keybinds.silentaim end,
@@ -30992,7 +33038,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "Aimbot",
+    Title = "◆ Aimbot",
     Desc = "Toggle Aimbot",
     Value = config.Keybinds.aimbot or "Q",
     Bind = function() return config.Keybinds.aimbot end,
@@ -31001,7 +33047,7 @@ MainTab:Keybind({
     end
 })
 MainTab:Keybind({
-    Title = "Auto Farm Key",
+    Title = "◆ Auto Farm Key",
     Desc = "Toggle Auto Farm",
     Value = config.Keybinds.autofarm or "F",
     Bind = function() return config.Keybinds.autofarm end,
@@ -31010,7 +33056,7 @@ MainTab:Keybind({
     end
 })
 MainTab:Keybind({
-    Title = "Anti Aim",
+    Title = "◆ Anti Aim",
     Desc = "Toggle Anti Aim",
     Value = config.Keybinds.antiaim or "L",
     Bind = function() return config.Keybinds.antiaim end,
@@ -31020,7 +33066,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "FakNet",
+    Title = "◆ FakNet",
     Desc = "Toggle FakNet",
     Value = config.Keybinds.faknet or "J",
     Bind = function() return config.Keybinds.faknet end,
@@ -31030,7 +33076,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "TriggerBot",
+    Title = "◆ TriggerBot",
     Desc = "Toggle TriggerBot",
     Value = config.Keybinds.triggerbot or "X",
     Bind = function() return config.Keybinds.triggerbot end,
@@ -31040,7 +33086,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "BHop",
+    Title = "◆ BHop",
     Desc = "Toggle Bunny Hop",
     Value = config.Keybinds.bhop or "V",
     Bind = function() return config.Keybinds.bhop end,
@@ -31050,7 +33096,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "Freecam",
+    Title = "◆ Freecam",
     Desc = "Toggle Freecam",
     Value = config.Keybinds.freecam or "P",
     Bind = function() return config.Keybinds.freecam end,
@@ -31060,7 +33106,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "Hitbox",
+    Title = "◆ Hitbox",
     Desc = "Toggle Hitbox Expansion",
     Value = config.Keybinds.hitbox or "G",
     Bind = function() return config.Keybinds.hitbox end,
@@ -31070,7 +33116,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "ESP",
+    Title = "◆ ESP",
     Desc = "Toggle ESP",
     Value = config.Keybinds.esp or "Z",
     Bind = function() return config.Keybinds.esp end,
@@ -31080,7 +33126,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "Client",
+    Title = "◆ Client",
     Desc = "Toggle Client Features",
     Value = config.Keybinds.client or "N",
     Bind = function() return config.Keybinds.client end,
@@ -31090,7 +33136,7 @@ MainTab:Keybind({
 })
 
 MainTab:Keybind({
-    Title = "GunMods",
+    Title = "◆ GunMods",
     Desc = "Toggle Gun Modifications",
     Value = config.Keybinds.gunmods or "K",
     Bind = function() return config.Keybinds.gunmods end,
@@ -31147,7 +33193,7 @@ local function rtToggle(title, desc, key)
     return el
 end
 RuntimeTab:Dropdown({
-    Title = "Runtime Profile",
+    Title = "◆ Runtime Profile",
     Desc = "Automatic: Gravel picks the levels, budgets and loading speed itself :p (default)\n\nManual: you tune everything below :3 ... or just pick both :1",
     Values = { "Automatic", "Manual" },
     Multi = true,
@@ -31172,7 +33218,7 @@ RuntimeTab:Dropdown({
 })
 
 RuntimeTab:Toggle({
-    Title = "Perf Monitor",
+    Title = "◆ Perf Monitor",
     Desc = "auto cuts work when fps drops or spikes :p",
     Value = config.perfEnabled ~= false,
     Callback = function(v)
@@ -31181,7 +33227,7 @@ RuntimeTab:Toggle({
 })
 
 RuntimeTab:Slider({
-    Title = "↳ Perf Target FPS",
+    Title = "↳◆ Perf Target FPS",
     Desc = "below this fps the monitor starts reducing work!1!",
     IsTextbox = true,
     Step = 5,
@@ -31197,7 +33243,7 @@ RuntimeTab:Slider({
 })
 
 RuntimeTab:Toggle({
-    Title = "↳ Perf Uses CPU Metrics",
+    Title = "↳◆ Perf Uses CPU Metrics",
     Desc = "reads real cpu frame times (render + heartbeat) not just fps, so gpu/fps-cap/device limits dont fool it :3",
     Value = config.perfCpu ~= false,
     Bind = function() return config.perfCpu end,
@@ -31207,7 +33253,7 @@ RuntimeTab:Toggle({
 })
 
 RuntimeTab:Toggle({
-    Title = "Spike Detector",
+    Title = "◆ Spike Detector",
     Desc = "counts lag spikes and cpu spikes :o",
     Value = config.perfSpikeWatch ~= false,
     Bind = function() return config.perfSpikeWatch end,
@@ -31217,7 +33263,7 @@ RuntimeTab:Toggle({
 })
 
 RuntimeTab:Toggle({
-    Title = "↳ Spike Notifications",
+    Title = "↳◆ Spike Notifications",
     Desc = "tells ya when a spike happens (max once per 5s)",
     Value = config.perfSpikeNotify == true,
     Bind = function() return config.perfSpikeNotify end,
@@ -31239,7 +33285,7 @@ do
 end
 
 RuntimeTab:Toggle({
-    Title = "↳ Adjust Feats",
+    Title = "↳◆ Adjust Feats",
     Desc = "lets da monitor also slow down stuff",
     Value = config.perfAdjustFeats == true,
     Bind = function() return config.perfAdjustFeats end,
@@ -31250,7 +33296,7 @@ RuntimeTab:Toggle({
 })
 
 RuntimeTab:Toggle({
-    Title = "↳ Tune Internals",
+    Title = "↳◆ Tune Internals",
     Desc = "also lets da monitor slow gravels own stuff ig",
     Value = config.perfTuneInternals ~= false,
     Bind = function() return config.perfTuneInternals end,
@@ -31260,7 +33306,7 @@ RuntimeTab:Toggle({
 })
 
 RuntimeTab:Toggle({
-    Title = "↳ Game Tracing",
+    Title = "↳◆ Game Tracing",
     Desc = "measures how heavy this game is and saves the best performance profile for it :3",
     Value = config.perfTrace ~= false,
     Bind = function() return config.perfTrace end,
@@ -31285,7 +33331,7 @@ do
         end
     })
     RuntimeTab:Slider({
-        Title = "↳ Max Games Remembered",
+        Title = "↳◆ Max Games Remembered",
         Desc = "how many games Game Tracing keeps in memory :p\n0 = inf",
         IsTextbox = true,
         Step = 1,
@@ -31334,7 +33380,7 @@ do
 end
 
 RuntimeTab:Toggle({
-    Title = "↳ Perf Memory",
+    Title = "↳◆ Perf Memory",
     Desc = "remembers which load levels didn't hold fps so the monitor stops bouncing up and down :p",
     Value = config.perfMemory ~= false,
     Bind = function() return config.perfMemory end,
@@ -31344,7 +33390,7 @@ RuntimeTab:Toggle({
 })
 
 RuntimeTab:Toggle({
-    Title = "↳ Loading Listens To FPS",
+    Title = "↳◆ Loading Listens To FPS",
     Desc = "tab building slows down when fps drops and speeds back up when it recovers :3",
     Value = config.loadGov ~= false,
     Bind = function() return config.loadGov end,
@@ -31360,7 +33406,7 @@ RuntimeTab:Toggle({
         Color = config.Gradow.uicolor.lightGreen
     })
     rt.defaults.gndRadius, rt.defaults.gndInterval, rt.defaults.gndKeepWarm = 1000, 2, 20
-    rtSlider("GetDescendants Radii",
+    rtSlider("◆ GetDescendants Radii",
         "how far da scanner looks around ya :3\nalso caps players + Target Range sliders\n\nAutomatic: shrinks and grows by itself when fps changes :p\nManual/Both: locked in 'til ya pick Manual (or touch it in Both)",
         "gndRadius", 250, 5000, 50, nil, function(value)
             config.varibz._allTargetsMemo = nil
@@ -31368,10 +33414,10 @@ RuntimeTab:Toggle({
                 if sl and sl.SetMax then pcall(sl.SetMax, sl, value) end
             end
         end)
-    rtSlider("↳ GetDescendants Interval",
+    rtSlider("↳◆ GetDescendants Interval",
         "how often da scanner re-sorts stuff\nAutomatic: slows down by itself when fps drops :p",
         "gndInterval", 0.25, 10, 0.25)
-    rtSlider("↳ GetDescendants Keep Warm",
+    rtSlider("↳◆ GetDescendants Keep Warm",
         "seconds the scanner stays built\nafter its last use :v",
         "gndKeepWarm", 3, 120, 1)
     
@@ -31381,7 +33427,7 @@ RuntimeTab:Toggle({
         Color = config.Gradow.uicolor.lightGreen
     })
     RuntimeTab:Toggle({
-        Title = "Updaters",
+        Title = "◆ Updaters",
         Desc = "Stops other Updaters when disabled Increases performance\nCause features to not work D:",
         Value = config.varibz.patcher ~= false,
         Bind = function() return config.varibz.patcher end,
@@ -31391,7 +33437,7 @@ RuntimeTab:Toggle({
     })
 
     RuntimeTab:Slider({
-        Title = "↳ Updaters speed",
+        Title = "↳◆ Updaters speed",
         Desc = "Increase performance when increased costs Accuracy & shi",
         IsTextbox = true,
         Step = 0.05,
@@ -31405,7 +33451,7 @@ RuntimeTab:Toggle({
         end
     })
     RuntimeTab:Slider({
-        Title = "↳ Hitbox Updater Speed",
+        Title = "↳◆ Hitbox Updater Speed",
         Desc = "hmmmmmmmmm Hitbox redkkkamwmwn9264?#?!@/199\n\nsorry I fell asleep on keyboord",
         IsTextbox = true,
         Step = 0.05,
@@ -31419,7 +33465,7 @@ RuntimeTab:Toggle({
         end
     })
     RuntimeTab:Slider({
-        Title = "↳ Paragraph Refresh Rate",
+        Title = "↳◆ Paragraph Refresh Rate",
         Desc = "how often the live stats/lists gets sum refreshments :o",
         IsTextbox = true,
         Step = 0.05,
@@ -31439,7 +33485,7 @@ RuntimeTab:Toggle({
         Color = config.Gradow.uicolor.lightGreen
     })
     RuntimeTab:Toggle({
-        Title = "Cache Cleaners",
+        Title = "◆ Cache Cleaners",
         Desc = "toggle da dust brusher",
         Value = config.varibz.lowpatcher ~= false,
         Bind = function() return config.varibz.lowpatcher end,
@@ -31449,7 +33495,7 @@ RuntimeTab:Toggle({
     })
 
     RuntimeTab:Slider({
-        Title = "↳ Clean Cache Every",
+        Title = "↳◆ Clean Cache Every",
         Desc = "dust brusher seconds",
         IsTextbox = true,
         Step = 0.5,
@@ -31463,7 +33509,7 @@ RuntimeTab:Toggle({
         end
     })
     RuntimeTab:Dropdown({
-        Title = "↳ Clean What",
+        Title = "↳◆ Clean What",
         Desc = "which caches get brushed",
         Values = { "Targets", "Friends", "Aim Caches", "Lists & Walls", "Dead Entries" },
         Value = config.varibz.cleanerScope or {},
@@ -31474,7 +33520,7 @@ RuntimeTab:Toggle({
         end
     })
     RuntimeTab:Slider({
-        Title = "↳ Clean At Memory",
+        Title = "↳◆ Clean At Memory",
         Desc = "MB, 0 = off",
         IsTextbox = true,
         Step = 10,
@@ -31488,7 +33534,7 @@ RuntimeTab:Toggle({
         end
     })
     RuntimeTab:Slider({
-        Title = "↳ GC Goal",
+        Title = "↳◆ GC Goal",
         Desc = "how far the lua heap may grow\nbefore the next\ngarbage collection starts :o\n\n0 = game default",
         IsTextbox = true,
         Step = 50,
@@ -31503,7 +33549,7 @@ RuntimeTab:Toggle({
         end
     })
     RuntimeTab:Slider({
-        Title = "↳ GC Step",
+        Title = "↳◆ GC Step",
         Desc = "garbage collection work per cleanup :p\n1 = default, 0 = prolly none",
         IsTextbox = true,
         Step = 1,
@@ -31542,7 +33588,7 @@ RuntimeTab:Paragraph({
     Color = config.Gradow.uicolor.lightGreen
 })
 RuntimeTab:Toggle({
-    Title = "↳ Stop Idle Features",
+    Title = "↳◆ Stop Idle Features",
     Desc = "when task is auto, random tasks whose relative feature aren't turned on will pause :p",
     Value = config.dynTaskExtended ~= false,
     Bind = function() return config.dynTaskExtended end,
@@ -31651,7 +33697,7 @@ RuntimeTab:Toggle({
         end
         config.funcs.taskMgrApply = applyDyn
         TM.dd = RuntimeTab:Dropdown({
-            Title = "Task Manager",
+            Title = "◆ Task Manager",
             Desc = "pick sum selected task ig",
             Values = names(),
             Value = {},
@@ -31668,7 +33714,7 @@ RuntimeTab:Toggle({
             end
         })
         TM.stopEl = RuntimeTab:Toggle({
-            Title = "↳ Stop Task",
+            Title = "↳◆ Stop Task",
             Desc = "freezes every selected task :o",
             Value = false,
             Callback = function(v)
@@ -31684,7 +33730,7 @@ RuntimeTab:Toggle({
             end
         })
         TM.slowEl = RuntimeTab:Slider({
-            Title = "↳ Slow Down",
+            Title = "↳◆ Slow Down",
             Desc = "runs every selected task 1 / N as often :p\n(1 = normal speed)",
             IsTextbox = true,
             Step = 1,
@@ -31742,7 +33788,7 @@ RuntimeTab:Paragraph({
 })
 local tune = config.perf.tune
 RuntimeTab:Dropdown({
-    Title = "↳ Force Level",
+    Title = "↳◆ Force Level",
     Desc = "Auto = the monitor decides or just zestly pin one ;_;",
     Values = { "Auto", "0", "1", "2", "3" },
     Value = (tonumber(config.perfForceLevel) or -1) >= 0 and tostring(config.perfForceLevel) or "Auto",
@@ -31754,19 +33800,19 @@ RuntimeTab:Dropdown({
 for lvl = 1, 3 do
     local i = lvl + 1
     local scaleEl = RuntimeTab:Slider({
-        Title = "↳ Level " .. lvl .. " Scale", Desc = "update slowdown multiplier at level " .. lvl,
+        Title = "↳◆ Level" .. lvl .. " Scale", Desc = "update slowdown multiplier at level " .. lvl,
         IsTextbox = true, Step = 0.1, Suffix = "x",
         Value = { Min = 1, Max = 10, Default = tune.scale[i] },
         Callback = function(v) tune.scale[i] = v end
     })
     local distEl = RuntimeTab:Slider({
-        Title = "↳ Level " .. lvl .. " Max Distance", Desc = "furthest studs ESP/targeting may reach at level " .. lvl,
+        Title = "↳◆ Level" .. lvl .. " Max Distance", Desc = "furthest studs ESP/targeting may reach at level " .. lvl,
         IsTextbox = true, Step = 50, Suffix = " studs",
         Value = { Min = 100, Max = 10000, Default = tune.maxDist[i] },
         Callback = function(v) tune.maxDist[i] = v end
     })
     local radEl = RuntimeTab:Slider({
-        Title = "↳ Level " .. lvl .. " Radius", Desc = "feature radius multiplier at level " .. lvl,
+        Title = "↳◆ Level" .. lvl .. " Radius", Desc = "feature radius multiplier at level " .. lvl,
         IsTextbox = true, Step = 0.05, Suffix = "x",
         Value = { Min = 0.1, Max = 1, Default = tune.featRadius[i] },
         Callback = function(v) tune.featRadius[i] = v end
@@ -31783,30 +33829,30 @@ RuntimeTab:Paragraph({
     Color = config.Gradow.uicolor.lightGreen
 })
 RuntimeTab:Toggle({
-    Title = "↳ Auto-skip",
+    Title = "↳◆ Auto-skip",
     Desc = "skips the loading screen.... 4 da impatient ppl",
     Value = config.loaderAutoSkip == true,
     Bind = function() return config.loaderAutoSkip end,
     Callback = function(v) config.loaderAutoSkip = v and true or false end
 })
 RuntimeTab:Toggle({
-    Title = "↳ Rectculling",
+    Title = "↳◆ Rectculling",
     Desc = "when a tab opens, only builds what's on screen :3",
     Value = config.rectCulling ~= false, Bind = function() return config.rectCulling end,
     Callback = function(v) config.rectCulling = v and true or false end
 })
 RuntimeTab:Toggle({
-    Title = "↳ Prewarm", Desc = "builds tabs before the window shows... or basically da loading screen",
+    Title = "↳◆ Prewarm", Desc = "builds tabs before the window shows... or basically da loading screen",
     Value = config.prewarm ~= false, Bind = function() return config.prewarm end,
     Callback = function(v) config.prewarm = v and true or false end
 })
 RuntimeTab:Toggle({
-    Title = "↳ Preloading", Desc = "I uhh... build tabs in the background",
+    Title = "↳◆ Preloading", Desc = "I uhh... build tabs in the background",
     Value = config.lazyPreload ~= false, Bind = function() return config.lazyPreload end,
     Callback = function(v) config.lazyPreload = v and true or false end
 })
 RuntimeTab:Slider({
-    Title = "↳ Frame Budget",
+    Title = "↳◆ Frame Budget",
     Desc = "ms per frame 4 distributed work.. :T\nlower = smoother but slower background work",
     IsTextbox = true,
     Step = 0.5,
@@ -31815,7 +33861,7 @@ RuntimeTab:Slider({
 })
 
 RuntimeTab:Toggle({
-    Title = "↳ Preload When Quiet",
+    Title = "↳◆ Preload When Quiet",
     Desc = "preloading on runs when your afk or not doing anything :T",
     Value = config.preloadQuietOnly ~= false,
     Bind = function() return config.preloadQuietOnly end,
@@ -31825,7 +33871,7 @@ RuntimeTab:Toggle({
 })
 
 RuntimeTab:Toggle({
-    Title = "↳ Preload Waits For Stable FPS",
+    Title = "↳◆ Preload Waits For Stable FPS",
     Desc = "background preloading only runs while fps is steady at target ;3",
     Value = config.preloadGov ~= false,
     Bind = function() return config.preloadGov end,
@@ -31833,19 +33879,19 @@ RuntimeTab:Toggle({
         config.preloadGov = v and true or false
     end
 })
-rtSlider("↳ Preload Delay", "seconds before preloading starts", "lazyPreloadDelaySec", 0, 60, 1, " s")
-rtSlider("↳ Preload Gap", "seconds between preloaded tabs", "lazyPreloadGapSec", 0, 20, 0.5, " s")
-rtSlider("↳ Preload Slice", "ms of work per frame while preloading", "lazyPreloadBudgetMs", 0.2, 16, 0.2, " ms")
-rtSlider("↳ Preload Items", "elements per frame while preloading", "lazyPreloadPerFrame", 1, 60, 1)
-rtSlider("↳ Open Tab Slice", "ms of work per frame when you open an unbuilt tab", "lazyBuildBudgetMs", 1, 33, 1, " ms")
-rtSlider("↳ Open Tab Items", "elements per frame when you open an unbuilt tab", "lazyBuildPerFrame", 1, 200, 1)
+rtSlider("↳◆ Preload Delay", "seconds before preloading starts", "lazyPreloadDelaySec", 0, 60, 1, " s")
+rtSlider("↳◆ Preload Gap", "seconds between preloaded tabs", "lazyPreloadGapSec", 0, 20, 0.5, " s")
+rtSlider("↳◆ Preload Slice", "ms of work per frame while preloading", "lazyPreloadBudgetMs", 0.2, 16, 0.2, " ms")
+rtSlider("↳◆ Preload Items", "elements per frame while preloading", "lazyPreloadPerFrame", 1, 60, 1)
+rtSlider("↳◆ Open Tab Slice", "ms of work per frame when you open an unbuilt tab", "lazyBuildBudgetMs", 1, 33, 1, " ms")
+rtSlider("↳◆ Open Tab Items", "elements per frame when you open an unbuilt tab", "lazyBuildPerFrame", 1, 200, 1)
 RuntimeTab:Space()
-rtSlider("↳ Prewarm Slice", "ms of work per frame while prewarming", "prewarmBudgetMs", 1, 33, 1, " ms")
-rtSlider("↳ Prewarm Items", "elements per frame while prewarming", "prewarmPerFrame", 1, 200, 1)
-rtSlider("↳ Normal Load Slice", "ms of work per frame, normal loading screen", "loaderNormalBudgetMs", 1, 33, 1, " ms")
-rtSlider("↳ Normal Load Items", "elements per frame, normal loading screen", "loaderNormalPerFrame", 1, 200, 1)
-rtSlider("↳ Fast Load Chunk", "ms of work per chunk, fast loading ([ load fast ])", "loaderBuildBudgetMs", 5, 200, 1, " ms")
-rtSlider("↳ Fast Load Items", "elements per chunk, fast loading", "loaderBuildPerFrame", 20, 1000, 10)
+rtSlider("↳◆ Prewarm Slice", "ms of work per frame while prewarming", "prewarmBudgetMs", 1, 33, 1, " ms")
+rtSlider("↳◆ Prewarm Items", "elements per frame while prewarming", "prewarmPerFrame", 1, 200, 1)
+rtSlider("↳◆ Normal Load Slice", "ms of work per frame, normal loading screen", "loaderSliceMs", 1, 33, 1, " ms")
+rtSlider("↳◆ Normal Load Items", "elements per frame, normal loading screen", "loaderSliceItems", 1, 200, 1)
+rtSlider("↳◆ Fast Load Chunk", "ms of work per chunk, fast loading ([ load fast ])", "loaderBuildBudgetMs", 5, 200, 1, " ms")
+rtSlider("↳◆ Fast Load Items", "elements per chunk, fast loading", "loaderBuildPerFrame", 20, 1000, 10)
 end)
 end
 
@@ -31881,7 +33927,7 @@ local __AG6Gc2ZuWEts = config.SaveUI.CurrentTheme or (WindUI.Theme and WindUI.Th
 if WindUI.Theme and WindUI.Theme.Name ~= __AG6Gc2ZuWEts then pcall(function() WindUI:SetTheme(__AG6Gc2ZuWEts) end) end
 config.varibz.hudRef = {}
 config.varibz.hudRef.theme = HUDTab:Dropdown({
-    Title = "UI Theme",
+    Title = "◆ UI Theme",
     Desc = "make the ui pretty",
     Values = getthemez(),
     Value = __AG6Gc2ZuWEts,
@@ -31902,7 +33948,7 @@ for _, n in ipairs(config.Gradow.animOrder) do
     if config.Gradow.anims[n] then config.initAnims[#config.initAnims + 1] = n end
 end
 config.Gradow.animDropdown = HUDTab:Dropdown({
-    Title = "UI Animation",
+    Title = "◆ UI Animation",
     Desc = "uhhhh pick a backdrop or smth idk",
     Values = {"Stroke", "Plasma", "Matrix", "Stars", "Radar", "Binary", "Snow"},
     Value = config.initAnims,
@@ -31915,7 +33961,7 @@ config.Gradow.animDropdown = HUDTab:Dropdown({
 })
 
 config.Gradow.strengthSlider = HUDTab:Slider({
-    Title = "Music Reaction Strength",
+    Title = "◆ Music Reaction Strength",
     Desc = "how hard the backdrops/stroke\nreacts 2 music",
     IsTextbox = true,
     Step = 0.1,
@@ -31938,7 +33984,7 @@ if config.BMGLib.setStrengthRef then
 end
 
 HUDTab:Slider({
-    Title = "Backdrop FPS",
+    Title = "◆ Backdrop FPS",
     Desc = "how smooth the ASCII backdrops and UI stroke animate\n\nhigher can cause hitches or lag spikes.. especially with many backdrops or in heavy games but can make the backdrop smoother ig :p",
     IsTextbox = true,
     Step = 1,
@@ -31953,7 +33999,7 @@ HUDTab:Slider({
 })
 
 config.Gradow.reactionDropdown = HUDTab:Dropdown({
-    Title = "Reaction Method",
+    Title = "◆ Reaction Method",
     Desc = "how the ui reads ur music\n\nSpectrum: bass / mid / treble (new)\n\nLoudness: only how loud it is (old)",
     Values = {"Spectrum", "Loudness"},
     Value = config.Gradow.ascii.reactionMethod or "Spectrum",
@@ -31966,7 +34012,7 @@ config.Gradow.reactionDropdown = HUDTab:Dropdown({
 })
 
 config.varibz.hudRef.trans = HUDTab:Slider({
-    Title = "Transparency Value",
+    Title = "◆ Transparency Value",
     Desc = "make the ui ghosty",
     IsTextbox = true,
     Step = 0.05,
@@ -31985,7 +34031,7 @@ config.varibz.hudRef.trans = HUDTab:Slider({
 })
 
 config.varibz.hudRef.notif = HUDTab:Toggle({
-    Title = "Notifications",
+    Title = "◆ Notifications",
     Desc = "Show or hide notifications :3",
     Value = config.notif ~= false,
     Bind = function() return config.notif ~= false end,
@@ -32003,7 +34049,7 @@ config.varibz.hudRef.notif = HUDTab:Toggle({
     end
 })
 config.varibz.hudRef.cur1 = HUDTab:Input({
-    Title = "Tag's TextCursor",
+    Title = "◆ Tag's TextCursor",
     Desc = "bro... who even needs ts 💔",
     Placeholder = "_",
     Value = "_",
@@ -32015,7 +34061,7 @@ config.varibz.hudRef.cur1 = HUDTab:Input({
 })
 
 config.varibz.hudRef.cur2 = HUDTab:Input({
-    Title = "Tag's TextCursor2",
+    Title = "◆ Tag's TextCursor2",
     Desc = "alr vro ??",
     Placeholder = "  ",
     Value = "  ",
@@ -32027,7 +34073,7 @@ config.varibz.hudRef.cur2 = HUDTab:Input({
 })
 
 HUDTab:Button({
-    Title = "Reset UI Theme",
+    Title = "◆ Reset UI Theme",
     Locked = config.Compat.locked("file_write"),
     LockedTitle = config.Compat.why("file_write"),
     Desc = "if you want to go back... ig vro",
@@ -32050,7 +34096,7 @@ HUDTab:Space()
         Color = config.Gradow.uicolor.lightGreen
     })
 HUDTab:Toggle({
-    Title = "Indicator UI",
+    Title = "◇ Indicator UI",
     Desc = "uhhh... cool ui that ''indicates'' you",
     Value = config.indicator.enabled or false,
     Bind = function() return config.indicator.enabled end,
@@ -32060,7 +34106,7 @@ HUDTab:Toggle({
 })
 
 HUDTab:Toggle({
-    Title = "↳ Indicator Draggable",
+    Title = "↳◇ Indicator Draggable",
     Desc = "move me finger or the weird arrow",
     Value = config.indicator.draggable ~= false,
     Bind = function() return config.indicator.draggable end,
@@ -32070,7 +34116,7 @@ HUDTab:Toggle({
 })
 
 HUDTab:Toggle({
-    Title = "↳ Indicator Always Visible",
+    Title = "↳◇ Indicator Always Visible",
     Desc = "no hide & seek lever :7",
     Value = config.indicator.alwaysVisible or false,
     Bind = function() return config.indicator.alwaysVisible end,
@@ -32080,7 +34126,7 @@ HUDTab:Toggle({
 })
 
 HUDTab:Slider({
-    Title = "↳ Indicator Size",
+    Title = "↳◇ Indicator Size",
     Desc = "make it big ;3",
     Step = 0.05,
     Value = {
@@ -32113,7 +34159,7 @@ HUDTab:Button({
         Color = config.Gradow.uicolor.lightGreen
     })
 HUDTab:Toggle({
-    Title = "Mobile Controls",
+    Title = "◇ Mobile Controls",
     Desc = "weird mobile gui :p",
     Value = config.MobileControls or false,
     Bind = function() return config.MobileControls end,
@@ -32127,7 +34173,7 @@ HUDTab:Toggle({
 })
 
 HUDTab:Toggle({
-    Title = "↳ Dynamic Mobile Layout",
+    Title = "↳◇ Dynamic Mobile Layout",
     Desc = "stick follows ur finger :o",
     Value = config.MobileDynamic ~= false,
     Bind = function() return config.MobileDynamic ~= false end,
@@ -32160,13 +34206,43 @@ HUDTab:Button({
         if config.MobileLayout then config.MobileLayout() end
     end
 })
+HUDTab:Slider({
+    Title = "↳◇ Joystick Size",
+    Desc = "percent",
+    Step = 5,
+    Value = {
+        Min = 50,
+        Max = 200,
+        Default = config.MobileStickScale or 100
+    },
+    Callback = function(value)
+        config.MobileStickScale = value
+        if config.MobileLayout then config.MobileLayout() end
+    end
+})
+
+HUDTab:Slider({
+    Title = "↳◇ Jump Button Size",
+    Desc = "percent",
+    Step = 5,
+    Value = {
+        Min = 50,
+        Max = 200,
+        Default = config.MobileJumpScale or 100
+    },
+    Callback = function(value)
+        config.MobileJumpScale = value
+        if config.MobileLayout then config.MobileLayout() end
+    end
+})
+
     HUDTab:Paragraph({
-        Title = "QuickToggles",
-        Desc = "1000x easier for the mobile folks",
+        Title = "Floating Huds",
+        Desc = "10000000x easier for the mobile folks",
         Color = config.Gradow.uicolor.lightGreen
     })
     HUDTab:Toggle({
-        Title = "QuickToggles",
+        Title = "◇ QuickToggles",
         Desc = "1000x easier for the mobile folks",
         Value = config.QuickToggles or false,
         Bind = function() return config.QuickToggles end,
@@ -32178,7 +34254,7 @@ HUDTab:Button({
         end
     })
 config.varibz.qtDropdown = HUDTab:Dropdown({
-    Title = "↳ QuickToggle Selection",
+    Title = "↳◇ QuickToggle Selection",
     Desc = "show what button now??",
     Values = config.availableQuickToggles,
     Value = (function()
@@ -32205,7 +34281,7 @@ config.varibz.qtDropdown = HUDTab:Dropdown({
 })
 
 HUDTab:Toggle({
-    Title = "↳ QuickToggles Draggable",
+    Title = "↳◇ QuickToggles Draggable",
     Desc = "move with ur finger",
     Value = config.QTDrag ~= false,
     Bind = function() return config.QTDrag end,
@@ -32235,7 +34311,7 @@ HUDTab:Button({
 })
 
 HUDTab:Slider({
-    Title = "↳ QuickToggles Size",
+    Title = "↳◇ QuickToggles Size",
     Desc = "turn it to ants or bigger ants",
     Step = 0.05,
     Value = {
@@ -32248,6 +34324,61 @@ HUDTab:Slider({
         if gui.mobileGui and gui.mobileGui.UIScale then
             gui.mobileGui.UIScale.Scale = value
         end
+    end
+})
+HUDTab:Space()
+HUDTab:Toggle({
+    Title = "◇ AimButtons",
+    Desc = "mobile hold buttons for features with 'Require AimKey' :D",
+    Value = config.aimButtons ~= false,
+    Bind = function() return config.aimButtons end,
+    Callback = function(v)
+        config.aimButtons = v
+    end
+})
+
+config.varibz.aimGroupDD = HUDTab:Dropdown({
+    Title = "↳◇ AimButton Groups",
+    Desc = "drag one AimButton onto another to group\ndeselect here to ungroup",
+    Values = config.funcs.aimGroupLabels(),
+    Value = config.funcs.aimGroupLabels(),
+    Multi = true,
+    AllowNone = true,
+    Callback = function(selected)
+        config.funcs.pickAimGroups(selected)
+    end
+})
+
+HUDTab:Toggle({
+    Title = "↳◇ AimButtons Draggable",
+    Desc = "move wit finger",
+    Value = config.aimButtonsDrag ~= false,
+    Bind = function() return config.aimButtonsDrag end,
+    Callback = function(v)
+        config.aimButtonsDrag = v
+    end
+})
+
+HUDTab:Button({
+    Title = "↳◇ Reset AimButtons Position",
+    Desc = "GOE BACKK",
+    Icon = "rotate-ccw",
+    Callback = function()
+        config.aimButtonsPos = {}
+    end
+})
+
+HUDTab:Slider({
+    Title = "↳◇ AimButtons Size",
+    Desc = "beeg or smol",
+    Step = 2,
+    Value = {
+        Min = 36,
+        Max = 160,
+        Default = config.aimButtonsSize or 64
+    },
+    Callback = function(value)
+        config.aimButtonsSize = value
     end
 })
 end, true)
@@ -32915,6 +35046,7 @@ do
         end
     end
     table.sort(names)
+    table.insert(names, 1, "Inverted Glass")
     config.materialNames = names
 end
 
@@ -32936,7 +35068,7 @@ lazyTab(VisualsTab, "Visuals", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     VisualsTab:Toggle({
-        Title = "Toggle ESP ('Z')",
+        Title = "◇ Toggle ESP ('Z')",
         Desc = "Enable/Disable all ESP features",
         Value = config.espMasterEnabled or false,
         Bind = function() return config.espMasterEnabled end,
@@ -32960,9 +35092,16 @@ VisualsTab:Space()
         Color = config.Gradow.uicolor.lightGreen
     })
 
+    VisualsTab:Button({
+        Title = "↳ Recalibrate Drawing Offset",
+        Desc = "use this if Drawing.New ESP sits off target\nmaybe you thought it was funny to put it extremely offsetted or smth",
+        Callback = function()
+            config.funcs.calibrateDrawing()
+        end
+    })
 VisualsTab:Slider({
-    Title = "↳ ESP Hertz",
-    Desc = "fps 4 esp basically",
+    Title = "↳◇ ESP Hertz",
+    Desc = "choppy esp ig..\nfar ones update less",
     IsTextbox = true,
     Step = 1,
     Suffix = "Hz",
@@ -32977,7 +35116,7 @@ VisualsTab:Slider({
 })
 
 VisualsTab:Slider({
-    Title = "↳ ESP Max Distance",
+    Title = "↳◇ ESP Max Distance",
     Desc = "me don't want esp renda dat far",
     IsTextbox = true,
     Step = 50,
@@ -32994,7 +35133,7 @@ VisualsTab:Slider({
 })
 
 VisualsTab:Dropdown({
-    Title = "↳ Scoper",
+    Title = "↳◇ Scoper",
     Desc = "what should ESP scan for??",
     Values = {"Humanoids", "ClickDetectors", "TouchInterests", "ProximityPrompts", "Tools"},
     Value = config.scope or {"Humanoids"},
@@ -33035,7 +35174,7 @@ VisualsTab:Dropdown({
 })
 
 VisualsTab:Dropdown({
-    Title = "↳ Target",
+    Title = "↳◇ Target",
     Desc = "who gets esp'd\nEnemies/Teams\nBlacklisted = ppl in Target Blacklist\nForcefields needs Ignore Forcefield on\nTranslucent needs Ignore Translucent on\nFriends needs Ignore Friends on\nNon-Humanoids = the Scoper stuff",
     Values = {"Enemies", "Teams", "Non-Humanoids", "Forcefields", "Translucent", "Friends", "Blacklisted"},
     Value = config.espTargets or {"Enemies", "Non-Humanoids"},
@@ -33050,10 +35189,10 @@ VisualsTab:Dropdown({
 })
 
     VisualsTab:Dropdown({
-        Title = "↳ Tracer Start Position",
+        Title = "↳◇ Tracer Start Position",
         Desc = "Wheres lines pos?",
-        Values = {"Center", "Bottom", "Top", "BottomLeft", "BottomRight", "TopLeft", "TopRight"},
-        Value = config.lineStartPosition or "Center",
+        Values = {"Fov Center", "Center", "Bottom", "Top", "BottomLeft", "BottomRight", "TopLeft", "TopRight"},
+        Value = config.lineStartPosition or "Fov Center",
         Multi = false,
         Callback = function(Option)
             config.lineStartPosition = Option
@@ -33061,7 +35200,7 @@ VisualsTab:Dropdown({
     })
 
     VisualsTab:Toggle({
-        Title = "↳ Tracer ESP Only Targets",
+        Title = "↳◇ Tracer ESP Only Targets",
         Desc = "only target da targetted",
         Value = config.lineESPOnlyTarget or false,
         Bind = function() return config.lineESPOnlyTarget end,
@@ -33072,7 +35211,7 @@ VisualsTab:Dropdown({
     })
 
     VisualsTab:Slider({
-        Title = "↳ Offscreen Arrow Size",
+        Title = "↳◇ Offscreen Arrow Size",
         Desc = "big arrow or smol arrow",
         IsTextbox = true,
         Step = 1,
@@ -33087,7 +35226,7 @@ VisualsTab:Dropdown({
     })
 
     VisualsTab:Slider({
-        Title = "↳ Offscreen Arrow Radius",
+        Title = "↳◇ Offscreen Arrow Radius",
         Desc = "how far arrows float\nfrom the middle of ur screen\nor a fov circle... ig",
         IsTextbox = true,
         Step = 5,
@@ -33103,7 +35242,7 @@ VisualsTab:Dropdown({
     })
 
     VisualsTab:Toggle({
-        Title = "↳ Distance Check",
+        Title = "↳◇ Distance Check",
         Desc = "shows studs away on text and arrow esp :p",
         Value = config.prefDistanceESP or false,
         Bind = function() return config.prefDistanceESP end,
@@ -33113,7 +35252,7 @@ VisualsTab:Dropdown({
     })
 
 VisualsTab:Toggle({
-    Title = "ESP Outline Tracks Type & Team",
+    Title = "◇ ESP Outline Tracks Type & Team",
     Desc = "every ESP part (n minimap team color) uses Players/NPCs colors + team color",
     Value = config.espOutlineTrack or false,
     Bind = function() return config.espOutlineTrack end,
@@ -33123,7 +35262,7 @@ VisualsTab:Toggle({
     end
 })
 VisualsTab:Toggle({
-    Title = "↳ Use Team Color",
+    Title = "↳◇ Use Team Color",
     Desc = "team color wins over Players/NPCs color when they have a team",
     Value = config.espOutlineTeamColor ~= false,
     Bind = function() return config.espOutlineTeamColor end,
@@ -33134,7 +35273,7 @@ VisualsTab:Toggle({
 })
     
     VisualsTab:Toggle({
-        Title = "↳ ESP Colour Based On Health",
+        Title = "↳◇ ESP Colour Based On Health",
         Desc = "waht colr",
         Value = config.prefColorByHealth or false,
         Bind = function() return config.prefColorByHealth end,
@@ -33152,7 +35291,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "↳ Toggle Highlight ESP",
+        Title = "↳◇ Toggle Highlight ESP",
         Desc = "highlight or outline whatever",
         Value = config.prefHighlightESP or false,
         Bind = function() return config.prefHighlightESP end,
@@ -33163,7 +35302,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "↳ Toggle Text ESP",
+        Title = "↳◇ Toggle Text ESP",
         Desc = "shows ur opponents irl name... trust",
         Value = config.prefTextESP or false,
         Bind = function() return config.prefTextESP end,
@@ -33174,7 +35313,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Dropdown({
-        Title = "⇵ ESP Method",
+        Title = "⇵◇ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -33189,7 +35328,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "↳ Toggle Box ESP",
+        Title = "↳◇ Toggle Box ESP",
         Desc = "weird 2d box",
         Value = config.prefBoxESP or false,
         Bind = function() return config.prefBoxESP end,
@@ -33200,7 +35339,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Dropdown({
-        Title = "⇵ ESP Method",
+        Title = "⇵◇ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -33215,7 +35354,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "↳ Toggle Health ESP",
+        Title = "↳◇ Toggle Health ESP",
         Desc = "HP bars... bar..",
         Value = config.prefHealthESP or false,
         Bind = function() return config.prefHealthESP end,
@@ -33226,7 +35365,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Dropdown({
-        Title = "⇵ ESP Method",
+        Title = "⇵◇ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -33241,7 +35380,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "↳ Toggle Head Dot ESP",
+        Title = "↳◇ Toggle Head Dot ESP",
         Desc = "poki dots on yer screen",
         Value = config.prefHeadDotESP or false,
         Bind = function() return config.prefHeadDotESP end,
@@ -33260,7 +35399,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Dropdown({
-        Title = "⇵ ESP Method",
+        Title = "⇵◇ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -33275,7 +35414,7 @@ VisualsTab:Toggle({
     })
     
     VisualsTab:Toggle({
-        Title = "↳ Toggle Skeleton ESP",
+        Title = "↳◇ Toggle Skeleton ESP",
         Desc = "bone lines... spooky scary",
         Value = config.prefSkeletonESP or false,
         Bind = function() return config.prefSkeletonESP end,
@@ -33285,7 +35424,7 @@ VisualsTab:Toggle({
     })
 
     VisualsTab:Dropdown({
-        Title = "⇵ ESP Method",
+        Title = "⇵◇ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -33300,7 +35439,7 @@ VisualsTab:Toggle({
     })
 
     VisualsTab:Toggle({
-        Title = "↳ Toggle Chams ESP",
+        Title = "↳◇ Toggle Chams ESP",
         Desc = "x-ray'd blocks",
         Value = config.prefChamsESP or false,
         Bind = function() return config.prefChamsESP end,
@@ -33310,7 +35449,7 @@ VisualsTab:Toggle({
     })
 
     VisualsTab:Dropdown({
-        Title = "⇵ Chams Method",
+        Title = "⇵◇ Chams Method",
         Desc = "BoxHandle = solid colored boxes\nViewport = their real body thru wallz",
         Values = {"BoxHandle", "Viewport"},
         Value = config.chamsMethod or "BoxHandle",
@@ -33337,14 +35476,14 @@ do
         config.funcs.minimapApply()
     end
     VisualsTab:Toggle({
-        Title = "↳ Toggle Minimap",
+        Title = "↳◇ Toggle Minimap",
         Desc = "where is everyone.. :oo",
         Value = config.minimapEnabled or false,
         Bind = function() return config.minimapEnabled end,
         Callback = function(v) set("minimapEnabled", v) end
     })
     VisualsTab:Dropdown({
-        Title = "⇵ Minimap Method",
+        Title = "⇵◇ Minimap Method",
         Desc = "show only dots or the whole map :oo",
         Values = {"No Viewport", "Viewport"},
         Value = config.minimapMethod or "No Viewport",
@@ -33356,7 +35495,7 @@ do
         end
     })
     worldEls[1] = VisualsTab:Dropdown({
-        Title = "⇵ Viewport Theme",
+        Title = "⇵◇ Viewport Theme",
         Desc = "UAV = real colors :p\nVector = black n white outlines :o",
         Values = {"UAV", "Vector"},
         Value = config.minimapTheme or "UAV",
@@ -33367,28 +35506,28 @@ do
         end
     })
     worldEls[2] = VisualsTab:Toggle({
-        Title = "⇵ Vector Prediction",
+        Title = "⇵◇ Vector Prediction",
         Desc = "Vector theme only.. guesses floors n merges grouped parts.........",
         Value = config.minimapPredict or false,
         Bind = function() return config.minimapPredict end,
         Callback = function(v) set("minimapPredict", v) end
     })
     worldEls[3] = VisualsTab:Toggle({
-        Title = "⇵ Skip Unanchored",
+        Title = "⇵◇ Skip Unanchored",
         Desc = "don't render loose parts :T",
         Value = config.minimapSkipUnanchored ~= false,
         Bind = function() return config.minimapSkipUnanchored end,
         Callback = function(v) set("minimapSkipUnanchored", v) end
     })
     worldEls[4] = VisualsTab:Toggle({
-        Title = "⇵ Skip Transparent",
+        Title = "⇵◇ Skip Transparent",
         Desc = "don't render see-through parts :/",
         Value = config.minimapSkipTransparent ~= false,
         Bind = function() return config.minimapSkipTransparent end,
         Callback = function(v) set("minimapSkipTransparent", v) end
     })
     VisualsTab:Slider({
-        Title = "⇵ Minimap Size",
+        Title = "⇵◇ Minimap Size",
         Desc = "big map smol map",
         IsTextbox = true,
         Step = 10,
@@ -33397,7 +35536,7 @@ do
         Callback = function(value) set("minimapSize", value) end
     })
     VisualsTab:Slider({
-        Title = "⇵ Minimap Range",
+        Title = "⇵◇ Minimap Range",
         Desc = "how far the map sees :o",
         IsTextbox = true,
         Step = 25,
@@ -33406,16 +35545,16 @@ do
         Callback = function(value) set("minimapRange", value) end
     })
     VisualsTab:Toggle({
-        Title = "⇵ Map AutoRotate",
+        Title = "⇵◇ Map AutoRotate",
         Desc = "map spins where ur looking :o",
         Value = config.minimapAutoRotate ~= false,
         Bind = function() return config.minimapAutoRotate end,
         Callback = function(v) set("minimapAutoRotate", v and true or false) end
     })
     VisualsTab:Toggle({
-        Title = "⇵ Draggable Minimap",
+        Title = "⇵◇ Draggable Minimap",
         Desc = "uhhhhhh dragging",
-        Value = config.minimapDraggable or false,
+        Value = config.minimapDraggable ~= false,
         Bind = function() return config.minimapDraggable end,
         Callback = function(v) set("minimapDraggable", v) end
     })
@@ -33433,7 +35572,7 @@ end
 
 
     VisualsTab:Toggle({
-        Title = "↳ Toggle Tracer ESP",
+        Title = "↳◇ Toggle Tracer ESP",
         Desc = "weird lines",
         Value = config.lineESPEnabled or false,
         Bind = function() return config.lineESPEnabled end,
@@ -33449,7 +35588,7 @@ end
     })
 
     VisualsTab:Dropdown({
-        Title = "⇵ ESP Method",
+        Title = "⇵◇ ESP Method",
         Desc = "CoreGui (default) or Drawing.New",
         Values = {"CoreGui", "Drawing.New"},
         LockedOptions = config.Compat.drawingLocks(),
@@ -33464,7 +35603,7 @@ end
     })
    
     VisualsTab:Toggle({
-        Title = "↳ Toggle Offscreen Arrows",
+        Title = "↳◇ Toggle Offscreen Arrows",
         Desc = "arrows pointing to ppl ur not looking at...\nturn around and act ''reactive''",
         Value = config.prefOffscreenArrows or false,
         Bind = function() return config.prefOffscreenArrows end,
@@ -33483,7 +35622,7 @@ end
     })
 
 VisualsTab:Slider({
-    Title = "Brightness",
+    Title = "◇ Brightness",
     Desc = "atmospheric flashbang strength slider",
     Step = 0.1,
     Value = {
@@ -33497,7 +35636,7 @@ VisualsTab:Slider({
 })
 
 VisualsTab:Slider({
-    Title = "ClockTime",
+    Title = "◇ ClockTime",
     Desc = "is it day or night... idk",
     Step = 0.1,
     Value = {
@@ -33511,7 +35650,7 @@ VisualsTab:Slider({
 })
 
 config.varibz.skyboxInput = VisualsTab:Input({
-    Title = "Skybox Changer",
+    Title = "◇ Skybox Changer",
     Desc = "put ur skybox asset id here...\ndon't add ''rbxassetid://'' or u get stitches",
     Placeholder = "0",
     Value = config.skyboxValue or "0",
@@ -33521,7 +35660,7 @@ config.varibz.skyboxInput = VisualsTab:Input({
     end
 })
 VisualsTab:Toggle({
-    Title = "FOV",
+    Title = "◇ FOV",
     Desc = "[insert funny desc here]",
     Value = config.customFOVEnabled or false,
     Bind = function() return config.customFOVEnabled end,
@@ -33532,33 +35671,24 @@ VisualsTab:Toggle({
             if config.varibz.orgfov == nil then
                 config.varibz.orgfov = camera.FieldOfView
             end
-            camera.FieldOfView = config.customFOVValue or 70
-        else
-            if config.varibz.orgfov then
-                camera.FieldOfView = config.varibz.orgfov
-            end
         end
+        if config.funcs.fovApply then config.funcs.fovApply() end
     end
 })
 
 VisualsTab:Slider({
-    Title = "↳ FOV Value",
-    Desc = "quake pro",
+    Title = "↳◇ FOV Value",
+    Desc = "i bet u cant play da game wit 1000 fov",
     IsTextbox = true,
     Step = 1,
     Suffix = "bruhs",
     Value = {
         Min = 10,
-        Max = 120,
+        Max = 1000,
         Default = config.customFOVValue or 70
     },
     Callback = function(value)
         config.customFOVValue = value
-        local camera = excusemesir.Workspace.CurrentCamera
-        
-        if config.customFOVEnabled then
-            camera.FieldOfView = value
-        end
     end
 })
 
@@ -33570,7 +35700,7 @@ VisualsTab:Paragraph({
 })
 
 VisualsTab:Colorpicker({
-    Title = "ESP Enemie Color",
+    Title = "◆ ESP Enemie Color",
     Desc = "ur archenemies color",
     Default = config.espc or Color3.fromRGB(255, 0, 0),
     Transparency = config.espcT or 0,
@@ -33584,7 +35714,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "ESP Team Color",
+    Title = "◆ ESP Team Color",
     Desc = "ur sportsmanship color",
     Default = config.espteamc or Color3.fromRGB(100, 149, 237),
     Transparency = config.espteamcT or 0,
@@ -33598,7 +35728,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "ESP Target Color",
+    Title = "◆ ESP Target Color",
     Desc = "make the target pretty",
     Default = config.esptargetc or Color3.fromRGB(255, 255, 0),
     Transparency = config.esptargetcT or 0,
@@ -33612,7 +35742,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "ESP Non-Humanoid Color",
+    Title = "◆ ESP Non-Humanoid Color",
     Desc = "scoper stuff",
     Default = config.espnhc or Color3.fromRGB(255, 165, 0),
     Transparency = config.espnhcT or 0,
@@ -33626,7 +35756,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "ESP Outline Players Color",
+    Title = "◆ ESP Outline Players Color",
     Desc = "outline for real players (no team)",
     Default = config.espOutlinePlayerC or Color3.fromRGB(255, 80, 80),
     Locked = false,
@@ -33637,7 +35767,7 @@ VisualsTab:Colorpicker({
     end
 })
 VisualsTab:Colorpicker({
-    Title = "ESP Outline NPCs Color",
+    Title = "◆ ESP Outline NPCs Color",
     Desc = "outline for NPCs (no team)",
     Default = config.espOutlineNpcC or Color3.fromRGB(255, 170, 60),
     Locked = false,
@@ -33649,7 +35779,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "ESP Forcefield Color",
+    Title = "◆ ESP Forcefield Color",
     Desc = "the blue bubble ppl",
     Default = config.espffc or Color3.fromRGB(88, 28, 135),
     Transparency = config.espffcT or 0,
@@ -33663,7 +35793,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "ESP Translucent Color",
+    Title = "◆ ESP Translucent Color",
     Desc = "the ghostly ppl",
     Default = config.esptransc or Color3.fromRGB(255, 255, 255),
     Transparency = config.esptranscT or 0,
@@ -33677,7 +35807,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "ESP Friend Color",
+    Title = "◆ ESP Friend Color",
     Desc = "ur pals",
     Default = config.espfriendc or Color3.fromRGB(40, 127, 71),
     Transparency = config.espfriendcT or 0,
@@ -33691,7 +35821,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "ESP Blacklisted Color",
+    Title = "◆ ESP Blacklisted Color",
     Desc = "the ppl u blacklisted",
     Default = config.espblc or Color3.fromRGB(128, 128, 128),
     Transparency = config.espblcT or 0,
@@ -33715,7 +35845,7 @@ for _, c in ipairs({
     { "Target", "mmTargetColor" }, { "Self", "mmSelfColor" },
 }) do
     VisualsTab:Colorpicker({
-        Title = "Minimap " .. c[1] .. " Dot Color",
+        Title = "◆ Minimap" .. c[1] .. " Dot Color",
         Desc = c[3] or "paint the arrow",
         Default = config[c[2]],
         Transparency = config[c[2] .. "T"] or 0,
@@ -33734,7 +35864,7 @@ VisualsTab:Paragraph({
 })
 
 VisualsTab:Colorpicker({
-    Title = "SilentAim FOV Color",
+    Title = "◆ SilentAim FOV Color",
     Desc = "make the fov ring pretty",
     Default = config.SA2_FovColor or Color3.new(0, 0, 0),
     Transparency = 1 - config.SA2_FovTransparency,
@@ -33747,7 +35877,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "SilentAim FOV Target Color",
+    Title = "◆ SilentAim FOV Target Color",
     Desc = "make the evil fov ring pretty",
     Default = config.SA2_FovColourTarget or Color3.new(1, 1, 0),
     Transparency = 1 - config.SA2_FovTargetTransparency,
@@ -33767,7 +35897,7 @@ VisualsTab:Paragraph({
 })
 
 VisualsTab:Colorpicker({
-    Title = "Aimbot FOV Color",
+    Title = "◆ Aimbot FOV Color",
     Desc = "make the fov ring pretty",
     Default = config.aimbotFOVColor or Color3.new(0, 0, 0),
     Transparency = config.aimbotFOVTrans or 0.3,
@@ -33786,7 +35916,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "Aimbot FOV Target Color",
+    Title = "◆ Aimbot FOV Target Color",
     Desc = "make the evil fov ring pretty",
     Default = config.aimbotFOVTargetColor or Color3.fromRGB(255, 255, 0),
     Transparency = config.aimbotFOVTargetTrans or 0.3,
@@ -33810,7 +35940,7 @@ VisualsTab:Paragraph({
 })
 
 VisualsTab:Colorpicker({
-    Title = "TriggerBot FOV Color",
+    Title = "◆ TriggerBot FOV Color",
     Desc = "make the fov ring pretty",
     Default = config.tbot.fovColor or Color3.new(0, 0, 0),
     Transparency = 1 - (config.tbot.fovTransparency or 0.7),
@@ -33827,7 +35957,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "TriggerBot FOV Target Color",
+    Title = "◆ TriggerBot FOV Target Color",
     Desc = "make the evil fov ring pretty",
     Default = config.tbot.fovTargetColor or Color3.fromRGB(255, 255, 0),
     Transparency = 1 - (config.tbot.fovTargetTransparency or 0.7),
@@ -33851,7 +35981,7 @@ VisualsTab:Paragraph({
 })
 
 VisualsTab:Colorpicker({
-    Title = "Hitbox Visualizer Color",
+    Title = "◆ Hitbox Visualizer Color",
     Desc = "make the weird shape pretty",
     Default = config.hitboxVisualizer.color or Color3.fromRGB(255, 0, 0),
     Transparency = config.hitboxVisualizer.transparency or 0.5,
@@ -33871,6 +36001,7 @@ VisualsTab:Colorpicker({
             for player, proxy in pairs(config.proxyHitboxes) do
                 if proxy and proxy.Parent then
                     proxy.Color = color
+                    config.funcs.vizMat(proxy, config.hitboxVisualizer.material, Enum.Material.Neon, config.hitboxVisualizer.color or Color3.fromRGB(255, 0, 0))
                 end
             end
         end
@@ -33878,7 +36009,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Dropdown({
-    Title = "↳ Hitbox Visualizer Shape",
+    Title = "↳◆ Hitbox Visualizer Shape",
     Desc = "Shape of the proxy hitbox\n(who needs ts)",
     Values = {"Block", "Sphere"},
     Value = config.hitboxVisualizer.shape or "Block",
@@ -33900,7 +36031,7 @@ VisualsTab:Dropdown({
 })
 
 VisualsTab:Dropdown({
-    Title = "↳ Hitbox Visualizer Material",
+    Title = "↳◆ Hitbox Visualizer Material",
     Desc = "the material of the hitbox visualizer",
     Values = config.materialNames,
     Value = config.hitboxVisualizer.material or "Neon",
@@ -33910,7 +36041,7 @@ VisualsTab:Dropdown({
         if config.hitboxVisualizer.enabled then
             for player, proxy in pairs(config.proxyHitboxes) do
                 if proxy and proxy.Parent then
-                    proxy.Material = config.materials[Option] or Enum.Material.Neon
+                    config.funcs.vizMat(proxy, config.hitboxVisualizer.material, Enum.Material.Neon, config.hitboxVisualizer.color or Color3.fromRGB(255, 0, 0))
                 end
             end
         end
@@ -33918,7 +36049,7 @@ VisualsTab:Dropdown({
 })
 
 VisualsTab:Colorpicker({
-    Title = "Backtrack Visualizer Color",
+    Title = "◆ Backtrack Visualizer Color",
     Desc = "paint the real spot",
     Default = config.backtrackColor,
     Transparency = config.backtrackColorT or 0.6,
@@ -33929,7 +36060,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Colorpicker({
-    Title = "Network Visualizer Color",
+    Title = "◆ Network Visualizer Color",
     Desc = "make my network pretty",
     Default = config.netVis.color or Color3.fromRGB(0, 170, 255),
     Transparency = config.netVis.transparency or 0.5,
@@ -33943,7 +36074,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Dropdown({
-    Title = "↳ Network Visualizer Material",
+    Title = "↳◆ Network Visualizer Material",
     Desc = "the material of the network ghost",
     Values = config.materialNames,
     Value = config.netVis.material or "Neon",
@@ -33955,7 +36086,40 @@ VisualsTab:Dropdown({
 })
 
 VisualsTab:Colorpicker({
-    Title = "Reach Visualizer Color",
+    Title = "◆ AntiAim Aura Color",
+    Desc = "make visualizr blob pretty",
+    Default = config.antiAimAuraColor,
+    Transparency = config.antiAimAuraAlpha or 0.7,
+    Callback = function(color, transparency)
+        config.antiAimAuraColor = color
+        config.antiAimAuraAlpha = transparency or 0
+    end
+})
+
+VisualsTab:Dropdown({
+    Title = "↳ AntiAim Aura Shape",
+    Desc = "ball or box",
+    Values = {"Block", "Sphere"},
+    Value = config.antiAimAuraShape or "Sphere",
+    Multi = false,
+    Callback = function(Option)
+        config.antiAimAuraShape = Option
+    end
+})
+
+VisualsTab:Dropdown({
+    Title = "↳ AntiAim Aura Material",
+    Desc = "what its made of",
+    Values = config.materialNames,
+    Value = config.antiAimAuraMaterial or "ForceField",
+    Multi = false,
+    Callback = function(Option)
+        config.antiAimAuraMaterial = Option
+    end
+})
+
+VisualsTab:Colorpicker({
+    Title = "◆ Reach Visualizer Color",
     Desc = "make another weird shape pretty",
     Default = config.visualizer.color or Color3.fromRGB(255, 0, 0),
     Transparency = config.visualizer.transparency or 0,
@@ -33971,7 +36135,7 @@ VisualsTab:Colorpicker({
 })
 
 VisualsTab:Dropdown({
-    Title = "↳ Reach Visualizer Material",
+    Title = "↳◆ Reach Visualizer Material",
     Desc = "the material of the reach visualizer",
     Values = config.materialNames,
     Value = config.visualizer.material or "ForceField",
@@ -33980,13 +36144,13 @@ VisualsTab:Dropdown({
         config.visualizer.material = Option
         local vp = config.reach.visualizerPart
         if vp and vp.Parent then
-            vp.Material = config.materials[Option] or Enum.Material.ForceField
+            config.funcs.vizMat(vp, Option, Enum.Material.ForceField, config.visualizer.color)
         end
     end
 })
 
 VisualsTab:Colorpicker({
-    Title = "Aura Visualizer Color",
+    Title = "◆ Aura Visualizer Color",
     Desc = "make the aura sphere pretty",
     Default = config.interactionAuraVisualizerColor or Color3.fromRGB(0, 255, 150),
     Transparency = config.interactionAuraVisualizerTransparency or 0.6,
@@ -34000,12 +36164,13 @@ VisualsTab:Colorpicker({
         end
         if config.interactionAuraVisualizerPart and config.interactionAuraVisualizerPart.Parent then
             config.interactionAuraVisualizerPart.Color = color
+            config.funcs.vizMat(config.interactionAuraVisualizerPart, config.interactionAuraVisualizerMaterial, Enum.Material.ForceField, config.interactionAuraVisualizerColor or Color3.fromRGB(0, 255, 150))
         end
     end
 })
 
 VisualsTab:Dropdown({
-    Title = "↳ Aura Visualizer Shape",
+    Title = "↳◆ Aura Visualizer Shape",
     Desc = "(self explanatory)",
     Values = {"Block", "Sphere"},
     Value = config.interactionAuraVisualizerShape or "Sphere",
@@ -34024,7 +36189,7 @@ VisualsTab:Dropdown({
 })
 
 VisualsTab:Dropdown({
-    Title = "↳ Aura Visualizer Material",
+    Title = "↳◆ Aura Visualizer Material",
     Desc = "the material of the aura visualizer",
     Values = config.materialNames,
     Value = config.interactionAuraVisualizerMaterial or "ForceField",
@@ -34032,7 +36197,7 @@ VisualsTab:Dropdown({
     Callback = function(Option)
         config.interactionAuraVisualizerMaterial = Option
         if config.interactionAuraVisualizerPart and config.interactionAuraVisualizerPart.Parent then
-            config.interactionAuraVisualizerPart.Material = config.materials[Option] or Enum.Material.ForceField
+            config.funcs.vizMat(config.interactionAuraVisualizerPart, config.interactionAuraVisualizerMaterial, Enum.Material.ForceField, config.interactionAuraVisualizerColor or Color3.fromRGB(0, 255, 150))
         end
         __PM9vzuvouRTm()
     end
@@ -34060,7 +36225,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Toggle({
-        Title = "Toggle AntiAim ('L')",
+        Title = "◇ Toggle AntiAim ('L')",
         Desc = "Enable/Disable AntiAim",
         Value = config.antiAimEnabled or false,
         Bind = function() return config.antiAimEnabled end,
@@ -34097,7 +36262,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Toggle({
-        Title = "↳ Raycast AntiAim",
+        Title = "↳◇ Raycast AntiAim",
         Desc = "raycats antiaim",
         Value = config.raycastAntiAim or false,
         Bind = function() return config.raycastAntiAim end,
@@ -34112,7 +36277,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Toggle({
-        Title = "↳ Above Player",
+        Title = "↳◇ Above Player",
         Desc = "stay above that player rn",
         Value = config.antiAimAbovePlayer or false,
         Bind = function() return config.antiAimAbovePlayer end,
@@ -34129,7 +36294,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Toggle({
-        Title = "↳ Behind Player",
+        Title = "↳◇ Behind Player",
         Desc = "hey I'm behind u ;)",
         Value = config.antiAimBehindPlayer or false,
         Bind = function() return config.antiAimBehindPlayer end,
@@ -34146,7 +36311,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Toggle({
-        Title = "↳ Orbit Players",
+        Title = "↳◇ Orbit Players",
         Desc = "dizzify that guy",
         Value = config.antiAimOrbitEnabled or false,
         Bind = function() return config.antiAimOrbitEnabled end,
@@ -34171,8 +36336,100 @@ lazyTab(AntiAimTab, "AntiAim", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     
+    AntiAimTab:Dropdown({
+        Title = "⇵◇ Sync",
+        Desc = "in PostSimulation ur server sees ur tp and not ur client :v",
+        Values = {"No PostSimulation", "PostSimulation"},
+        Value = config.antiAimSync or "No PostSimulation",
+        Multi = false,
+        Callback = function(Option)
+            if config.antiAimSync == Option then return end
+            config.funcs.returnToOriginalPosition()
+            config.antiAimSync = Option
+            config.funcs.aaAuraLock()
+        end
+    })
+
     AntiAimTab:Slider({
-        Title = "↳ Teleport Distance (Raycast)",
+        Title = "↳◇ Prediction",
+        Desc = "predic dat poz\n\n0 = off",
+        Step = 0.05,
+        Suffix = "s",
+        Value = {
+            Min = 0,
+            Max = 3,
+            Default = config.antiAimPrediction or 0.5
+        },
+        Callback = function(v)
+            config.antiAimPrediction = v
+        end
+    })
+
+    local auraToggle = AntiAimTab:Toggle({
+        Title = "↳◇ Aura",
+        Desc = "only to when sumone enters the evil sphere",
+        Value = config.antiAimAura or false,
+        Bind = function() return config.antiAimAura end,
+        Callback = function(v)
+            config.antiAimAura = v
+        end
+    })
+
+    local auraRadius = AntiAimTab:Slider({
+        Title = "↳◇ Aura Radius",
+        Desc = "personal space",
+        IsTextbox = true,
+        Step = 1,
+        Suffix = "studs",
+        Value = {
+            Min = 1,
+            Max = 200,
+            Default = config.antiAimAuraRadius or 15
+        },
+        Callback = function(value)
+            config.antiAimAuraRadius = value
+        end
+    })
+
+    local auraShow = AntiAimTab:Toggle({
+        Title = "↳◇ Show Aura Visualizer",
+        Desc = "make cool visualizer blob",
+        Value = config.antiAimAuraVis or false,
+        Bind = function() return config.antiAimAuraVis end,
+        Callback = function(v)
+            config.antiAimAuraVis = v
+            config.funcs.aaAuraRefresh()
+        end
+    })
+    local flickToggle = AntiAimTab:Toggle({
+        Title = "↳◇ Flicker",
+        Desc = "while u click/hold\nblink to the target n back",
+        Value = config.antiAimFlicker or false,
+        Bind = function() return config.antiAimFlicker end,
+        Callback = function(v)
+            config.antiAimFlicker = v
+        end
+    })
+
+    local flickSpeed = AntiAimTab:Slider({
+        Title = "↳◇ Flicker Interval",
+        Desc = "time at each spot\n\n0 = every physics step",
+        Step = 0.01,
+        Suffix = "s",
+        Value = {
+            Min = 0,
+            Max = 0.5,
+            Default = config.antiAimFlickerSpeed or 0.1
+        },
+        Callback = function(v)
+            config.antiAimFlickerSpeed = v
+        end
+    })
+    config.varibz.aaAuraEls = { auraToggle, auraRadius, auraShow, flickToggle, flickSpeed }
+    config.funcs.aaAuraLock()
+
+    AntiAimTab:Slider({
+        Title = "↳◇ Teleport Distance (Raycast)",
         Desc = "raycats antiaim to dist",
         IsTextbox = true,
         Step = 0.5,
@@ -34187,7 +36444,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Slider({
-        Title = "↳ Above Height (Above Player)",
+        Title = "↳◇ Above Height (Above Player)",
         Desc = "how high am i??",
         IsTextbox = true,
         Step = 1,
@@ -34202,7 +36459,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Slider({
-        Title = "↳ Behind Distance (Behind Player)",
+        Title = "↳◇ Behind Distance (Behind Player)",
         Desc = "am i far or close",
         IsTextbox = true,
         Step = 0.5,
@@ -34217,7 +36474,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Slider({
-        Title = "↳ Orbit Speed (Orbit)",
+        Title = "↳◇ Orbit Speed (Orbit)",
         Desc = "centrifugal force wouldve been bad",
         IsTextbox = true,
         Step = 0.5,
@@ -34232,7 +36489,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Slider({
-        Title = "↳ Orbit Radius (Orbit)",
+        Title = "↳◇ Orbit Radius (Orbit)",
         Desc = "how far should i orbit dat guy?",
         IsTextbox = true,
         Step = 0.5,
@@ -34247,7 +36504,7 @@ lazyTab(AntiAimTab, "AntiAim", function()
     })
     
     AntiAimTab:Slider({
-        Title = "↳ Orbit Height (Orbit)",
+        Title = "↳◇ Orbit Height (Orbit)",
         Desc = "how high am i to orbit dat guy??",
         IsTextbox = true,
         Step = 1,
@@ -34268,7 +36525,7 @@ AntiAimTab:Paragraph({
 })
 
 AntiAimTab:Toggle({
-    Title = "Enable SpinBot",
+    Title = "◇ Enable SpinBot",
     Desc = "tornado >:>",
     Value = config.spinbot.enabled or false,
     Bind = function() return config.spinbot.enabled end,
@@ -34310,7 +36567,7 @@ AntiAimTab:Toggle({
 })
 
 AntiAimTab:Slider({
-    Title = "↳ Spin Speed",
+    Title = "↳◇ Spin Speed",
     Desc = "fidget spinner speed",
     IsTextbox = true,
     Step = 1,
@@ -34346,7 +36603,7 @@ lazyTab(AimbotTab, "Aimbot", function()
     })
     AimbotTab:Space()
     AimbotTab:Toggle({
-        Title = "Toggle Aimbot ('Q')",
+        Title = "◇ Toggle Aimbot ('Q')",
         Desc = "Enable/Disable Aimbot",
         Value = config.aimbotEnabled or false,
         Bind = function() return config.aimbotEnabled end,
@@ -34370,7 +36627,7 @@ lazyTab(AimbotTab, "Aimbot", function()
     })
     
     AimbotTab:Toggle({
-        Title = "↳ Require AimKey",
+        Title = "↳◇ Require AimKey",
         Desc = "only targets while the Aim Bind is held :p",
         Value = config.aimbotRequireKey == true,
         Bind = function() return config.aimbotRequireKey end,
@@ -34381,7 +36638,7 @@ lazyTab(AimbotTab, "Aimbot", function()
     })
 
     AimbotTab:Toggle({
-        Title = "↳ WallCheck AB ('H')",
+        Title = "↳◇ WallCheck AB ('H')",
         Desc = "incoming WALL!!",
         Value = config.aimbotWallCheck or false,
         Bind = function() return config.aimbotWallCheck end,
@@ -34391,7 +36648,7 @@ lazyTab(AimbotTab, "Aimbot", function()
     })
     
     AimbotTab:Toggle({
-        Title = "↳ 360 Mode",
+        Title = "↳◇ 360 Mode",
         Desc = "i have eyes on everyone",
         Value = config.aimbot360Enabled or false,
         Bind = function() return config.aimbot360Enabled end,
@@ -34404,7 +36661,7 @@ lazyTab(AimbotTab, "Aimbot", function()
         get = function() return config.aimbotTargetPart end,
         default = "Head",
         el = AimbotTab:Dropdown({
-            Title = "↳ Target Part",
+            Title = "↳◇ Target Part",
             Desc = "wat part",
             Values = config.varibz.bodyPartNames,
             Value = config.funcs.normParts(config.aimbotTargetPart),
@@ -34415,7 +36672,7 @@ lazyTab(AimbotTab, "Aimbot", function()
         })
     }
     AimbotTab:Slider({
-        Title = "↳ Jitter",
+        Title = "↳◇ Jitter",
         Desc = "human hands shake :p\nadds smooth random aim errors\n\n0 = off",
         Step = 1,
         Suffix = "%",
@@ -34430,9 +36687,9 @@ lazyTab(AimbotTab, "Aimbot", function()
     })
     
 AimbotTab:Dropdown({
-    Title = "↳ Aim Method",
+    Title = "↳◇ Aim Method",
     Desc = "how should da aimbot aim??",
-    Values = config.Compat.aimMethods({"CFrame", "MouseMoveRel", "MouseMove", "AutoRotate"}),
+    Values = config.Compat.aimMethods({"CFrame", "MouseMoveRel", "AutoRotate"}),
     LockedOptions = config.Compat.aimMethodLocks(),
     Value = config.aimbotAimMethod or "CFrame",
     Multi = false,
@@ -34443,7 +36700,7 @@ AimbotTab:Dropdown({
     end
 })
     AimbotTab:Slider({
-        Title = "↳ Aim Strength",
+        Title = "↳◇ Aim Strength",
         Desc = "aim powa",
         Step = 0.05,
         Value = {
@@ -34457,7 +36714,7 @@ AimbotTab:Dropdown({
     })
 
 AimbotTab:Slider({
-    Title = "↳ Prediction",
+    Title = "↳◇ Prediction",
     Desc = "predict da future lols",
     Step = 0.01,
     Suffix = "s",
@@ -34470,9 +36727,23 @@ AimbotTab:Slider({
         config.aimbotPrediction = value
     end
 })
+AimbotTab:Slider({
+    Title = "↳◇ Bullet Prediction",
+    Desc = "uhhh perform calculus on bullet drops\n\n0 = off",
+    Step = 10,
+    Value = {
+        Min = 0,
+        Max = 5000,
+        Default = config.aimbotBulletSpeed or 0
+    },
+    Callback = function(value)
+        config.aimbotBulletSpeed = value
+    end
+})
+
     
 AimbotTab:Slider({
-    Title = "↳ Aimbot Hertz",
+    Title = "↳◇ Aimbot Hertz",
     Desc = "fps 4 aimbot basically",
     IsTextbox = true,
     Step = 1,
@@ -34487,7 +36758,7 @@ AimbotTab:Slider({
     end
 })
     AimbotTab:Slider({
-        Title = "↳ FOV Radius",
+        Title = "↳◇ FOV Radius",
         Desc = "eyesight\n\n0 = screen fov",
         IsTextbox = true,
         Step = 10,
@@ -34502,7 +36773,7 @@ AimbotTab:Slider({
         end
     })
     config.varibz.rangeSliders[1] = AimbotTab:Slider({
-        Title = "↳ Target Range",
+        Title = "↳◇ Target Range",
         Desc = "eyesight²",
         IsTextbox = true,
         Step = 10,
@@ -34543,7 +36814,7 @@ lazyTab(TBotTab, "TBot", function()
     })
 
     TBotTab:Toggle({
-        Title = "Toggle TriggerBot ('X')",
+        Title = "◇ Toggle TriggerBot ('X')",
         Desc = "Enable/Disable TriggerBot",
         Value = config.tbot.enabled or false,
         Bind = function() return config.tbot.enabled end,
@@ -34569,7 +36840,7 @@ lazyTab(TBotTab, "TBot", function()
     })
 
     TBotTab:Toggle({
-        Title = "↳ Require AimKey",
+        Title = "↳◇ Require AimKey",
         Desc = "only targets while the Aim Bind is held :p",
         Value = config.tbot.requireKey == true,
         Bind = function() return config.tbot.requireKey end,
@@ -34580,7 +36851,7 @@ lazyTab(TBotTab, "TBot", function()
     })
 
     TBotTab:Toggle({
-        Title = "↳ Wall Check ('Y')",
+        Title = "↳◇ Wall Check ('Y')",
         Desc = "wallchecker 9999",
         Value = config.tbot.wallCheck or false,
         Bind = function() return config.tbot.wallCheck end,
@@ -34590,7 +36861,7 @@ lazyTab(TBotTab, "TBot", function()
     })
 
     TBotTab:Toggle({
-        Title = "↳ 360 Mode",
+        Title = "↳◇ 360 Mode",
         Desc = "I has my eyes on u",
         Value = config.tbot.threeSixty or false,
         Bind = function() return config.tbot.threeSixty end,
@@ -34604,7 +36875,7 @@ lazyTab(TBotTab, "TBot", function()
         get = function() return config.tbot.targetPart end,
         default = "Head",
         el = TBotTab:Dropdown({
-            Title = "↳ Target Part",
+            Title = "↳◇ Target Part",
             Desc = "wat part",
             Values = config.varibz.bodyPartNames,
             Value = config.funcs.normParts(config.tbot.targetPart),
@@ -34616,7 +36887,7 @@ lazyTab(TBotTab, "TBot", function()
     }
 
     TBotTab:Slider({
-        Title = "↳ FOV Radius",
+        Title = "↳◇ FOV Radius",
         Desc = "eyesight\n\n0 = screen fov",
         IsTextbox = true,
         Step = 5,
@@ -34632,7 +36903,7 @@ lazyTab(TBotTab, "TBot", function()
     })
 
 config.varibz.rangeSliders[2] = TBotTab:Slider({
-    Title = "↳ Target Range",
+    Title = "↳◇ Target Range",
     Desc = "eyesight²",
     IsTextbox = true,
     Step = 10,
@@ -34647,7 +36918,7 @@ config.varibz.rangeSliders[2] = TBotTab:Slider({
 })
 
     TBotTab:Slider({
-        Title = "↳ Shoot Chance",
+        Title = "↳◇ Shoot Chance",
         Desc = "make me more..... ''legit''",
         Step = 1,
         Suffix = "%",
@@ -34662,7 +36933,7 @@ config.varibz.rangeSliders[2] = TBotTab:Slider({
     })
 
     TBotTab:Slider({
-        Title = "↳ Reaction Time",
+        Title = "↳◇ Reaction Time",
         Desc = "gotta react fast :o ... also 0 is instant",
         Step = 10,
         Suffix = "ms",
@@ -34677,7 +36948,7 @@ config.varibz.rangeSliders[2] = TBotTab:Slider({
     })
 
     TBotTab:Slider({
-        Title = "↳ Shoot Delay",
+        Title = "↳◇ Shoot Delay",
         Desc = "firerate basically",
         Step = 0.01,
         Suffix = "s",
@@ -34692,7 +36963,7 @@ config.varibz.rangeSliders[2] = TBotTab:Slider({
     })
 
     TBotTab:Toggle({
-        Title = "↳ PressDown",
+        Title = "↳◇ PressDown",
         Desc = "press it & keep it like dat :3",
         Value = config.tbot.pressDown or false,
         Bind = function() return config.tbot.pressDown end,
@@ -34702,7 +36973,7 @@ config.varibz.rangeSliders[2] = TBotTab:Slider({
                 config.tbotPressed = false
                 local VirtualInputManager = excusemesir.VirtualInputManager
                 pcall(function()
-                    VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+                    config.funcs.mouseButton(false)
                 end)
             end
         end
@@ -34719,7 +36990,7 @@ local SilentAimTab = config.varibz.sec.combat:Tab({
 lazyTab(SilentAimTab, "SilentAim", function()
     SilentAimTab:Paragraph({
         Title = "Gravel",
-        Desc = "[ ⚠ Hook methods ]: Ban-Risk, need hookmetamethod \n(Raycast, FireServer, InvokeServer, Mouse.hit)\n\n[ Hookless method ]: Bad Injectors might work\n(CFrameCam, Hitbox)",
+        Desc = "[ ⚠ Hook methods ]: Ban-Risk, need hookmetamethod \n(Raycast, FireServer, InvokeServer, Mouse.hit)\n\n[ Hookless method ]: Bad Injectors might work\n(TaskSheduler, Hitbox)",
     })
     
     SilentAimTab:Paragraph({
@@ -34729,13 +37000,13 @@ lazyTab(SilentAimTab, "SilentAim", function()
     })
     
     SilentAimTab:Toggle({
-        Title = "Toggle SilentAim ('R')",
+        Title = "◇ Toggle SilentAim ('R')",
         Desc = "Enable/Disable SilentAim",
         Value = config.SA2_Enabled or false,
         Bind = function() return config.SA2_Enabled end,
         Callback = function(v)
             config.SA2_Enabled = v
-            config.funcs.sa2CFrameCam()
+            config.funcs.sa2TaskSheduler()
             if not v then
                 for pl, _ in pairs(config.activeApplied) do
                     table.insert(config.varibz.targetsToRemove, pl)
@@ -34763,7 +37034,7 @@ lazyTab(SilentAimTab, "SilentAim", function()
     })
     
     SilentAimTab:Toggle({
-        Title = "↳ Require AimKey",
+        Title = "↳◇ Require AimKey",
         Desc = "only targets while the Aim Bind is held :p",
         Value = config.SA2_RequireKey == true,
         Bind = function() return config.SA2_RequireKey end,
@@ -34774,7 +37045,7 @@ lazyTab(SilentAimTab, "SilentAim", function()
     })
 
     SilentAimTab:Toggle({
-        Title = "↳ WallCheck ('U')",
+        Title = "↳◇ WallCheck ('U')",
         Desc = "wallchecker 9001",
         Value = config.SA2_Wallcheck or false,
         Bind = function() return config.SA2_Wallcheck end,
@@ -34787,11 +37058,11 @@ lazyTab(SilentAimTab, "SilentAim", function()
     local sa2HbEls = {}
     local sa2PrioEl
     local sa2BulletEl
-    local function sa2HasCFrameCam()
+    local function sa2HasTaskSheduler()
         local ms = config.SA2_AimMethods
         if type(ms) ~= "table" then return false end
         for i = 1, #ms do
-            if ms[i] == "CFrameCam" then return true end
+            if ms[i] == "TaskSheduler" then return true end
         end
         return false
     end
@@ -34802,7 +37073,7 @@ lazyTab(SilentAimTab, "SilentAim", function()
             lock = true
             for i = 1, #ms do
                 local m = ms[i]
-                if m == "CFrameCam" or m == "Mouse.Hit" or m == "Hitbox" then
+                if m == "TaskSheduler" or m == "Mouse.Hit" or m == "Hitbox" then
                     names[#names + 1] = m
                 else lock = false break end
             end
@@ -34839,13 +37110,13 @@ lazyTab(SilentAimTab, "SilentAim", function()
         end
         if sa2PrioEl then
             pcall(function()
-                sa2PrioEl.LockedTitle = "Needs ''CFrameCam'' AimMethod"
-                if sa2HasCFrameCam() then sa2PrioEl:Unlock() else sa2PrioEl:Lock() end
+                sa2PrioEl.LockedTitle = "Needs ''TaskSheduler'' AimMethod"
+                if sa2HasTaskSheduler() then sa2PrioEl:Unlock() else sa2PrioEl:Lock() end
             end)
         end
     end
     sa2LockEls.wallbang = SilentAimTab:Toggle({
-        Title = "↳ WallBang",
+        Title = "↳◇⚠ WallBang",
         Desc = "Shoot through walls... (self-explanatory)\nworks in some games",
         Value = config.SA2_Wallbang or false,
         Bind = function() return config.SA2_Wallbang end,
@@ -34855,7 +37126,7 @@ lazyTab(SilentAimTab, "SilentAim", function()
     })
 
     sa2LockEls.phases = SilentAimTab:Slider({
-        Title = "⇵ Max Phases",
+        Title = "⇵◇ Max Phases",
         Desc = "how many walls wallbang can phase through before it stops :o \n\n0 = infinite",
         Step = 1,
         Value = {
@@ -34869,7 +37140,7 @@ lazyTab(SilentAimTab, "SilentAim", function()
     })
 
 sa2BulletEl = SilentAimTab:Toggle({
-    Title = "↳ Bullet Teleport",
+    Title = "↳◇⚠ Bullet Teleport",
     Desc = "Teleports bullet origin to target :]\nworks in some games",
     Value = config.SA2_BulletTeleport or false,
     Bind = function() return config.SA2_BulletTeleport end,
@@ -34879,7 +37150,7 @@ sa2BulletEl = SilentAimTab:Toggle({
 })
     
     SilentAimTab:Toggle({
-        Title = "↳ 360 Mode",
+        Title = "↳◇ 360 Mode",
         Desc = "eyes everywhere\n\n''Hitbox'' Aim Method ignores this",
         Value = config.SA2_ThreeSixtyMode or false,
         Bind = function() return config.SA2_ThreeSixtyMode end,
@@ -34892,7 +37163,7 @@ sa2BulletEl = SilentAimTab:Toggle({
         get = function() return config.SA2_TargetPart end,
         default = "Head",
         el = SilentAimTab:Dropdown({
-            Title = "↳ Target Part",
+            Title = "↳◇ Target Part",
             Desc = "what part should i find???",
             Values = config.varibz.bodyPartNames,
             Value = config.funcs.normParts(config.SA2_TargetPart),
@@ -34912,23 +37183,23 @@ sa2BulletEl = SilentAimTab:Toggle({
     }
     
 SilentAimTab:Dropdown({
-    Title = "↳ Aim Methods",
+    Title = "↳◇ Aim Methods",
     Desc = "where's my raycat, remote, mousey & hitbox\n\nbtw mouse.hit might crash/freeze in certain games D:",
-    Values = {"Raycast", "FireServer", "InvokeServer", "Mouse.Hit", "CFrameCam", "Hitbox"},
+    Values = {"Raycast", "FireServer", "InvokeServer", "Mouse.Hit", "TaskSheduler", "Hitbox"},
     LockedOptions = config.Compat.hookMethodLocks(),
-    Value = config.SA2_AimMethods or {"CFrameCam"},
+    Value = config.SA2_AimMethods or {"TaskSheduler"},
     Multi = true,
     Callback = function(choices)
         local hadHb = config.funcs.hbSelected()
         local list = {}
         local hooksOk = config.Compat.ok("SilentAim (Hook)")
         for _, m in ipairs(choices or {}) do
-            if hooksOk or m == "Hitbox" or m == "CFrameCam" then
+            if hooksOk or m == "Hitbox" or m == "TaskSheduler" then
                 list[#list + 1] = m
             end
         end
         if #list == 0 then
-            list[1] = "CFrameCam"
+            list[1] = "TaskSheduler"
         end
         config.SA2_AimMethods = list
         if hadHb and not config.funcs.hbSelected() then
@@ -34940,39 +37211,82 @@ SilentAimTab:Dropdown({
             end
             table.clear(config.varibz.targetsToRemove)
         end
-        config.funcs.sa2CFrameCam()
+        config.funcs.sa2TaskSheduler()
         refreshSA2Locks()
+        config.funcs.camMethodLock()
     end
 })
+config.varibz.camMethodEl = SilentAimTab:Dropdown({
+    Title = "↳◇ Cam Method",
+    Desc = "how TaskSheduler aims",
+    Values = { "CFrame", "MouseMoveRel" },
+    LockedOptions = config.Compat.aimMethodLocks(),
+    Value = config.SA2_CamMethod or "CFrame",
+    Multi = false,
+    Callback = function(v)
+        config.SA2_CamMethod = v == "MouseMoveRel" and config.Compat.ok("aim_mousemove") and v or "CFrame"
+    end
+})
+function config.funcs.hitboxOnlyLock()
+    local m = config.SA2_AimMethods or {}
+    local only = #m == 1 and tostring(m[1]):find("Hitbox") ~= nil
+    for _, el in ipairs(config.varibz.aimPointEls or {}) do
+        pcall(function()
+            el.LockedTitle = "Hitbox only: it grows the part, no aim point to adjust"
+            if only then el:Lock() else el:Unlock() end
+        end)
+    end
+end
+
+function config.funcs.hitChanceLock()
+    config.funcs.hitboxOnlyLock()
+    local el = config.varibz.hitChanceEl
+    if not el then return end
+    local m = config.SA2_AimMethods or {}
+    pcall(function()
+        el.LockedTitle = "TaskSheduler only: no rays 2 miss, use Jitter"
+        if #m == 1 and m[1] == "TaskSheduler" then el:Lock() else el:Unlock() end
+    end)
+end
+
+function config.funcs.camMethodLock()
+    config.funcs.hitChanceLock()
+    local el = config.varibz.camMethodEl
+    if not el then return end
+    pcall(function()
+        el.LockedTitle = "Needs ''TaskSheduler'' AimMethod"
+        if table.find(config.SA2_AimMethods or {}, "TaskSheduler") then el:Unlock() else el:Lock() end
+    end)
+end
+config.funcs.camMethodLock()
     sa2HbEls.sts = SilentAimTab:Toggle({
-        Title = "↳ Scale To Screen",
-        Desc = "try it on tps its useful in dere",
+        Title = "↳◇ User Check",
+        Desc = "keeps the hitbox from going inside you",
         Locked = not config.funcs.hbSelected(),
         LockedTitle = "Needs ''Hitbox'' AimMethod",
-        Value = config.scaleToScreen or false,
-        Bind = function() return config.scaleToScreen end,
+        Value = config.SA2_UserCheck ~= false,
+        Bind = function() return config.SA2_UserCheck end,
         Callback = function(v)
-            config.scaleToScreen = v
+            config.SA2_UserCheck = v
         end
     })
     sa2HbEls.stsdist = SilentAimTab:Slider({
-        Title = "↳ STS Distance",
-        Desc = "prevent hitbox clipping to u ig",
+        Title = "↳◇ User Check Radius",
+        Desc = "how much room it leaves around you (studs)",
         Locked = not config.funcs.hbSelected(),
         LockedTitle = "Needs ''Hitbox'' AimMethod",
-        IsTextbox = true,
         Step = 1,
         Value = {
-            Min = -50,
+            Min = 0,
             Max = 50,
-            Default = config.stsdistance or 0
+            Default = config.SA2_UserRadius or 4
         },
         Callback = function(value)
-            config.stsdistance = value
+            config.SA2_UserRadius = value
         end
     })
     sa2HbEls.hbtrans = SilentAimTab:Slider({
-        Title = "↳ Hitbox Transparency",
+        Title = "↳◇ Hitbox Transparency",
         Desc = "not a raycat btw",
         Locked = not config.funcs.hbSelected(),
         LockedTitle = "Needs ''Hitbox'' AimMethod",
@@ -34987,10 +37301,10 @@ SilentAimTab:Dropdown({
         end
     })
     sa2PrioEl = SilentAimTab:Slider({
-        Title = "↳ RenderStep Priority",
-        Desc = "RenderStep priority CFrameCam\nrestores ur camera :p",
-        Locked = not sa2HasCFrameCam(),
-        LockedTitle = "Needs ''CFrameCam'' AimMethod",
+        Title = "↳◇ RenderStep Priority",
+        Desc = "RenderStep priority TaskSheduler\nrestores ur camera :p",
+        Locked = not sa2HasTaskSheduler(),
+        LockedTitle = "Needs ''TaskSheduler'' AimMethod",
         Step = 1,
         Value = {
             Min = -5,
@@ -34999,11 +37313,11 @@ SilentAimTab:Dropdown({
         },
         Callback = function(value)
             config.SA2_RenderStepPriority = value
-            config.funcs.sa2CFrameCam()
+            config.funcs.sa2TaskSheduler()
         end
     })
-    SilentAimTab:Slider({
-        Title = "↳ Hit Chance",
+    config.varibz.hitChanceEl = SilentAimTab:Slider({
+        Title = "↳◇ Hit Chance",
         Desc = "Accuracy to luk mor ''legit''",
         Step = 1,
         Suffix = "%",
@@ -35016,11 +37330,12 @@ SilentAimTab:Dropdown({
             config.SA2_HitChance = value
         end
     })
+    config.funcs.hitChanceLock()
 
 config.varibz.headLocks.sa2 = {
   get = function() return config.SA2_TargetPart end,
   el = SilentAimTab:Slider({
-    Title = "↳ Headshot Chance",
+    Title = "↳◇ Headshot Chance",
     Desc = "hitchance²\n(needs ''Head'' + another part in Target Part)",
     Locked = not config.funcs.headChanceUnlocked(config.SA2_TargetPart),
     LockedTitle = "Needs ''Head'' + another part selected",
@@ -35037,8 +37352,9 @@ config.varibz.headLocks.sa2 = {
   })
 }
 
-SilentAimTab:Slider({
-    Title = "↳ Prediction",
+config.varibz.aimPointEls = {}
+config.varibz.aimPointEls[1] = SilentAimTab:Slider({
+    Title = "↳◇ Prediction",
     Desc = "predict da future\n\n0 = off",
     Step = 0.01,
     Suffix = "s",
@@ -35051,9 +37367,23 @@ SilentAimTab:Slider({
         config.SA2_Prediction = value
     end
 })
+config.varibz.aimPointEls[2] = SilentAimTab:Slider({
+    Title = "↳◇ Bullet Prediction",
+    Desc = "uhhh perform calculus on bullet drops\n\n0 = off",
+    Step = 10,
+    Value = {
+        Min = 0,
+        Max = 5000,
+        Default = config.SA2_BulletSpeed or 0
+    },
+    Callback = function(value)
+        config.SA2_BulletSpeed = value
+    end
+})
 
-SilentAimTab:Slider({
-    Title = "↳ Jitter",
+
+config.varibz.aimPointEls[3] = SilentAimTab:Slider({
+    Title = "↳◇ Jitter",
     Desc = ".. ig vro just adds jitter to its aim direction lmfao :p\n\n0 = off",
     Step = 1,
     Suffix = "%",
@@ -35066,9 +37396,10 @@ SilentAimTab:Slider({
         config.SA2_Jitter = value
     end
 })
+config.funcs.hitboxOnlyLock()
 
 SilentAimTab:Slider({
-    Title = "↳ Responsiveness",
+    Title = "↳◇ Responsiveness",
     Desc = "Higher = More Performance\nLower = More Responsiveness :3",
     Step = 0.01,
     Suffix = "s",
@@ -35083,7 +37414,7 @@ SilentAimTab:Slider({
 })
     
     SilentAimTab:Slider({
-        Title = "↳ FOV Radius",
+        Title = "↳◇ FOV Radius",
         Desc = "eyesight\n\n0 = screen fov\n\n''Hitbox'' Aim Method sizes the hitbox to this radius",
         IsTextbox = true,
         Step = 10,
@@ -35097,7 +37428,7 @@ SilentAimTab:Slider({
         end
     })
     config.varibz.rangeSliders[3] = SilentAimTab:Slider({
-        Title = "↳ Target Range",
+        Title = "↳◇ Target Range",
         Desc = "eyesight²",
         IsTextbox = true,
         Step = 10,
@@ -35117,7 +37448,7 @@ SilentAimTab:Space()
         Color = config.Gradow.uicolor.lightGreen
     })
 config.varibz.remotesInput = SilentAimTab:Input({
-    Title = "Remote Gestalt",
+    Title = "◇ Remote Gestalt",
     Desc = "remotes 2 Intercept :p\na remote gets intercepted if its name has one of these words in it, split by commas or new lines\n\nblank = back to the big default list",
     Placeholder = "hit, bullet, projectile, hitscan",
     Value = table.concat(config.customRemoteNames or config.defaultRemoteNames, ", "),
@@ -36528,7 +38859,7 @@ do
         })
 
         S.ui.enabled = GunModsTab:Toggle({
-            Title = "Toggle Gun Modifications ('K')",
+            Title = "◇ Toggle Gun Modifications ('K')",
             Desc = "Enable/Disable GunMods",
             Value = GM.enabled or false,
             Callback = function(v)
@@ -36556,10 +38887,10 @@ do
         })
 
         local sliderDefs = {
-            {"fireRate", "↳ FireRate", "makes ur gun go brrrr", -1000, 1000, 0.1},
-            {"damage", "↳ Damage", "makes gun hurt mor", -1000, 1000, 0.1},
-            {"range", "↳ Range", "make gun shoot far as the eye can see", -1000, 1000, 0.1},
-            {"bulletSpeed", "↳ Bullets Speed", "makes ur bullets larp as flash", -1000, 1000, 0.1},
+            {"fireRate", "↳◇⚠ FireRate", "makes ur gun go brrrr", -1000, 1000, 0.1},
+            {"damage", "↳◇⚠ Damage", "makes gun hurt mor", -1000, 1000, 0.1},
+            {"range", "↳◇⚠ Range", "make gun shoot far as the eye can see", -1000, 1000, 0.1},
+            {"bulletSpeed", "↳◇⚠ Bullets Speed", "makes ur bullets larp as flash", -1000, 1000, 0.1},
         }
         for _, d in ipairs(sliderDefs) do
             S.ui["q_" .. d[1]] = GunModsTab:Slider({
@@ -36581,12 +38912,12 @@ do
         end
 
         local toggleDefs = {
-            {"noRecoil", "↳ No Recoil", "ur gun stops jumpin around"},
-            {"noSpread", "↳ No Spread", "ur bullets go exactly where u aim"},
-            {"noDrop", "↳ No Bullet Drop", "bullets fly straight, no gravity"},
-            {"infAmmo", "↳ Infinite Ammo", "unlimited boolets (only if ammo is client side)"},
-            {"instantReload", "↳ Instant Reload", "reload go ZOOM"},
-            {"fullAuto", "↳ Full Auto", "forces auto fire on >:3"},
+            {"noRecoil", "↳◇⚠ No Recoil", "ur gun stops jumpin around"},
+            {"noSpread", "↳◇⚠ No Spread", "ur bullets go exactly where u aim"},
+            {"noDrop", "↳◇⚠ No Bullet Drop", "bullets fly straight, no gravity"},
+            {"infAmmo", "↳◇⚠ Infinite Ammo", "unlimited boolets (only if ammo is client side)"},
+            {"instantReload", "↳◇⚠ Instant Reload", "reload go ZOOM"},
+            {"fullAuto", "↳◇⚠ Full Auto", "forces auto fire on >:3"},
         }
         for _, d in ipairs(toggleDefs) do
             S.ui["q_" .. d[1]] = GunModsTab:Toggle({
@@ -36608,7 +38939,7 @@ do
         })
 
         local paramDropdown = GunModsTab:Dropdown({
-            Title = "Detected Params",
+            Title = "◇ Detected Params",
             Desc = "auto refreshes, equip a gun (or run a deepscan) to fill it :b",
             Values = {"(nothing detected yet)"},
             Multi = false,
@@ -36627,7 +38958,7 @@ do
         })
 
         GunModsTab:Input({
-            Title = "Param Value",
+            Title = "◇⚠ Param Value",
             Desc = "number or true/false :v",
             Placeholder = "0.05",
             Value = "",
@@ -36638,7 +38969,7 @@ do
         })
 
         GunModsTab:Button({
-            Title = "↳ Apply Value",
+            Title = "↳◇⚠ Apply Value",
             Desc = "sets the selected param on every gun that haz it",
             Icon = "check",
             Callback = function()
@@ -36699,7 +39030,7 @@ do
 
         GunModsTab:Space()
         S.ui.dictionary = GunModsTab:Input({
-            Title = "Dictionary",
+            Title = "◇ Dictionary",
             Desc = "the names GunMods looks for :o",
             Placeholder = "FireRate, Damage, Recoil",
             Value = S.dictText(),
@@ -36734,7 +39065,7 @@ do
         })
 
         S.ui.d_auto = GunModsTab:Toggle({
-            Title = "Auto DeepScan",
+            Title = "◇ Auto DeepScan",
             Locked = config.Compat.locked("deepscan"),
             LockedTitle = config.Compat.why("deepscan"),
             Desc = "re-scans every interval\nand right after u equip a gun :3\n\nusually used when gravel sucks at finding stuff :l",
@@ -36749,7 +39080,7 @@ do
         })
 
         S.ui.d_mode = GunModsTab:Dropdown({
-            Title = "↳ Deep Scan Mode",
+            Title = "↳◇ Deep Scan Mode",
             Locked = config.Compat.locked("deepscan"),
             LockedTitle = config.Compat.why("deepscan"),
             Desc = "Focused = scan the gun and/or in ur backpack :p\n\nEverything = full memory scan (cause freezes but might find your guns :o)",
@@ -36804,7 +39135,7 @@ do
         })
 
         S.ui.d_interval = GunModsTab:Slider({
-            Title = "↳ Auto Scan Interval",
+            Title = "↳◇ Auto Scan Interval",
             Desc = "seconds between auto deepscans :3",
             IsTextbox = true,
             Step = 0.5,
@@ -36816,7 +39147,7 @@ do
         })
 
         S.ui.d_budgetMs = GunModsTab:Slider({
-            Title = "Slice Budget",
+            Title = "◇ Slice Budget",
             Desc = "ms of work per frame while scanning :0\n(lower = smoother but slower)",
             IsTextbox = true,
             Step = 1,
@@ -36828,7 +39159,7 @@ do
         })
 
         S.ui.d_maxKeys = GunModsTab:Slider({
-            Title = "Max Keys Per Table",
+            Title = "◇ Max Keys Per Table",
             Desc = "skipd big tables 3:",
             IsTextbox = true,
             Step = 10,
@@ -36839,7 +39170,7 @@ do
         })
 
         S.ui.d_minScore = GunModsTab:Slider({
-            Title = "Min Match Score",
+            Title = "◇ Min Match Score",
             Desc = "make it high make it stricter >:3",
             IsTextbox = true,
             Step = 1,
@@ -36857,7 +39188,7 @@ do
         })
 
         S.ui.requireModules = GunModsTab:Toggle({
-            Title = "Read Tool ModuleScripts",
+            Title = "◇ Read Tool ModuleScripts",
             Desc = "edits guns stats in module scripts :o",
             Value = GM.requireModules ~= false,
             Callback = function(v)
@@ -36866,7 +39197,7 @@ do
         })
 
         S.ui.scanBackpack = GunModsTab:Toggle({
-            Title = "Scan Backpack Guns",
+            Title = "◇ Scan Backpack Guns",
             Desc = "scab guns dat r in ur inven",
             Value = GM.scanBackpack ~= false,
             Callback = function(v)
@@ -36876,7 +39207,7 @@ do
         })
 
         S.ui.interval = GunModsTab:Slider({
-            Title = "Apply Interval",
+            Title = "◇ Apply Interval",
             Desc = "how often dis gets applied",
             IsTextbox = true,
             Step = 0.05,
@@ -36954,7 +39285,7 @@ lazyTab(HitboxTab, "Hitbox", function()
     })
     
     HitboxTab:Toggle({
-        Title = "Toggle Hitbox ('G')",
+        Title = "◇ Toggle Hitbox ('G')",
         Desc = "Expand hitboxes",
         Value = config.hitboxEnabled or false,
         Bind = function() return config.hitboxEnabled end,
@@ -36998,7 +39329,7 @@ lazyTab(HitboxTab, "Hitbox", function()
     })
     
     HitboxTab:Slider({
-        Title = "↳ Hitbox Size",
+        Title = "↳◇ Hitbox Size",
         Desc = "make shape big :o",
         IsTextbox = true,
         Step = 5,
@@ -37023,11 +39354,46 @@ lazyTab(HitboxTab, "Hitbox", function()
             end
         end
     })
+HitboxTab:Toggle({
+    Title = "↳◇ User Check",
+    Desc = "keeps hitboxes from going inside you",
+    Value = config.hitboxUserCheck == true,
+    Bind = function() return config.hitboxUserCheck end,
+    Callback = function(v)
+        config.hitboxUserCheck = v
+    end
+})
+HitboxTab:Slider({
+    Title = "↳◇ User Check Radius",
+    Desc = "how much room it leaves around you (studs)",
+    Step = 1,
+    Value = {
+        Min = 0,
+        Max = 50,
+        Default = config.hitboxUserRadius or 4
+    },
+    Callback = function(value)
+        config.hitboxUserRadius = value
+    end
+})
+HitboxTab:Slider({
+    Title = "↳◇ User Check Update Rate",
+    Desc = "times per second for close targets, far ones update less (LOD)",
+    Step = 5,
+    Value = {
+        Min = 5,
+        Max = 120,
+        Default = config.hitboxLodRate or 60
+    },
+    Callback = function(value)
+        config.hitboxLodRate = value
+    end
+})
 config.varibz.partDD.hitbox = {
     get = function() return config.hitboxTargetPart end,
     default = "HumanoidRootPart",
     el = HitboxTab:Dropdown({
-        Title = "↳ Target Part",
+        Title = "↳◇ Target Part",
         Desc = "wat part gets big",
         Values = config.varibz.bodyPartNames,
         Value = config.funcs.normParts(config.hitboxTargetPart, "HumanoidRootPart"),
@@ -37041,7 +39407,7 @@ config.varibz.partDD.hitbox = {
     })
 }
 HitboxTab:Slider({
-    Title = "↳ Hit Chance",
+    Title = "↳◇ Hit Chance",
     Desc = "how often the part is big",
     Step = 1,
     Suffix = "%",
@@ -37057,7 +39423,7 @@ HitboxTab:Slider({
 config.varibz.headLocks.hitbox = {
   get = function() return config.hitboxTargetPart end,
   el = HitboxTab:Slider({
-    Title = "↳ Headshot Chance",
+    Title = "↳◇ Headshot Chance",
     Desc = "hitchance²\n(needs ''Head'' + another part in Target Part)",
     Locked = not config.funcs.headChanceUnlocked(config.hitboxTargetPart),
     LockedTitle = "Needs ''Head'' + another part selected",
@@ -37080,7 +39446,7 @@ HitboxTab:Paragraph({
 })
 
 HitboxTab:Toggle({
-    Title = "Hitbox Visualizer",
+    Title = "◇ Hitbox Visualizer",
     Desc = "Show hitbox visualizer :7",
     Value = config.hitboxVisualizer.enabled or false,
     Bind = function() return config.hitboxVisualizer.enabled end,
@@ -37125,7 +39491,7 @@ lazyTab(ReachTab, "Reach", function()
     })
     
     ReachTab:Toggle({
-        Title = "Toggle Reach",
+        Title = "◇ Toggle Reach",
         Desc = "longer hurtbox basically",
         Locked = config.Compat.locked("reach"),
         LockedTitle = config.Compat.why("reach"),
@@ -37159,7 +39525,7 @@ lazyTab(ReachTab, "Reach", function()
     })
     
     ReachTab:Dropdown({
-        Title = "↳ Reach Type",
+        Title = "↳◇ Reach Type",
         Desc = "polyester dropdown",
         Values = {"Sphere", "Block"},
         Value = config.reach.type,
@@ -37170,7 +39536,7 @@ lazyTab(ReachTab, "Reach", function()
     })
     
     ReachTab:Dropdown({
-        Title = "↳ Reach Method",
+        Title = "↳◇ Reach Method",
         Desc = "make tool big, make weird touch big or shoot remoteys :o",
         Values = {"TouchTransmitter", "Size", "Remote"},
         Value = config.reach.method or "TouchTransmitter",
@@ -37184,7 +39550,7 @@ lazyTab(ReachTab, "Reach", function()
     })
     
     ReachTab:Input({
-        Title = "↳ Reach Distance",
+        Title = "↳◇ Reach Distance",
         Desc = "hurtboxsight",
         Placeholder = "10",
         Value = tostring(config.reach.distance),
@@ -37198,7 +39564,7 @@ lazyTab(ReachTab, "Reach", function()
     })
     
     config.varibz.reachRemotesInput = ReachTab:Input({
-        Title = "↳ Remote Gestalt",
+        Title = "↳◇ Remote Gestalt",
         Desc = "only fire remotes wit one of these words in their name, split by commas or new lines\n\nblank = back to the default list (Auto)",
         Placeholder = "hit, damage, attack, swing",
         Value = (tostring(config.reach.remoteName or "") ~= "") and tostring(config.reach.remoteName)
@@ -37214,7 +39580,7 @@ lazyTab(ReachTab, "Reach", function()
     })
     
     ReachTab:Dropdown({
-        Title = "↳ Remote Args",
+        Title = "↳◇ Remote Args",
         Desc = "(Remote method) what gets sent to the remote\nif nothing happens try another one :p",
         Values = {"Humanoid", "Part", "Character", "Part+Position", "Humanoid+Part"},
         Value = config.reach.remoteArgs or "Humanoid",
@@ -37231,7 +39597,7 @@ lazyTab(ReachTab, "Reach", function()
     })
     
     ReachTab:Toggle({
-        Title = "Show Visualizer",
+        Title = "◇ Show Visualizer",
         Desc = "visualize the weird hurtbox",
         Value = config.visualizer.enabled,
         Bind = function() return config.visualizer.enabled end,
@@ -37262,7 +39628,7 @@ lazyTab(ReachTab, "Reach", function()
     end
 
     ReachTab:Toggle({
-        Title = "Auto activate",
+        Title = "◇ Auto activate",
         Desc = "autoclicker 4 tools",
         Value = config.reach.autoSwing.enabled,
         Bind = function() return config.reach.autoSwing.enabled end,
@@ -37284,7 +39650,7 @@ lazyTab(ReachTab, "Reach", function()
     })
     
     ReachTab:Slider({
-        Title = "↳ Activate Delay",
+        Title = "↳◇ Activate Delay",
         Desc = "autoclicker delay lays",
         Step = 0.05,
         Suffix = "seconds",
@@ -37311,6 +39677,7 @@ local ClientTab = config.varibz.sec.player:Tab({
     IconColor = config.Gradow.uicolor.lightGray
 })
 lazyTab(ClientTab, "Client", function()
+    config.varibz.clientEls = {}
 
     ClientTab:Paragraph({
         Title = "Gravel",
@@ -37323,7 +39690,7 @@ lazyTab(ClientTab, "Client", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     ClientTab:Toggle({
-        Title = "Toggle Client Modifications ('N')",
+        Title = "◇ Toggle Client Modifications ('N')",
         Desc = "Enable/Disable ClientMods",
         Value = config.clientModEnabled or false,
         Bind = function() return config.clientModEnabled end,
@@ -37359,8 +39726,8 @@ lazyTab(ClientTab, "Client", function()
         Color = config.Gradow.uicolor.lightGreen
     })
 
-ClientTab:Toggle({
-    Title = "↳ Noclip",
+config.varibz.clientEls["↳ Noclip"] = ClientTab:Toggle({
+    Title = "↳◇ Noclip",
     Desc = "ghost and uhh backrooms",
     Value = config.noclipEnabled or false,
     Bind = function() return config.noclipEnabled end,
@@ -37373,7 +39740,7 @@ ClientTab:Toggle({
 })
 
 ClientTab:Dropdown({
-    Title = "⇵ Noclip Method",
+    Title = "⇵◇ Noclip Method",
     Desc = "how u go thru walls",
     Values = {"Character", "Part", "CFrame", "Part2", "Motor"},
     Value = config.noclipMethod or "Character",
@@ -37395,7 +39762,7 @@ function config.funcs.noclipUsesWall(m)
     return m == "CFrame" or m == "Motor" or m == "Part2"
 end
 config.noclipWallEl = ClientTab:Slider({
-    Title = "⇵ Noclip Wall Size",
+    Title = "⇵◇ Noclip Wall Size",
     Desc = "how *THICK* is dis wall",
     Locked = not config.funcs.noclipUsesWall(config.noclipMethod or "Character"),
     LockedTitle = "Needs ''CFrame'', ''Part2'' or ''Motor'' Noclip Method",
@@ -37412,23 +39779,19 @@ config.noclipWallEl = ClientTab:Slider({
     end
 })
 
-ClientTab:Toggle({
-    Title = "↳ Flight",
+config.varibz.clientEls["↳ Flight"] = ClientTab:Toggle({
+    Title = "↳◇ Flight",
     Desc = "/gamemode @s creative",
     Value = config.flightEnabled or false,
     Bind = function() return config.flightEnabled end,
     Callback = function(v)
         config.flightEnabled = v
-        if config.clientModEnabled then
-            config.funcs.cmods()
-        else
-            config.funcs.resetcmods()
-        end
+        config.funcs.cmods()
     end
 })
 
 ClientTab:Dropdown({
-    Title = "⇵ Flight Method",
+    Title = "⇵◇ Flight Method",
     Desc = "yoga levitation type shi",
     Values = {"BodyVelocity", "Velocity", "CFrame", "Part", "Motor"},
     Value = config.flightMethod or "BodyVelocity",
@@ -37442,7 +39805,7 @@ ClientTab:Dropdown({
 })
 
 ClientTab:Slider({
-    Title = "⇵ Flight Speed",
+    Title = "⇵◇ Flight Speed",
     Desc = "faster than flies",
     IsTextbox = true,
     Step = 1,
@@ -37457,8 +39820,8 @@ ClientTab:Slider({
     end
 })
 
-    ClientTab:Toggle({
-        Title = "↳ Enable Walkspeed",
+    config.varibz.clientEls["↳ Enable Walkspeed"] = ClientTab:Toggle({
+        Title = "↳◇ Enable Walkspeed",
         Desc = "flash",
         Value = config.walkspeedEnabled or false,
         Bind = function() return config.walkspeedEnabled end,
@@ -37471,7 +39834,7 @@ ClientTab:Slider({
     })
 
     ClientTab:Dropdown({
-        Title = "⇵ Walkspeed Method",
+        Title = "⇵◇ Walkspeed Method",
         Desc = "running exercise method",
         Values = {"Humanoid", "CFrame", "Velocity", "BodyVelocity", "Part", "Motor"},
         Value = config.walkspeedMethod or "Humanoid",
@@ -37485,7 +39848,7 @@ ClientTab:Slider({
     })
 
     ClientTab:Slider({
-        Title = "⇵ Walkspeed",
+        Title = "⇵◇ Walkspeed",
         Desc = "wally west",
         IsTextbox = true,
         Step = 1,
@@ -37503,8 +39866,8 @@ ClientTab:Slider({
         end
     })
 
-ClientTab:Toggle({
-    Title = "↳ Enable Infinite Jump",
+config.varibz.clientEls["↳ Enable Infinite Jump"] = ClientTab:Toggle({
+    Title = "↳◇ Enable Infinite Jump",
     Desc = "fly like a jetpack xd",
     Value = config.infjumpEnabled or false,
     Bind = function() return config.infjumpEnabled end,
@@ -37516,8 +39879,8 @@ ClientTab:Toggle({
     end
 })
 
-    ClientTab:Toggle({
-        Title = "↳ Enable Jumppower",
+    config.varibz.clientEls["↳ Enable Jumppower"] = ClientTab:Toggle({
+        Title = "↳◇ Enable Jumppower",
         Desc = "rabbit",
         Value = config.jumppowerEnabled or false,
         Bind = function() return config.jumppowerEnabled end,
@@ -37530,7 +39893,7 @@ ClientTab:Toggle({
     })
 
     ClientTab:Dropdown({
-        Title = "⇵ Jump Method",
+        Title = "⇵◇ Jump Method",
         Desc = "kinetic energy method",
         Values = {"Humanoid", "Velocity", "BodyVelocity", "CFrame", "Part", "Motor"},
         Value = config.jumppowerMethod or "Humanoid",
@@ -37544,7 +39907,7 @@ ClientTab:Toggle({
     })
 
     ClientTab:Slider({
-        Title = "⇵ Jumppower",
+        Title = "⇵◇ Jumppower",
         Desc = "rabbit powa",
         IsTextbox = true,
         Step = 1,
@@ -37562,8 +39925,8 @@ ClientTab:Toggle({
         end
     })
 
-ClientTab:Toggle({
-    Title = "↳ Enable Gravity",
+config.varibz.clientEls["↳ Enable Gravity"] = ClientTab:Toggle({
+    Title = "↳◇ Enable Gravity",
     Desc = "gravitons r real",
     Value = config.gravityEnabled or false,
     Bind = function() return config.gravityEnabled end,
@@ -37576,7 +39939,7 @@ ClientTab:Toggle({
 })
 
 ClientTab:Slider({
-    Title = "⇵ Gravity Value",
+    Title = "⇵◇ Gravity Value",
     Desc = "how much gravitons pass thru u",
     IsTextbox = true,
     Step = 1,
@@ -37594,8 +39957,8 @@ ClientTab:Slider({
     end
 })
 
-    ClientTab:Toggle({
-        Title = "↳ Enable HipHeight",
+    config.varibz.clientEls["↳ Enable HipHeight"] = ClientTab:Toggle({
+        Title = "↳◇ Enable HipHeight",
         Desc = "''u float 5 feet off the ground you jackass''",
         Value = config.hipHeightEnabled or false,
         Bind = function() return config.hipHeightEnabled end,
@@ -37608,7 +39971,7 @@ ClientTab:Slider({
     })
 
     ClientTab:Slider({
-        Title = "⇵ HipHeight",
+        Title = "⇵◇ HipHeight",
         Desc = "imagine airwalking in 2001",
         IsTextbox = true,
         Step = 0.5,
@@ -37634,190 +39997,46 @@ ClientTab:Slider({
         Color = config.Gradow.uicolor.lightGreen
     })
 
-    ClientTab:Toggle({
-        Title = "Truss",
+    config.varibz.clientEls["Truss"] = ClientTab:Toggle({
+        Title = "◇ Truss",
         Desc = "invisible ladder 2 heaven, trust",
         Value = config.trussEnabled or false,
         Bind = function() return config.trussEnabled end,
         Callback = function(v)
             config.trussEnabled = v
-            if v then
-                local character = localPlayer.Character
-                if not character then
-                    config.funcs.n({
-                        Title = "Gravel.cc",
-                        Content = "Character not found!",
-                        Audio = "rbxassetid://17208361335",
-                        Length = 1,
-                        Image = "rbxassetid://4483362458",
-                        BarColor = Color3.fromRGB(255, 0, 0)
-                    })
-                    return
-                end
-                
-                local rootPart = character:FindFirstChild("HumanoidRootPart")
-                if not rootPart then
-                    config.funcs.n({
-                        Title = "Gravel.cc",
-                        Content = "HumanoidRootPart not found!",
-                        Audio = "rbxassetid://17208361335",
-                        Length = 1,
-                        Image = "rbxassetid://4483362458",
-                        BarColor = Color3.fromRGB(255, 0, 0)
-                    })
-                    return
-                end
-                
-                if config.trussPart then
-                    config.trussPart:Destroy()
-                    config.trussPart = nil
-                end
-                
-                if config.trussConnection then
-                    config.trussConnection:Disconnect()
-                    config.trussConnection = nil
-                end
-                
-                config.trussPart = Instance.new("TrussPart")
-                config.trussPart.Transparency = 1
-                config.trussPart.Size = Vector3.new(2, 10, 2)
-                config.trussPart.Parent = excusemesir.Workspace
-                config.trussPart.CanCollide = true
-                config.trussPart.Name = config.rngifynames.instname("truss_part")
-                
-                config.trussConnection = config.funcs.HB("truss2", 0, function()
-                    if config.trussEnabled and config.trussPart and rootPart and rootPart.Parent then
-                        config.trussPart.CFrame = rootPart.CFrame * CFrame.new(0, 0, -1.5)
-                    else
-                        if config.trussConnection then
-                            config.trussConnection:Disconnect()
-                            config.trussConnection = nil
-                        end
-                    end
-                end)
-                
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Truss: Enabled",
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(0, 255, 0)
-                })
-            else
-                if config.trussPart then
-                    config.trussPart:Destroy()
-                    config.trussPart = nil
-                end
-                
-                if config.trussConnection then
-                    config.trussConnection:Disconnect()
-                    config.trussConnection = nil
-                end
-                
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Truss: Disabled",
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(255, 0, 0)
-                })
-            end
+            config.funcs.clientSync()
+            config.funcs.n({
+                Title = "Gravel.cc",
+                Content = "Truss: " .. (not v and "Disabled" or config.clientModEnabled and "Enabled" or "waiting for ClientMods"),
+                Audio = "rbxassetid://17208361335",
+                Length = 1,
+                Image = "rbxassetid://4483362458",
+                BarColor = v and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+            })
         end
     })
-    
-    ClientTab:Toggle({
-        Title = "Airwalk",
+
+    config.varibz.clientEls["Airwalk"] = ClientTab:Toggle({
+        Title = "◇ Airwalk",
         Desc = "imagine changing ur hipheight in 2420",
         Value = config.airwalkEnabled or false,
         Bind = function() return config.airwalkEnabled end,
         Callback = function(v)
             config.airwalkEnabled = v
-            if v then
-                local character = excusemesir.Players.LocalPlayer.Character
-                if not character then
-                    config.funcs.n({
-                        Title = "Gravel.cc",
-                        Content = "Character not found!",
-                        Audio = "rbxassetid://17208361335",
-                        Length = 1,
-                        Image = "rbxassetid://4483362458",
-                        BarColor = Color3.fromRGB(255, 0, 0)
-                    })
-                    return
-                end
-                
-                local rootPart = character:FindFirstChild("HumanoidRootPart")
-                if not rootPart then
-                    config.funcs.n({
-                        Title = "Gravel.cc",
-                        Content = "HumanoidRootPart not found!",
-                        Audio = "rbxassetid://17208361335",
-                        Length = 1,
-                        Image = "rbxassetid://4483362458",
-                        BarColor = Color3.fromRGB(255, 0, 0)
-                    })
-                    return
-                end
-                
-                config.airwalkPart = Instance.new("Part")
-                config.airwalkPart.Transparency = 1
-                config.airwalkPart.Size = Vector3.new(7, 2, 3)
-                config.airwalkPart.Parent = excusemesir.Workspace
-                config.airwalkPart.CanCollide = true
-                config.airwalkPart.Anchored = true
-                config.airwalkPart.Name = config.rngifynames.instname("airwalk_part")
-                
-                if config.airwalkConnection then
-                    config.airwalkConnection:Disconnect()
-                    config.airwalkConnection = nil
-                end
-                
-                config.airwalkConnection = config.funcs.HB("airwalk2", 0, function()
-                    if config.airwalkEnabled and config.airwalkPart and rootPart and rootPart.Parent then
-                        config.airwalkPart.CFrame = rootPart.CFrame + Vector3.new(0, -4, 0)
-                    else
-                        if config.airwalkConnection then
-                            config.airwalkConnection:Disconnect()
-                            config.airwalkConnection = nil
-                        end
-                    end
-                end)
-                
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Airwalk: Enabled",
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(0, 255, 0)
-                })
-            else
-                if config.airwalkPart then
-                    config.airwalkPart:Destroy()
-                    config.airwalkPart = nil
-                end
-                
-                if config.airwalkConnection then
-                    config.airwalkConnection:Disconnect()
-                    config.airwalkConnection = nil
-                end
-                
-                config.funcs.n({
-                    Title = "Gravel.cc",
-                    Content = "Airwalk: Disabled",
-                    Audio = "rbxassetid://17208361335",
-                    Length = 1,
-                    Image = "rbxassetid://4483362458",
-                    BarColor = Color3.fromRGB(255, 0, 0)
-                })
-            end
+            config.funcs.clientSync()
+            config.funcs.n({
+                Title = "Gravel.cc",
+                Content = "Airwalk: " .. (not v and "Disabled" or config.clientModEnabled and "Enabled" or "waiting for ClientMods"),
+                Audio = "rbxassetid://17208361335",
+                Length = 1,
+                Image = "rbxassetid://4483362458",
+                BarColor = v and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+            })
         end
     })
-    
+
     ClientTab:Toggle({
-        Title = "Auto Respawn",
+        Title = "◇ Auto Respawn",
         Desc = "''how tf u came back alive?''",
         Value = config.autorespawnEnabled or false,
         Bind = function() return config.autorespawnEnabled end,
@@ -37848,7 +40067,7 @@ ClientTab:Slider({
     })
 
     ClientTab:Dropdown({
-        Title = "↳ Respawn Method",
+        Title = "↳◇ Respawn Method",
         Desc = "how da heck do i put u",
         Values = {"CFrame", "Motor", "Part"},
         Value = config.autorespawnType or "CFrame",
@@ -37859,7 +40078,7 @@ ClientTab:Slider({
     })
 
     ClientTab:Slider({
-        Title = "↳ Respawn Hold",
+        Title = "↳◇ Respawn Hold",
         Desc = "autore fighting ping and game overriding",
         IsTextbox = true,
         Step = 1,
@@ -37873,6 +40092,7 @@ ClientTab:Slider({
             config.autorespawnHold = value
         end
     })
+    config.funcs.clientSync()
 end)
 
 --World Tab
@@ -37893,7 +40113,7 @@ lazyTab(WorldTab, "World", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     WorldTab:Toggle({
-        Title = "ProxPrompts Mods",
+        Title = "◇ ProxPrompts Mods",
         Desc = "edit dem ''Press 'E' 2 interact prompts''",
         Value = config.worldProximityEnabled or false,
         Bind = function() return config.worldProximityEnabled end,
@@ -37910,7 +40130,7 @@ lazyTab(WorldTab, "World", function()
         end
     })
     WorldTab:Slider({
-        Title = "↳ Hold Duration",
+        Title = "↳◇ Hold Duration",
         Desc = "uhh how long should I interact :s",
         Step = 0.1,
         Value = {
@@ -37923,7 +40143,7 @@ lazyTab(WorldTab, "World", function()
         end
     })
     WorldTab:Slider({
-        Title = "↳ Max Activation Range",
+        Title = "↳◇ Max Activation Range",
         Desc = "i can see it from 1000 studs away :D",
         IsTextbox = true,
         Step = 10,
@@ -37937,7 +40157,7 @@ lazyTab(WorldTab, "World", function()
         end
     })
     WorldTab:Slider({
-        Title = "↳ Max Indication Range",
+        Title = "↳◇ Max Indication Range",
         Desc = "i can see it from 1000 studs away :D\nbut it's just the indication",
         IsTextbox = true,
         Step = 10,
@@ -37957,7 +40177,7 @@ lazyTab(WorldTab, "World", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     WorldTab:Toggle({
-        Title = "X-Ray",
+        Title = "◇ X-Ray",
         Desc = "turn on Electromagnetic X-Rays",
         Value = config.worldXrayEnabled or false,
         Bind = function() return config.worldXrayEnabled end,
@@ -37974,7 +40194,7 @@ lazyTab(WorldTab, "World", function()
         end
     })
     WorldTab:Slider({
-        Title = "↳ Transparency",
+        Title = "↳◇ Transparency",
         Desc = "xray powa",
         Step = 0.05,
         Value = {
@@ -37987,7 +40207,7 @@ lazyTab(WorldTab, "World", function()
         end
     })
     WorldTab:Dropdown({
-        Title = "↳ X-Ray Blacklist",
+        Title = "↳◇ X-Ray Blacklist",
         Desc = "x-ray hates that part drop-down",
         Values = {"Humanoids", "TouchInterests", "ClickDetectors", "ProximityPrompts", "Tools"},
         Value = config.worldXrayBlacklist or {"Humanoids"},
@@ -38003,7 +40223,7 @@ lazyTab(WorldTab, "World", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     WorldTab:Dropdown({
-        Title = "Function 2 Fire",
+        Title = "◇ Function 2 Fire",
         Desc = "fire this fire that fire wifi fire ram",
         Values = config.Compat.fireTypes(),
         LockedOptions = config.Compat.fireLocks(),
@@ -38030,7 +40250,7 @@ lazyTab(WorldTab, "World", function()
         end
     })
     WorldTab:Toggle({
-        Title = "↳ Loop Fire All",
+        Title = "↳◇ Loop Fire All",
         Desc = "minigun fire gun",
         Value = config.worldLoopFireEnabled or false,
         Bind = function() return config.worldLoopFireEnabled end,
@@ -38047,7 +40267,7 @@ lazyTab(WorldTab, "World", function()
         end
     })
     WorldTab:Slider({
-        Title = "↳ Interval",
+        Title = "↳◇ Interval",
         Desc = "minigun fire gun shoot delay",
         Step = 0.1,
         Suffix = "s",
@@ -38062,7 +40282,7 @@ lazyTab(WorldTab, "World", function()
     })
 WorldTab:Space()
 WorldTab:Toggle({
-    Title = "Interaction Aura",
+    Title = "◇ Interaction Aura",
     Desc = "Only fire interactions with a weird ''aura'' :o",
     Value = config.interactionAuraEnabled or false,
     Bind = function() return config.interactionAuraEnabled end,
@@ -38081,7 +40301,7 @@ WorldTab:Toggle({
 })
 
 WorldTab:Slider({
-    Title = "↳ Aura Radius",
+    Title = "↳◇ Aura Radius",
     Desc = "how big thr blob is",
     IsTextbox = true,
     Step = 10,
@@ -38097,7 +40317,7 @@ WorldTab:Slider({
 })
 
 WorldTab:Toggle({
-    Title = "↳ Show Aura Visualizer",
+    Title = "↳◇ Show Aura Visualizer",
     Desc = "make cool visualizer blob",
     Value = config.interactionAuraVisualizer or false,
     Bind = function() return config.interactionAuraVisualizer end,
@@ -38136,7 +40356,7 @@ MiscTab:Paragraph({
     Color = config.Gradow.uicolor.lightGreen
 })
 MiscTab:Toggle({
-    Title = "BHop ('V')",
+    Title = "◇ BHop ('V')",
     Desc = "Toggle bunny hop on/off",
     Value = config.bhop.enabled or false,
     Bind = function() return config.bhop.enabled end,
@@ -38153,7 +40373,58 @@ MiscTab:Toggle({
     end
 })
 MiscTab:Toggle({
-    Title = "Freecam ('P')",
+    Title = "◇ Camera Noclip",
+    Desc = "cam goes thru parts lulz",
+    Value = config.cameraNoclip or false,
+    Bind = function() return config.cameraNoclip end,
+    Callback = function(v)
+        config.funcs.setCameraNoclip(v)
+    end
+})
+MiscTab:Toggle({
+    Title = "◇ Anti-Recoil",
+    Desc = "pulls ur view down while ur ''inputing''",
+    Value = config.antiRecoil or false,
+    Bind = function() return config.antiRecoil end,
+    Callback = function(v)
+        config.antiRecoil = v
+    end
+})
+MiscTab:Toggle({
+    Title = "↳◇ Require AimKey",
+    Desc = "only pulls while the Aim Bind is held :p",
+    Value = config.antiRecoilRequireKey == true,
+    Bind = function() return config.antiRecoilRequireKey end,
+    Callback = function(v)
+        config.antiRecoilRequireKey = v
+    end
+})
+MiscTab:Slider({
+    Title = "↳◇ Recoil Compensation",
+    Desc = "how hard it pulls down :v",
+    Step = 1,
+    Value = {
+        Min = 0,
+        Max = 90,
+        Default = config.recoilComp or 10
+    },
+    Callback = function(value)
+        config.recoilComp = value
+    end
+})
+MiscTab:Dropdown({
+    Title = "↳◇ Anti-Recoil Method",
+    Desc = "how it moves ur view",
+    Values = { "CFrame", "MouseMoveRel" },
+    LockedOptions = config.Compat.aimMethodLocks(),
+    Value = config.antiRecoilMethod or "CFrame",
+    Multi = false,
+    Callback = function(v)
+        config.antiRecoilMethod = v == "MouseMoveRel" and config.Compat.ok("aim_mousemove") and v or "CFrame"
+    end
+})
+MiscTab:Toggle({
+    Title = "◇ Freecam ('P')",
     Desc = "fly wit camera :3",
     Value = config.freecam or false,
     Bind = function() return config.freecam end,
@@ -38174,7 +40445,7 @@ MiscTab:Toggle({
     end
 })
     MiscTab:Toggle({
-        Title = "Custom Camera Zoom",
+        Title = "◇ Custom Camera Zoom",
         Desc = "lets u change the max zoom",
         Value = config.camZoomEnabled or false,
         Bind = function() return config.camZoomEnabled end,
@@ -38184,7 +40455,7 @@ MiscTab:Toggle({
         end
     })
     MiscTab:Slider({
-        Title = "↳ Max Zoom Distance",
+        Title = "↳◇ Max Zoom Distance",
         Desc = "big zoom",
         IsTextbox = true,
         Step = 1,
@@ -38196,7 +40467,7 @@ MiscTab:Toggle({
         end
     })
     MiscTab:Toggle({
-        Title = "AntiAfk",
+        Title = "◆ AntiAfk",
         Desc = "Prevents idle kick :p",
         Value = config.antiafk or false,
         Bind = function() return config.antiafk end,
@@ -38213,7 +40484,7 @@ MiscTab:Toggle({
         end
     })
     MiscTab:Toggle({
-        Title = "↳ Save GPU While Idle",
+        Title = "↳◆ Save GPU While Idle",
         Desc = "AntiAfk also saves ur GPU while nobody touches anything\n\nwakes up on the first input :3",
         Value = config.antiafkSaver ~= false,
         Bind = function() return config.antiafkSaver ~= false end,
@@ -38222,7 +40493,7 @@ MiscTab:Toggle({
         end
     })
     MiscTab:Slider({
-        Title = "↳ Idle After",
+        Title = "↳◆ Idle After",
         Desc = "how long without any\ninput counts as idle :p",
         IsTextbox = true,
         Step = 5,
@@ -38232,7 +40503,7 @@ MiscTab:Toggle({
         end
     })
     MiscTab:Dropdown({
-        Title = "↳ Idle Saver",
+        Title = "↳◆ Idle Saver",
         Desc = "what happens when idle\nDisable 3D Rendering = the dat white screen\n\nLower FPS Cap = fps to 10 until u come bak",
         Values = { "Disable 3D Rendering", "Lower FPS Cap" },
         Value = config.antiafkModes or { "Disable 3D Rendering", "Lower FPS Cap" },
@@ -38248,7 +40519,7 @@ MiscTab:Paragraph({
     Color = config.Gradow.uicolor.lightGreen
 })
 MiscTab:Toggle({
-    Title = "WallOver",
+    Title = "◇ WallOver",
     Desc = "Enable/Disable WallOver\n(allows you to shoot over walls1!1!)",
     Value = config.camYOffsetEnabled or false,
     Bind = function() return config.camYOffsetEnabled end,
@@ -38292,7 +40563,7 @@ MiscTab:Toggle({
 })
 
 MiscTab:Slider({
-    Title = "↳ WallOver Offset Value",
+    Title = "↳◇ WallOver Offset Value",
     Desc = "y is ur camera so high??",
     IsTextbox = true,
     Step = 1,
@@ -38418,7 +40689,7 @@ MiscTab:Slider({
     end
 
     banishPlayersDropdown = MiscTab:Dropdown({
-        Title = "↳ Banish Players",
+        Title = "↳❖ Banish Players",
         Desc = "who 2 fling",
         Values = banishPlayerCandidates(),
         Value = {},
@@ -38440,7 +40711,7 @@ MiscTab:Slider({
     end)
 
     banishNpcsDropdown = MiscTab:Dropdown({
-        Title = "↳ Banish NPCs",
+        Title = "↳❖ Banish NPCs",
         Desc = "who 2 fling\n(same-named npcs get numbered)",
         Values = banishNpcCandidates(),
         Value = {},
@@ -38758,7 +41029,7 @@ MiscTab:Slider({
         end)
     end
     MiscTab:Toggle({
-        Title = "Seek",
+        Title = "❖ Seek",
         Desc = "views the target :o",
         Value = false,
         Callback = function(v)
@@ -38767,7 +41038,7 @@ MiscTab:Slider({
         end
     })
     MiscTab:Slider({
-        Title = "Prediction",
+        Title = "◆ Prediction",
         Desc = "''who needs prediction for flinging 🥀💔''",
         Step = 0.05,
         Suffix = "s",
@@ -38781,7 +41052,7 @@ MiscTab:Slider({
         end
     })
     MiscTab:Toggle({
-        Title = "Ignore Sitting",
+        Title = "◆ Ignore Sitting",
         Desc = "skips targets that are sitting :p",
         Value = config.banishIgnoreSitting ~= false,
         Bind = function() return config.banishIgnoreSitting end,
@@ -38790,7 +41061,7 @@ MiscTab:Slider({
         end
     })
     config.banishToggleEl = MiscTab:Toggle({
-        Title = "Banish Selected",
+        Title = "❖ Banish Selected",
         Desc = "flings whoever's picked :p",
         Value = false,
         Bind = function() return config.banishActive end,
@@ -38799,76 +41070,6 @@ MiscTab:Slider({
         end
     })
 
-MiscTab:Paragraph({
-    Title = "pls ignore",
-    Desc = "random shi nobody asked for >:]",
-    Color = config.Gradow.uicolor.lightGreen
-})
-
-    MiscTab:Button({
-        Title = "badapple (pls ignore)",
-        Desc = "alt+f4",
-        Callback = function()
-              loadstring(getgist_(getgenv().HttpUrlz_.ewitsabadapple))()
-        end
-    })
-
-    MiscTab:Button({
-        Title = "bringparts (pls ignore)",
-        Desc = "WHO FLUNGED ME1!!11!1 D:",
-        Callback = function()
-              loadstring(getgist_(getgenv().HttpUrlz_.tpuabasically))()
-        end
-    })
-
-    MiscTab:Button({
-        Title = "Brick.cc (pls ignore)",
-        Desc = "I has da powa of unanchored (brick would no longer be updated :c)",
-        Callback = function()
-              loadstring(getgist_(getgenv().HttpUrlz_.imbricked))()
-        end
-    })
-
-    MiscTab:Button({
-        Title = "🍪 (pls ignore)",
-        Desc = "wowzerz iz dats a cookie?!",
-        Callback = function()
-            WindUI:Notify({
-                Title = "wowo SOosoo yummy :3",
-                Content = "$10",
-                Icon = "shovel",
-                Duration = 1
-            })
-        end
-    })
-
-    MiscTab:Button({
-        Title = "invistool (pls ignore)",
-        Desc = "why do u need ts\njust use FakNet gng ;_;",
-        Callback = function()
-           config.funcs.ineedinvistool()
-            WindUI:Notify({
-                Title = "I'm hiding :3",
-                Content = "wouldn't call a script without an invistool",
-                Icon = "shovel",
-                Duration = 1
-            })
-        end
-    })
-
-    MiscTab:Button({
-        Title = "iwanttobanishthisspecificplayer (pls ignore)",
-        Desc = "'iwanttobanishthisspecificplayer' sick gui name for a fling script right??",
-        Callback = function()
-           loadstring(getgist_(getgenv().HttpUrlz_.wflingguiname))()
-            WindUI:Notify({
-                Title = "insane gui name",
-                Content = "right???",
-                Icon = "shovel",
-                Duration = 1
-            })
-        end
-    })
 end)
 
 --Farm Tab
@@ -38890,7 +41091,7 @@ lazyTab(FarmTab, "Farm", function()
     })
     
     FarmTab:Toggle({
-        Title = "Toggle AutoFarm ('F')",
+        Title = "◇ Toggle AutoFarm ('F')",
         Desc = "Enable/Disable AutoFarm",
         Value = config.autoFarmEnabled or false,
         Bind = function() return config.autoFarmEnabled end,
@@ -38921,7 +41122,7 @@ lazyTab(FarmTab, "Farm", function()
     })
     
     FarmTab:Dropdown({
-        Title = "↳ Align Part",
+        Title = "↳◇ Align Part",
         Desc = "align to dat crosshair lole",
         Values = {"Head", "HumanoidRootPart"},
         Value = config.autoFarmTargetPart or "Head",
@@ -38932,7 +41133,7 @@ lazyTab(FarmTab, "Farm", function()
     })
     
     FarmTab:Slider({
-        Title = "↳ TP Max Range",
+        Title = "↳◇ TP Max Range",
         Desc = "eyesight²",
         IsTextbox = true,
         Step = 50,
@@ -38947,7 +41148,7 @@ lazyTab(FarmTab, "Farm", function()
     })
     
     FarmTab:Slider({
-        Title = "↳ TP Distance",
+        Title = "↳◇ TP Distance",
         Desc = "arms",
         IsTextbox = true,
         Step = 1,
@@ -38962,7 +41163,7 @@ lazyTab(FarmTab, "Farm", function()
     })
     
     FarmTab:Slider({
-        Title = "↳ Vertical Offset",
+        Title = "↳◇ Vertical Offset",
         Desc = "uhhhh to upwards or downwards",
         IsTextbox = true,
         Step = 1,
@@ -38982,7 +41183,7 @@ lazyTab(FarmTab, "Farm", function()
         Color = config.Gradow.uicolor.lightGreen
     })
 FarmTab:Toggle({
-    Title = "Cframe View",
+    Title = "◇ Cframe View",
     Desc = "view randos with cframe view & kill em >:]",
     Value = config.cframeView or false,
     Bind = function() return config.cframeView end,
@@ -38999,7 +41200,7 @@ FarmTab:Toggle({
     end
 })
 FarmTab:Slider({
-    Title = "↳ Zoom",
+    Title = "↳◇ Zoom",
     Desc = "cframe view distance from target :7",
     IsTextbox = true,
     Step = 1,
@@ -39311,7 +41512,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Dropdown({
-        Title = "Server",
+        Title = "◇ Server",
         Desc = "wat server to join :o",
         Values = { "Lowest Ping", "Highest Ping", "Less Populated", "Highly Populated" },
         Value = config.serverMode or { "Lowest Ping" },
@@ -39379,7 +41580,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Toggle({
-        Title = "Detect Staffs",
+        Title = "◇ Detect Staffs",
         Desc = "admins r evil",
         Value = config.staffDetect or false,
         Bind = function() return config.staffDetect end,
@@ -39397,7 +41598,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Dropdown({
-        Title = "↳ GetAway Method",
+        Title = "↳◇ GetAway Method",
         Desc = "I wanna runaway, i wanna runaway\nand were out this place, I wanna runaway\njust you and I- I- II\n\nok dis meme is old :1",
         Values = { "Notify", "Join", "Panic", "Unload Gravel" },
         Value = config.staffGetAway or { "Notify" },
@@ -39409,7 +41610,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Input({
-        Title = "↳ Min Group Rank",
+        Title = "↳◇ Min Group Rank",
         Desc = "group games only: anyone at/above this rank counts as staff",
         Placeholder = "100",
         Value = tostring(config.staffMinRank or 100),
@@ -39421,7 +41622,7 @@ lazyTab(ServerTab, "Server", function()
     })
     ServerTab:Space()
     ServerTab:Toggle({
-        Title = "Network Visualizer",
+        Title = "◇ Network Visualizer",
         Desc = "I'm actually here btw",
         Value = config.netVis.enabled or false,
         Bind = function() return config.netVis.enabled end,
@@ -39438,7 +41639,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     config.faknetEl = ServerTab:Toggle({
-        Title = "Toggle FakNet ('J')",
+        Title = "◇ Toggle FakNet ('J')",
         Desc = "PostSimulation & Weld & CFrame abuser 9000",
         Value = config.faknet or false,
         Bind = function() return config.faknet end,
@@ -39462,7 +41663,7 @@ lazyTab(ServerTab, "Server", function()
         Color = config.Gradow.uicolor.lightGreen
     })
     ServerTab:Toggle({
-        Title = "Desync",
+        Title = "◇ Desync",
         Desc = "it's not raknet desync it's uhhh smth-smth that still desyncs u\n\nnmight clash with features in ClientTab",
         Value = config.desync or false,
         Bind = function() return config.desync end,
@@ -39473,7 +41674,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Dropdown({
-        Title = "↳ Desync Method",
+        Title = "↳◇ Desync Method",
         Desc = "Seat&Weld = the old seat trick that still works lmfao XD\n\nPostSimulation = freezes ur pos for others basically like Position Delay at infinite :p",
         Values = { "Seat&Weld", "PostSimulation" },
         Value = config.desyncMethod or "Seat&Weld",
@@ -39486,7 +41687,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     config.hideMeEl = ServerTab:Toggle({
-        Title = "↳ Hide Me",
+        Title = "↳◇ Hide Me",
         Desc = "tps ur server pos extremely far away so nobody can find/hit u\n\nDesync: hidden the whole time\nPosition Stutter: hidden only while a stutter freeze happens :p",
         Locked = not ((config.desync and config.desyncMethod == "PostSimulation") or (config.fakePing and config.fakePingMethod == "PostSimulation")),
         LockedTitle = ((config.desyncMethod == "PostSimulation") or (config.fakePingMethod == "PostSimulation")) and "Needs Desync or Position Stutter\nturned on" or "Needs ''PostSimulation'' on\nDesync or Position Stutter",
@@ -39499,7 +41700,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     config.hideMethodEl = ServerTab:Dropdown({
-        Title = "  ⇵ Hide Method",
+        Title = "⇵◇ Hide Method",
         Desc = "FarSync: uses extreme position displacement\nUnderSync: puts ur server pos below the position u see locally",
         Values = { "FarSync", "UnderSync" },
         Value = config.hideMethod or "UnderSync",
@@ -39513,7 +41714,7 @@ lazyTab(ServerTab, "Server", function()
         end
     })
     config.rapidDisplaceEl = ServerTab:Toggle({
-        Title = "⇵ Rapid Displacement",
+        Title = "⇵◇⚠ Rapid Displacement",
         Desc = "ur server position jumps to a new far spot nonstop while hidden\nmight be useful for some games but can ban you\nand can get laggy :c",
         Locked = not ((config.desyncMethod == "PostSimulation" or config.fakePingMethod == "PostSimulation") and config.hideMethod == "FarSync"),
         LockedTitle = "Needs Hide Method: FarSync",
@@ -39538,7 +41739,7 @@ lazyTab(ServerTab, "Server", function()
     end
 
     ServerTab:Toggle({
-        Title = "Position Delay",
+        Title = "◇ Position Delay",
         Desc = "it's not raknet network delay it's uhhh smth-smth that still delays ur position\n\nmight clash with features in ClientTab",
         Value = config.networkDelayEnabled or false,
         Bind = function() return config.networkDelayEnabled end,
@@ -39549,7 +41750,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Slider({
-        Title = "↳ Delay Amount",
+        Title = "↳◇ Delay Amount",
         Desc = "how late others see u",
         Step = 1,
         Suffix = " ms",
@@ -39565,7 +41766,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Toggle({
-        Title = "Position Stutter",
+        Title = "◇ Position Stutter",
         Desc = "it's not raknet fakeping it's uhhh smth-smth that still stutters ur position\n\nmight clash with features in ClientTab",
         Value = config.fakePing or false,
         Bind = function() return config.fakePing end,
@@ -39575,7 +41776,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Dropdown({
-        Title = "↳ Stutter Method",
+        Title = "↳◇ Stutter Method",
         Desc = "PostSimulation: freezes the pos others get for a bit\nSeat&Weld: the old seat trick :p",
         Values = { "PostSimulation", "Seat&Weld" },
         Value = config.fakePingMethod or "PostSimulation",
@@ -39589,7 +41790,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Slider({
-        Title = "↳ Stutter Length",
+        Title = "↳◇ Stutter Length",
         Desc = "max freeze length per stutter",
         Step = 10,
         Suffix = " ms",
@@ -39604,7 +41805,7 @@ lazyTab(ServerTab, "Server", function()
     })
 
     ServerTab:Toggle({
-        Title = "↳ Auto Replication",
+        Title = "↳◇ Auto Replication",
         Desc = "nudges ur real pos a tiny bit while ur standing still so it keeps actively replicating even when ur idling\ntbh dude robloxs replication when it's idling just succs :/",
         Value = config.autoReplication ~= false,
         Bind = function() return config.autoReplication end,
@@ -39613,7 +41814,7 @@ lazyTab(ServerTab, "Server", function()
         end
     })
     config.anchorMeEl = ServerTab:Toggle({
-        Title = "↳ Anchor Me",
+        Title = "↳◇⚠ Anchor Me",
         Desc = "anchors ur root in the server not client which can make ur ''high'' ping more believable ig :p\n\ncan be detectable also might break stuff",
         Locked = not ((config.desync and config.desyncMethod == "PostSimulation") or (config.fakePing and config.fakePingMethod == "PostSimulation")),
         LockedTitle = ((config.desyncMethod == "PostSimulation") or (config.fakePingMethod == "PostSimulation")) and "Needs Desync or Position Stutter\nturned on" or "Needs ''PostSimulation'' on\nDesync or Position Stutter",
@@ -39626,14 +41827,14 @@ lazyTab(ServerTab, "Server", function()
     })
     ServerTab:Space()
     ServerTab:Toggle({
-        Title = "Backtracking",
+        Title = "◇ Backtracking",
         Desc = "is there even a raknet backtracking??... I lowk don't know-",
         Value = config.backtrack or false,
         Bind = function() return config.backtrack end,
         Callback = function(v) config.backtrack = v and true or false end
     })
     ServerTab:Slider({
-        Title = "↳ Backtrack Time",
+        Title = "↳◇ Backtrack Time",
         Desc = "how far back",
         IsTextbox = true,
         Step = 10,
@@ -39642,14 +41843,14 @@ lazyTab(ServerTab, "Server", function()
         Callback = function(value) config.backtrackMs = value end
     })
     ServerTab:Toggle({
-        Title = "↳ Backtrack Visualizer",
+        Title = "↳◇ Backtrack Visualizer",
         Desc = "where they actually are rn",
         Value = config.backtrackVisualizer or false,
         Bind = function() return config.backtrackVisualizer end,
         Callback = function(v) config.backtrackVisualizer = v and true or false end
     })
     ServerTab:Toggle({
-        Title = "⇵ Visualizer see-thru walls",
+        Title = "⇵◇ Visualizer see-thru walls",
         Desc = "see the boxes thru wallz",
         Value = config.backtrackThroughWalls ~= false,
         Bind = function() return config.backtrackThroughWalls end,
@@ -39674,7 +41875,7 @@ lazyTab(BGMTab, "BGM", function()
     })
     
     BGMTab:Toggle({
-        Title = "Play Music",
+        Title = "◆ Play Music",
         Desc = "Enable/Disable Background Music",
         Value = config.BMGLib.IsPlaying or false,
         Callback = function(v)
@@ -39703,7 +41904,7 @@ lazyTab(BGMTab, "BGM", function()
     
     local __aqu3BJRzdm8s, __SZxnn6yalUfw
     BGMTab:Input({
-        Title = "New Music ID",
+        Title = "❖ New Music ID",
         Desc = "add dat music",
         Placeholder = "132061315707843",
         Value = "",
@@ -39714,7 +41915,7 @@ lazyTab(BGMTab, "BGM", function()
     })
     
     BGMTab:Input({
-        Title = "Music Title",
+        Title = "❖ Music Title",
         Desc = "I need a name music",
         Placeholder = "insanely cool music",
         Value = "",
@@ -39779,7 +41980,7 @@ lazyTab(BGMTab, "BGM", function()
     end
 
     local dropdownMusic = BGMTab:Dropdown({
-        Title = "Select Music",
+        Title = "◆ Select Music",
         Desc = "pick 1 to loop it, pick more and it shuffles them :o",
         Values = config.BMGLib:getDropdownValues(),
         Value = config.BMGLib:getSelectedValues(),
@@ -39822,7 +42023,7 @@ lazyTab(BGMTab, "BGM", function()
     })
     
     BGMTab:Slider({
-        Title = "Volume",
+        Title = "◆ Volume",
         Desc = "loudness lol",
         Step = 0.1,
         Value = {
@@ -39836,7 +42037,7 @@ lazyTab(BGMTab, "BGM", function()
     })
     
     BGMTab:Slider({
-        Title = "Pitch",
+        Title = "◆ Pitch",
         Desc = "pitches gets stitches",
         Step = 0.05,
         Value = {
@@ -39867,7 +42068,7 @@ lazyTab(BGMTab, "BGM", function()
         })
         config.BMGLib:setRef(kind .. "Toggle", tgl)
         local dd = BGMTab:Dropdown({
-            Title = "↳ " .. label .. " List",
+            Title = "↳◆ " .. label .. " List",
             Desc = "select more than one and it picks a random one each time",
             Values = config.BMGLib:getBankValues(kind),
             Value = config.BMGLib:getBankSelectedValues(kind),
@@ -39878,7 +42079,7 @@ lazyTab(BGMTab, "BGM", function()
         })
         config.BMGLib:setRef(kind .. "Dropdown", dd)
         local rng = BGMTab:Slider({
-            Title = "↳ " .. label .. " Range",
+            Title = "↳◆ " .. label .. " Range",
             Desc = "only plays if the target is within this many studs of you\n 0 is inf",
             Step = 5,
             Value = {
@@ -39892,7 +42093,7 @@ lazyTab(BGMTab, "BGM", function()
         })
         config.BMGLib:setRef(kind .. "Range", rng)
         local pos = BGMTab:Toggle({
-            Title = "↳ 3D Sound",
+            Title = "↳◆ 3D Sound",
             Desc = "sound comes from the target and fades out with distance",
             Value = config.BMGLib[posKey] ~= false,
             Callback = function(v)
@@ -39901,7 +42102,7 @@ lazyTab(BGMTab, "BGM", function()
         })
         config.BMGLib:setRef(kind .. "Pos", pos)
         local lcl = BGMTab:Toggle({
-            Title = "↳ Play For Me Too",
+            Title = "↳◆ Play For Me Too",
             Desc = "also plays when you die",
             Value = config.BMGLib[localKey] or false,
             Callback = function(v)
@@ -39910,7 +42111,7 @@ lazyTab(BGMTab, "BGM", function()
         })
         config.BMGLib:setRef(kind .. "Local", lcl)
         local vol = BGMTab:Slider({
-            Title = "↳ " .. label .. " Volume",
+            Title = "↳◆ " .. label .. " Volume",
             Desc = "loudness lol",
             Step = 0.1,
             Value = {
@@ -39925,7 +42126,7 @@ lazyTab(BGMTab, "BGM", function()
         config.BMGLib:setRef(kind .. "Volume", vol)
         local newId, newTitle
         BGMTab:Input({
-            Title = "New " .. label .. " ID",
+            Title = "❖ New" .. label .. " ID",
             Desc = "rbxassetid of the sound",
             Placeholder = "12222058",
             Value = "",
@@ -39935,7 +42136,7 @@ lazyTab(BGMTab, "BGM", function()
             end
         })
         BGMTab:Input({
-            Title = "New " .. label .. " Title",
+            Title = "❖ New" .. label .. " Title",
             Desc = "name it",
             Placeholder = "insanely cool sound",
             Value = "",
@@ -40532,31 +42733,31 @@ lazyTab(DevTab, "Dev", function()
         end
     )
     filterEls.print = DevTab:Toggle({
-        Title = "Show Prints",
+        Title = "◆ Show Prints",
         Desc = "Show [INFO] logs in console",
         Value = filterPrint,
         Callback = function(v) filterPrint = v; refreshConsole() end
     })
     filterEls.warn = DevTab:Toggle({
-        Title = "Show Warnings",
+        Title = "◆ Show Warnings",
         Desc = "Show [WARN] logs in console",
         Value = filterWarn,
         Callback = function(v) filterWarn = v; refreshConsole() end
     })
     filterEls.error = DevTab:Toggle({
-        Title = "Show Errors",
+        Title = "◆ Show Errors",
         Desc = "Show [ERROR] logs in console",
         Value = filterError,
         Callback = function(v) filterError = v; refreshConsole() end
     })
     filterEls.grint = DevTab:Toggle({
-        Title = "Show Grints",
+        Title = "◆ Show Grints",
         Desc = "Show [GRINT] logs\n(Gravel's own prints) in console\nuseful because it shows initial logs without causing lag",
         Value = filterGrint,
         Callback = function(v) filterGrint = v; refreshConsole() end
     })
     filterEls.gerror = DevTab:Toggle({
-        Title = "Show Gerrors",
+        Title = "◆ Show Gerrors",
         Desc = "Show [GERROR] logs\n(Gravel's own errors) in console\nuseful whenever roblox doesn't display an error",
         Value = filterGerror,
         Callback = function(v) filterGerror = v; refreshConsole() end
@@ -42288,28 +44489,32 @@ InfoTab:Space()
     InfoTab:Space()
     InfoTab:Paragraph({
         Title = "Updatelog",
-        Desc = "Update history and changes\n\nGravel (DD/MM/YYYY)",
+        Desc = "updatelog, changelog, history... idk\n\nGravel (DD/MM/YYYY)",
         Color = config.Gradow.uicolor.lightGreen
     })
     local UpdateLog = {entries = {}}
     function UpdateLog:Paragraph(data)
         self.entries[#self.entries + 1] = data
     end
-    function UpdateLog:Flush()
+    function UpdateLog:Take()
         local entries = self.entries
+        self.entries = {}
+        return entries
+    end
+    function UpdateLog:Pin(entries)
         local latest = entries[#entries]
-        if latest then
-            InfoTab:Paragraph({
-                Title = "[PINNED]: " .. tostring(latest.Title or "?"),
-                Desc = tostring(latest.Desc or ""),
-                Color = config.Gradow.uicolor.Blue
-            })
-            InfoTab:Space()
-        end
+        if not latest then return end
+        InfoTab:Paragraph({
+            Title = "[PINNED]: " .. tostring(latest.Title or "?"),
+            Desc = tostring(latest.Desc or ""),
+            Color = config.Gradow.uicolor.Blue
+        })
+        InfoTab:Space()
+    end
+    function UpdateLog:History(entries)
         for _, data in ipairs(entries) do
             InfoTab:Paragraph(data)
         end
-        table.clear(entries)
     end
     UpdateLog:Paragraph({
         Title = "Gravel (08/13/2025)",
@@ -42502,7 +44707,7 @@ InfoTab:Space()
     })
     UpdateLog:Paragraph({
         Title = "Gravel (13/12/2026)",
-        Desc = "we moved in n' rearranged the furniture.. and then cleaned it up too much :p\nAdded: Home, Runtime, HUD, Config, Farm & Server Tabs\nMerged: SilentAim (HB) & (HK) into one SilentAim Tab\nAdded: CFrameCam Aim Method to SilentAimTab\nAdded: Guidelines & Updatelog pinning in the InfoTab\nFixed: Client Antikick in the MainTab (it didn't work b4)\nAdded: new ascii backdrops in the hudtab in UI Animation drop-down :3\nUpdated: The devtab console\nAdded: Skeleton & Chams ESP\nAdded: Executor & Game Compatibility checks\nAdded: Panic button ('End')\nAdded: Banish to MiscTab\nAdded: Detect Staffs & FakNet in ServerTab\nAdded: more Methods for Noclip, Flight, Walkspeed & Jump\nAdded: Task Manager\nFixed: pretty big lag fix ig idk\nAdded: Herobrine\nRemoved: Herobrine\n\nNote: i had forgot to keep track of my stuff being added.. so this is based of my memory and what i have in my txt file to keep track in things so uhh srry ig :p\n\nBugs Fixed: yes",
+        Desc = "we moved in n' rearranged the furniture.. and then cleaned it up too much :p\nAdded: Home, Runtime, HUD, Config, Farm & Server Tabs\nMerged: SilentAim (HB) & (HK) into one SilentAim Tab\nAdded: TaskSheduler Aim Method to SilentAimTab\nAdded: Guidelines & Updatelog pinning in the InfoTab\nFixed: Client Antikick in the MainTab (it didn't work b4)\nAdded: new ascii backdrops in the hudtab in UI Animation drop-down :3\nUpdated: The devtab console\nAdded: Skeleton & Chams ESP\nAdded: Executor & Game Compatibility checks\nAdded: Panic button ('End')\nAdded: Banish to MiscTab\nAdded: Detect Staffs & FakNet in ServerTab\nAdded: more Methods for Noclip, Flight, Walkspeed & Jump\nAdded: Task Manager\nFixed: pretty big lag fix ig idk\nAdded: Herobrine\nRemoved: Herobrine\n\nNote: i had forgot to keep track of my stuff being added.. so this is based of my memory and what i have in my txt file to keep track in things so uhh srry ig :p\n\nBugs Fixed: yes",
     })
     UpdateLog:Paragraph({
         Title = "Gravel (17/12/2026)",
@@ -42516,7 +44721,40 @@ InfoTab:Space()
         Title = "Gravel (23/12/2026)",
         Desc = "lowk js a bunch of random\nAdded: Minimap in the VisualsTab\nFixed: Sum esp bugs\nAdded Chams Method Drop-down in the VisualsTab\nAdded: Backtracking in the ServerTab\nAdded: Aim Bind Keybind in the MainTab\nRemoved: Herobrine\nAdded: Require AimKey toggle in SilentaimTab, TBotTab, AimbotTab\nAdded: Custom Camera Zoom to MiscTab\n\nBugs Fixed: lowk it's just one lmfao",
     })
-    UpdateLog:Flush()
+    UpdateLog:Paragraph({
+        Title = "Gravel (31/12/2026)",
+        Desc = "''lowk too late for christmas :c''\n\nChanged: Update Verisoning is now [Major.Minor] :DDD\nFixed: Timing Issues with CFrameCam AimMethod in SilentaimTab\nFixed: Loading Screen Crash\nFixed: that weird flinging that flings u thingamasilly\nChanged: Loading screen workloads is distributed\nAdded: Rapid Displacement in ServerTab\nAdded: Actors to SilentAim candidates & Wallcheck Raycasts\nAdded: Esp UpdateRate LOD\nAdded: User Check in HitboxTab\nAdded: User Check in SilentAimTab\nChanged: Renamed ''CFrameCam'' to ''TaskSheduler''\nAdded: Sync Dropdown to AntiAimTab\nAdded: Flicker to AntiAimTab\nAdded: Aura to AntiAimTab\nFixed: Highlight instances disappearing in client refreshs\nFixed: Triggerbot misalignment\nFixed: ClientTab not fully disabling stuff\nAdded: New material option called ''Inverted Glass'' :D\nAdded: Drawing.New Esp Calibration in VisualsTab\nAdded: burger\nAdded: french fries\nAdded: Herobrine\nCONCATENATED: EEL SLAP... in the hometab\nCONCATENATED: MONITOR... somewhere obvious in the loading screen\nAdded: AntiAim Sync\nAdded: AntiAim Aura n' visualizer\nAdded: AntiAim Prediction\nAdded: AntiAim Flicker\nFixed: TaskSheduler SilentAim while holding fire\nFixed: TaskSheduler turning you with custom shiftlocks\nFixed: ClientTab master toggle\nFixed: AntiAim Orbit height\nFixed: AntiAim Behind Player facing\nFixed: AntiAim in first person\n\nBug Fixed: 18",
+    })
+--tsu
+--[[
+    UpdateLog:Paragraph({
+        Title = "Gravel (DD/12/2026)",
+        Desc = "",
+    })
+]]
+
+    local releaseLog = UpdateLog:Take()
+    UpdateLog:Pin(releaseLog)
+    InfoTab:Paragraph({
+        Title = "Testing Updatelog",
+        Desc = "wats in da testing ver\n\nGravel (DD/MM/YYYY)",
+        Color = config.Gradow.uicolor.Red
+    })
+    UpdateLog:Paragraph({
+        Title = "Gravel Testing (31/12/2026)",
+        Desc = "uhhhhhhhhhhh wait 4 new update ig",
+    })
+    local testingLog = UpdateLog:Take()
+    UpdateLog:Pin(testingLog)
+
+    UpdateLog:History(releaseLog)
+    InfoTab:Space()
+    InfoTab:Paragraph({
+        Title = "Testing History",
+        Desc = "sum testing history updates ig\n\nGravel (DD/MM/YYYY)",
+        Color = config.Gradow.uicolor.Red
+    })
+    UpdateLog:History(testingLog)
 end)
 config.state.tabsLanded = true
 config.lazyTabsState.prewarm()
@@ -42543,6 +44781,7 @@ end
     })
 ]]
 
+Gloader.lb(42546)
 do
 config.funcs.aimbotfov()
 end
@@ -42721,7 +44960,7 @@ function config.funcs.nanqhsj_wish_nxaiww()
         if feature == "silentaim" then
             if shouldTriggerKeybind(config.Keybinds.silentaim) then
                 config.SA2_Enabled = config.funcs.sa2CanRun() and not config.SA2_Enabled
-                pcall(config.funcs.sa2CFrameCam)
+                pcall(config.funcs.sa2TaskSheduler)
                 if not config.SA2_Enabled then
                     for pl, _ in pairs(config.activeApplied) do
                         table.insert(config.varibz.targetsToRemove, pl)
@@ -42967,8 +45206,8 @@ end
         end
         return any
     end
-    function config.funcs.aimBlocked(required)
-        return required == true and not config.funcs.aimKeyHeld()
+    function config.funcs.aimBlocked(required, name)
+        return required == true and not config.funcs.aimHeld(name)
     end
     local wasHeld, mapWanted = false, false
     local keyTask = config.funcs.HB("aimKey", 0, function()
@@ -43519,6 +45758,7 @@ end
     end
 end)()
 
+Gloader.lb(43522)
 function config.funcs.init()
     config.funcs.sjuwhjwjeeuhdjxoah_iejwendkisj()
     config.funcs.kshakwieudhjs_skjwnejzjs()
@@ -43709,6 +45949,7 @@ do
         end,
     }
     C.order = { "Targets", "Friends", "Aim Caches", "Lists & Walls", "Dead Entries" }
+    Gloader.lb(43712)
     local function memMb()
         local ok, v = pcall(function() return excusemesir.Stats:GetTotalMemoryUsageMb() end)
         return ok and tonumber(v) or 0
@@ -44260,6 +46501,7 @@ Gloader.set(0.44, "init", "starting features + tabs")
 config.funcs.init()
 Gloader.set(0.50, "tabs", "tabs are registered")
 config.state.gravelUnloaded = false
+Gloader.lb(44263)
 function config.funcs.buhbyegravellllllll________()
     if config.state.gravelUnloaded then return end
     config.state.gravelUnloaded = true
@@ -44414,6 +46656,7 @@ function config.funcs.buhbyegravellllllll________()
     end)
     step("autofarm", function() config.funcs.stopAutoFarm() end)
     step("quick target", function() config.funcs.KillQT() end)
+    step("aim buttons", function() config.funcs.aimButtonsKill() end)
     step("aimbot 360", function()
         if config.aimbot360Enabled then config.funcs.toggle360Aimbot(false) end
     end)
@@ -44484,6 +46727,7 @@ function config.funcs.buhbyegravellllllll________()
         each(varibz.hbConnections, function(_, conns) releaseAll(conns) end)
     end)
     step("esp", function()
+        for _, c in ipairs(config.highlightConns or {}) do c:Disconnect() end
         config.funcs.applyESPMaster(false)
         each(config.espData, function(target) config.funcs.removeESPLabel(target) end)
         each(config.highlightData, function(target) config.funcs.removeHighlightESP(target) end)
@@ -44522,9 +46766,9 @@ function config.funcs.buhbyegravellllllll________()
         release(config, "noclipConnection")
         if config.funcs.noclipRestore then pcall(config.funcs.noclipRestore) end
     end)
-    step("silentaim cframecam", function()
+    step("silentaim tasksheduler", function()
         config.SA2_Enabled = false
-        if config.funcs.sa2CFrameCam then config.funcs.sa2CFrameCam() end
+        if config.funcs.sa2TaskSheduler then config.funcs.sa2TaskSheduler() end
     end)
     step("silentaim fov", function()
         local st = config.varibz.sa2fov
@@ -44556,6 +46800,7 @@ function config.funcs.buhbyegravellllllll________()
         config.rapidDisplacement = false
         if config.funcs.fakePingSet then pcall(config.funcs.fakePingSet, false) end
         if config.funcs.netVisStop then config.funcs.netVisStop() end
+        if config.funcs.aaAuraStop then config.funcs.aaAuraStop() end
         config.networkDelayEnabled = false
     end)
     step("camera", function()
@@ -44693,6 +46938,9 @@ function config.funcs.buhbyegravellllllll________()
         local tcc = config.Gradow.titlecycle
         if tcc and tcc.conn then pcall(function() tcc.conn:Disconnect() end) tcc.conn = nil end
         varibz.raycats = nil
+    end)
+    step("preview and platform popup", function()
+        if config.funcs.stopExtras then config.funcs.stopExtras() end
     end)
     step("mobile controls", function()
         if config.MobileSetDrag then config.MobileSetDrag(false) end
@@ -44858,12 +47106,970 @@ config.state.Window:OnDestroy(function()
     config.funcs.buhbyegravellllllll________()
     if not config.state.silentUnload then print("Gravel.cc closed :(") end
 end)
+do
+config.varibz.extraConns = {}
+
+function config.funcs.isMobile()
+    local chosen = config.varibz.platform
+    if chosen then return chosen == "mobile" end
+    local UIS = excusemesir.UserInputService
+    return UIS.TouchEnabled and not UIS.KeyboardEnabled
+end
+
+function config.funcs.extraGui(tag, order)
+    local gui = Instance.new("ScreenGui")
+    gui.Name = config.rngifynames.instname(tag)
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = order
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    local parent
+    pcall(function() if gethui then parent = gethui() end end)
+    gui.Parent = parent or excusemesir.CoreGui
+    return gui
+end
+
+function config.funcs.make(class, props, parent)
+    local o = Instance.new(class)
+    for k, v in pairs(props) do o[k] = v end
+    o.Parent = parent
+    return o
+end
+
+function config.funcs.applyPlatform(kind)
+    config.varibz.platform = kind
+    local mobile = kind == "mobile"
+    if mobile then
+        if config.MobileControls then
+            if config.MobileGui then config.MobileGui.Enabled = true end
+            config.funcs.yesh()
+            pcall(function() excusemesir.GuiService.TouchControlsEnabled = false end)
+        end
+    else
+        if config.MobileGui then config.MobileGui.Enabled = false end
+        pcall(function() excusemesir.GuiService.TouchControlsEnabled = true end)
+    end
+end
+
+function config.funcs.askPlatform()
+    if config.varibz.platformAsked then return end
+    config.varibz.platformAsked = true
+    local function choose(kind)
+        return function() config.funcs.applyPlatform(kind) end
+    end
+    local ok, err = pcall(function()
+        WindUI:Popup({
+            Title = "Wait wait wait wait",
+            Icon = "smartphone",
+            Content = "what are you on again.. cuz platforms had switched",
+            Buttons = {
+                { Title = "Mobile", Icon = "smartphone", Variant = "Secondary", Callback = choose("mobile") },
+                { Title = "PC", Icon = "monitor", Variant = "Primary", Callback = choose("pc") },
+            },
+        })
+    end)
+    if not ok then config.funcs.Gerror("WindUI", "platform popup failed: " .. tostring(err)) end
+end
+
+function config.funcs.watchPlatform()
+    local UIS = excusemesir.UserInputService
+    local current = (UIS.TouchEnabled and not (UIS.KeyboardEnabled and UIS.MouseEnabled)) and "mobile" or "pc"
+    local function switched(to)
+        if to ~= current and not config.varibz.platformAsked then config.funcs.askPlatform() end
+    end
+    table.insert(config.varibz.extraConns, UIS.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch then
+            switched("mobile")
+        elseif input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown
+            and not UIS:GetFocusedTextBox() then
+            switched("pc")
+        end
+    end))
+    table.insert(config.varibz.extraConns, UIS:GetPropertyChangedSignal("KeyboardEnabled"):Connect(function()
+        switched(UIS.KeyboardEnabled and "pc" or "mobile")
+    end))
+end
+function config.funcs.saveDrawOffset()
+    local rm = config.rngmem
+    if not (writefile and rm.canFile()) then return false end
+    return (pcall(function()
+        for _, folder in ipairs(rm.folders) do
+            if not isfolder(folder) then makefolder(folder) end
+        end
+        local all = assert(rm.readAll(), "memory.json is unreadable")
+        all.drawoffset = { x = config.drawOffX or 0, y = config.drawOffY or 0 }
+        writefile(config.varibz.autoloadMemoryFile, excusemesir.HttpService:JSONEncode(all))
+    end))
+end
+pcall(function()
+    local all = config.rngmem.readAll()
+    local saved = all and all.drawoffset
+    if type(saved) == "table" then
+        config.drawOffX, config.drawOffY = tonumber(saved.x) or 0, tonumber(saved.y) or 0
+        config.varibz.drawCalibrated = true
+    elseif isfile and isfile("gravel_drawoffset.txt") then 
+        local x, y = readfile("gravel_drawoffset.txt"):match("^(%S+) (%S+)$")
+        config.drawOffX, config.drawOffY = tonumber(x) or 0, tonumber(y) or 0
+        config.varibz.drawCalibrated = true
+        if config.funcs.saveDrawOffset() then pcall(delfile, "gravel_drawoffset.txt") end
+    end
+end)
+function config.funcs.calibrateDrawing()
+    if config.varibz.calibrating then return end
+    if not (Drawing and Drawing.new) then
+        config.funcs.Grint("Gravel", "your executor has no Drawing library")
+        return
+    end
+    local made, lines = pcall(function() return { Drawing.new("Line"), Drawing.new("Line") } end)
+    if not made then return end
+    config.varibz.calibrating = true
+    local make, UIS = config.funcs.make, excusemesir.UserInputService
+    local gui = config.funcs.extraGui("draw_calib", 1000)
+    gui.DisplayOrder = 2147483647
+    gui.IgnoreGuiInset = true
+    local target = excusemesir.Workspace.CurrentCamera.ViewportSize / 2
+    local back = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 0.25, Text = "", AutoButtonColor = false }, gui)
+    local ring = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 24),
+        Position = UDim2.fromOffset(target.X, target.Y), BackgroundTransparency = 1 }, back)
+    make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }, ring)
+    make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
+    local info = make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromScale(0, 0.2),
+        Font = Enum.Font.Code, TextSize = 15, TextColor3 = Color3.new(1, 1, 1), TextWrapped = true,
+        Text = "" }, back)
+    local boxes, render = {}
+    for i, key in ipairs({ "drawOffX", "drawOffY" }) do
+        local box = make("TextBox", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(100, 30),
+            Position = UDim2.new(0.5, i == 1 and -60 or 60, 0.72, 0), BackgroundColor3 = Color3.new(0, 0, 0),
+            Font = Enum.Font.Code, TextSize = 14, TextColor3 = Color3.new(1, 1, 1), ClearTextOnFocus = false,
+            PlaceholderText = i == 1 and "X" or "Y", Text = "" }, back)
+        make("UIStroke", { Color = Color3.new(1, 1, 1), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, box)
+        boxes[key] = box
+        box.FocusLost:Connect(function()
+            local value = tonumber(box.Text)
+            if value and value == value and math.abs(value) < 10000 then config[key] = value end
+            render()
+        end)
+    end
+
+    function render()
+        local at = target + Vector2.new(config.drawOffX or 0, config.drawOffY or 0)
+        info.Text = "drag until the red cross is centred in the circle,\nor type the X and Y offset below"
+        for key, box in pairs(boxes) do
+            if not box:IsFocused() then box.Text = tostring(math.floor((config[key] or 0) * 100 + 0.5) / 100) end
+        end
+        for i, l in ipairs(lines) do
+            local arm = i == 1 and Vector2.new(16, 0) or Vector2.new(0, 16)
+            l.From, l.To = at - arm, at + arm
+            l.Color, l.Thickness, l.Transparency = Color3.new(1, 0, 0), 2, 1
+            l.ZIndex, l.Visible = 10, true
+        end
+    end
+    local finger, last
+    local conns = {}
+    local function close()
+        for _, c in ipairs(conns) do c:Disconnect() end
+        for _, l in ipairs(lines) do pcall(function() l:Remove() end) end
+        gui:Destroy()
+        config.varibz.calibrating = false
+        config.varibz.drawCalibrated = true
+        local saved = config.funcs.saveDrawOffset()
+        config.funcs.Grint("Gravel", saved and "Drawing offset saved" or "Drawing offset set for this session")
+    end
+    conns[1] = back.InputBegan:Connect(function(input)
+        local t = input.UserInputType
+        if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 then
+            finger, last = input, input.Position
+        end
+    end)
+    conns[2] = UIS.InputChanged:Connect(function(input)
+        if not finger then return end
+        if input ~= finger and not (finger.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseMovement) then return end
+        config.drawOffX = (config.drawOffX or 0) + (input.Position.X - last.X) * 0.5
+        config.drawOffY = (config.drawOffY or 0) + (input.Position.Y - last.Y) * 0.5
+        last = input.Position
+        render()
+    end)
+    conns[3] = UIS.InputEnded:Connect(function(input)
+        if input == finger or input.UserInputType == Enum.UserInputType.MouseButton1 then finger = nil end
+    end)
+    for i, text in ipairs({ "reset", "done" }) do
+        local button = make("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(100, 32),
+            Position = UDim2.new(0.5, i == 1 and -60 or 60, 0.8, 0), BackgroundColor3 = Color3.new(0, 0, 0),
+            Font = Enum.Font.Code, TextSize = 14, TextColor3 = Color3.new(1, 1, 1), Text = text }, back)
+        make("UIStroke", { Color = Color3.new(1, 1, 1), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, button)
+        conns[#conns + 1] = button.Activated:Connect(function()
+            if text == "done" then close() return end
+            config.drawOffX, config.drawOffY = 0, 0
+            render()
+        end)
+    end
+    render()
+end
+function config.funcs.autoCalibrate()
+    if config.varibz.drawCalibrated then return end
+    while getgenv().Graaaaaaaaaaaaaaaaaaaaaaavel_ == true do
+        task.wait(1)
+        if config.espMasterEnabled and config.espMgr then
+            for _, method in pairs(config.espMgr.resolve()) do
+                if method == "Drawing.New" then
+                    config.funcs.calibrateDrawing()
+                    return
+                end
+            end
+        end
+    end
+end
+
+function config.funcs.startEspPreview()
+    local make = config.funcs.make
+    local RS = excusemesir.RunService
+    local Players = excusemesir.Players
+    local V3, CF = Vector3.new, CFrame.new
+    local alive = true
+    local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+
+    local gui = config.funcs.extraGui("esp_preview", 999)
+    local minimized = false
+    local panel = make("Frame", { Size = UDim2.fromOffset(170, 260), BackgroundColor3 = BLACK,
+        BorderSizePixel = 0, Visible = false, Active = true }, gui)
+    local panelStroke = make("UIStroke", { Color = WHITE, Thickness = 1, LineJoinMode = Enum.LineJoinMode.Miter }, panel)
+    local header = make("TextButton", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.Code,
+        TextSize = 12, TextColor3 = WHITE, Text = "ESP Preview", AutoButtonColor = false }, panel)
+    local mini = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0),
+        Size = UDim2.fromOffset(24, 22), BackgroundTransparency = 1, Font = Enum.Font.Code, TextSize = 14,
+        TextColor3 = WHITE, Text = "-", ZIndex = 3 }, panel)
+    local view = make("Frame", { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 1, -48),
+        BackgroundColor3 = Color3.fromRGB(14, 14, 14), BorderSizePixel = 0, ClipsDescendants = true }, panel)
+    local pages = make("UIPageLayout", { FillDirection = Enum.FillDirection.Horizontal,
+        SortOrder = Enum.SortOrder.LayoutOrder, TweenTime = 0.3, Circular = false,
+        TouchInputEnabled = false, ScrollWheelInputEnabled = false, GamepadInputEnabled = false }, view)
+    local KINDS = {
+        { tab = "NPCs", name = "NPC", torso = Color3.fromRGB(70, 70, 70), wedge = true, team = false },
+        { tab = "Enemies", name = "Enemy", torso = Color3.fromRGB(200, 40, 40), team = false },
+        { tab = "Teams", name = "Teammate", torso = Color3.fromRGB(35, 90, 210), team = true },
+    }
+    local EMOTES = {
+        107901967183636, 109296653791944, 136905489425359,
+        92335786854446, 108464904322686, 91317331044842, 76507949699963,
+        108880268435332, 78723096593200, 126204710132518, 137150313613841,
+        124376165850227, 131134827228874, 120384330582751, 118498503777363,
+        95568556018445, 133871543496171, 118329687900633, 125836132096342, 76432541140364,
+        115200899776268, 118077286556410, 127018073465847, 112914807475299, 89107186692657, 139927638405309,
+        77108921633993, 132206246380755, 130170875114662,
+    }
+    local SKIN, LEGS = Color3.fromRGB(245, 205, 48), Color3.fromRGB(164, 189, 71)
+    local function resolve(id)
+        local found
+        pcall(function()
+            local d = Instance.new("HumanoidDescription")
+            d.WalkAnimation = id; d.RunAnimation = id; d.JumpAnimation = id
+            d.FallAnimation = id; d.ClimbAnimation = id; d.SwimAnimation = id
+            local model = Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15)
+            local animate = model:FindFirstChild("Animate")
+            if animate then
+                for _, f in ipairs(animate:GetChildren()) do
+                    if f:IsA("Folder") and f.Name:lower() ~= "idle" then
+                        for _, c in ipairs(f:GetChildren()) do
+                            if c:IsA("Animation") and c.AnimationId ~= "" then
+                                found = c.AnimationId:match("%d+")
+                                if found then break end
+                            end
+                        end
+                    end
+                    if found then break end
+                end
+            end
+            model:Destroy()
+        end)
+        if found then return found end
+        pcall(function()
+            local objs = game:GetObjects("rbxassetid://" .. id)
+            local first = objs and objs[1]
+            if not first then return end
+            local anim = first:IsA("Animation") and first or first:FindFirstChildWhichIsA("Animation", true)
+            if anim then found = anim.AnimationId:match("%d+") end
+        end)
+        return found
+    end
+    local resolved = {}
+    local function dance(card)
+        if not card.hum then return end
+        card.request = (card.request or 0) + 1
+        local request = card.request
+        task.spawn(function()
+            local busy = {}
+            for _, other in pairs(card.all) do
+                if other.emote then busy[other.emote] = true end
+            end
+            local pool = {}
+            for _, emote in ipairs(EMOTES) do
+                if not busy[emote] and resolved[emote] ~= false then pool[#pool + 1] = emote end
+            end
+            while #pool > 0 and alive and request == card.request do
+                local emote = table.remove(pool, math.random(#pool))
+                local id = resolved[emote]
+                if id == nil then
+                    id = resolve(emote) or false
+                    resolved[emote] = id
+                end
+                if not alive or request ~= card.request then return end
+                if id then
+                    local anim = Instance.new("Animation")
+                    anim.AnimationId = "rbxassetid://" .. id
+                    local animator = card.hum:FindFirstChildOfClass("Animator") or make("Animator", {}, card.hum)
+                    local okT, track = pcall(animator.LoadAnimation, animator, anim)
+                    if okT then
+                        if card.track then card.track:Stop(0.25) end
+                        track.Priority = Enum.AnimationPriority.Action4
+                        track.Looped = true
+                        track:Play(0.25, 1, 1)
+                        card.track, card.emote = track, emote
+                        return
+                    end
+                end
+                config.funcs.Gerror("ESP Preview", "couldn't load emote " .. emote)
+            end
+        end)
+    end
+    local empty = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 30),
+        Size = UDim2.new(1, -12, 1, -40), Font = Enum.Font.Code, TextSize = 10, TextWrapped = true,
+        TextColor3 = WHITE, Text = "nothing selected in ESP Target", Visible = false, ZIndex = 8 }, panel)
+    local cards = {}
+    local cur = 2
+    local camState = { yaw = 0, pitch = 0.12, dist = 11, lookX = 0, lookY = 0, look = false }
+    local FOCUS = V3(0, -0.3, 0)
+    for i, kind in ipairs(KINDS) do
+        local card = { kind = kind, parts = {}, bones = {}, all = cards,
+            drawings = {}, boneEnds = {}, acc = math.huge }
+        cards[i] = card
+        local holder = make("Frame", { Name = kind.tab, LayoutOrder = i, Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1, ClipsDescendants = true }, view)
+        card.holder = holder
+        local vpf = make("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+            Ambient = Color3.fromRGB(120, 120, 120), LightColor = WHITE, LightDirection = V3(-0.5, -1, 0.7) }, holder)
+        card.world = make("WorldModel", {}, vpf)
+        card.cam = make("Camera", { FieldOfView = 50 }, vpf)
+        vpf.CurrentCamera = card.cam
+        local function slab(size, pos, color)
+            make("Part", { Size = size, CFrame = CF(pos), Color = color, Anchored = true,
+                Material = Enum.Material.SmoothPlastic }, card.world)
+        end
+        slab(V3(14, 0.2, 14), V3(0, -3.2, 0), Color3.fromRGB(34, 34, 34))
+        for n = -6, 6, 2 do
+            slab(V3(0.06, 0.02, 14), V3(n, -3.08, 0), Color3.fromRGB(80, 80, 80))
+            slab(V3(14, 0.02, 0.06), V3(0, -3.08, n), Color3.fromRGB(80, 80, 80))
+        end
+
+        local function part(name, size, color, class)
+            local p = make(class or "Part", { Name = name, Size = size, Color = color, Anchored = true,
+                CanCollide = false, Material = Enum.Material.SmoothPlastic }, card.world)
+            card.parts[name] = p
+            return p
+        end
+        card.base = {}
+        local skin, legs = SKIN, LEGS
+        if kind.wedge then skin, legs = Color3.fromRGB(196, 196, 196), Color3.fromRGB(196, 196, 196) end
+        part("Torso", V3(2, 2, 1), kind.torso)
+        if kind.wedge then
+            local head = part("Head", V3(2.1, 0.9, 1.2), skin, "WedgePart")
+            make("Decal", { Face = Enum.NormalId.Front, Texture = "rbxasset://textures/face.png" }, head)
+        else
+            local head = part("Head", V3(2, 1, 1), skin)
+            make("SpecialMesh", { MeshType = Enum.MeshType.Head, Scale = V3(1.25, 1.25, 1.25) }, head)
+            make("Decal", { Face = Enum.NormalId.Front, Texture = "rbxasset://textures/face.png" }, head)
+        end
+        part("Left Arm", V3(1, 2, 1), skin)
+        part("Right Arm", V3(1, 2, 1), skin)
+        part("Left Leg", V3(1, 2, 1), legs)
+        part("Right Leg", V3(1, 2, 1), legs)
+        for name, p in pairs(card.parts) do card.base[name] = p.Color end
+        local over = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3 }, holder)
+        card.over = over
+        card.boxBg = make("Frame", { BackgroundColor3 = BLACK, BorderSizePixel = 0 }, over)
+        card.box = make("Frame", { BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2 }, over)
+        card.boxStroke = make("UIStroke", { Thickness = 1, LineJoinMode = Enum.LineJoinMode.Round }, card.box)
+        card.text = make("TextLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1),
+            Font = Enum.Font.GothamBold, TextSize = 13, AutomaticSize = Enum.AutomaticSize.X,
+            Size = UDim2.fromOffset(0, 18), TextStrokeTransparency = 0, ZIndex = 4 }, over)
+        card.hpBack = make("Frame", { BackgroundColor3 = BLACK, BorderSizePixel = 0 }, over)
+        card.hp = make("Frame", { BorderSizePixel = 0, ZIndex = 2 }, over)
+        card.dot = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(6, 6),
+            BorderSizePixel = 0, ZIndex = 3 }, over)
+        card.dotCorner = make("UICorner", { CornerRadius = UDim.new(0, 0) }, card.dot)
+        for n = 1, 10 do
+            card.bones[n] = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = 2 }, over)
+        end
+        card.tracer = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0 }, over)
+        card.arrow = make("TextLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
+            Font = Enum.Font.GothamBold, Text = "\226\150\178", TextStrokeTransparency = 0.3, ZIndex = 5 }, over)
+        card.arrowDist = make("TextLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
+            Font = Enum.Font.GothamBold, TextSize = 11, Size = UDim2.fromOffset(60, 14),
+            TextStrokeTransparency = 0.3, ZIndex = 5 }, over)
+        card.note = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.new(0, 0, 1, -16),
+            Size = UDim2.new(1, 0, 0, 14), Font = Enum.Font.Code, TextSize = 9, TextColor3 = Color3.fromRGB(255, 170, 60),
+            Text = "not in ESP Target", ZIndex = 5 }, over)
+        task.spawn(function()
+            local ok, rig = pcall(function()
+                local d
+                local me = Players.LocalPlayer.Character
+                local mine = me and me:FindFirstChildOfClass("Humanoid")
+                if mine then
+                    local okD, applied = pcall(mine.GetAppliedDescription, mine)
+                    if okD and applied then d = applied:Clone() end
+                end
+                return Players:CreateHumanoidModelFromDescription(d or Instance.new("HumanoidDescription"),
+                    Enum.HumanoidRigType.R15)
+            end)
+            if not ok or not rig then return end
+            if not alive then rig:Destroy() return end
+            local script_ = rig:FindFirstChild("Animate")
+            if script_ then script_:Destroy() end
+            for _, d in ipairs(rig:GetDescendants()) do
+                if d:IsA("BasePart") then d.Transparency = 1
+                elseif d:IsA("Decal") then d.Transparency = 1 end
+            end
+            local root = rig:FindFirstChild("HumanoidRootPart")
+            root.Anchored = true
+            local hum = rig:FindFirstChildOfClass("Humanoid")
+            rig:PivotTo(CF(0, -3.1 + (hum and hum.HipHeight or 2) + root.Size.Y / 2, 0))
+            rig.Parent = card.world
+            card.rig, card.hum = rig, hum
+            dance(card)
+        end)
+    end
+    local FOLLOW = {
+        { "Torso", "UpperTorso", CF() },
+        { "Head", "Head", CF(0, 0.1, 0) },
+        { "Left Arm", "LeftUpperArm", CF(0, -0.5, 0) },
+        { "Right Arm", "RightUpperArm", CF(0, -0.5, 0) },
+        { "Left Leg", "LeftFoot", CF(0, 1, 0) },
+        { "Right Leg", "RightFoot", CF(0, 1, 0) },
+    }
+    local function retarget(card)
+        local rig = card.rig
+        if not rig then return false end
+        for _, f in ipairs(FOLLOW) do
+            local source = rig:FindFirstChild(f[2])
+            if not source then return false end
+            local lift = f[1] == "Head" and card.kind.wedge and CF(0, 0, -0.05) or CF()
+            card.parts[f[1]].CFrame = source.CFrame * f[3] * lift
+        end
+        return true
+    end
+    local function line(f, a, b, color, trans)
+        local d = b - a
+        f.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
+        f.Size = UDim2.fromOffset(d.Magnitude, 1)
+        f.Rotation = math.deg(math.atan2(d.Y, d.X))
+        f.BackgroundColor3, f.BackgroundTransparency = color, trans
+    end
+    local function shows(cat)
+        local list = type(config.espTargets) == "table" and config.espTargets or config.espMgr.defaultTargets
+        local sel = {}
+        for _, name in ipairs(list or {}) do sel[name] = true end
+        if sel[cat] then return true end
+        if not (sel.Enemies or sel.Teams) then return false end
+        local mode = config.masterTeamTarget or "Enemies"
+        return mode == "All" or mode == cat
+    end
+    local POINTS = { { "Head", 0 }, { "Torso", 1 }, { "Torso", -1 }, { "Left Arm", 1 }, { "Left Arm", -1 },
+        { "Right Arm", 1 }, { "Right Arm", -1 }, { "Left Leg", 1 }, { "Left Leg", -1 },
+        { "Right Leg", 1 }, { "Right Leg", -1 } }
+    local BONES = { { 1, 2 }, { 2, 3 }, { 2, 4 }, { 4, 5 }, { 2, 6 }, { 6, 7 }, { 3, 8 }, { 8, 9 }, { 3, 10 }, { 10, 11 } }
+    local function teamPicks()
+        local has = {}
+        for _, v in ipairs(config.masterTeamSelection or { config.masterTeamTarget or "Enemies" }) do has[v] = true end
+        if not next(has) then has.All = true end
+        return has
+    end
+    local function prim(card, key, class, props)
+        local o = card.drawings[key]
+        if o == nil then
+            local ok, made = pcall(Drawing.new, class)
+            o = ok and made or false
+            card.drawings[key] = o
+        end
+        if o then
+            for k, v in pairs(props) do pcall(function() o[k] = v end) end
+        end
+        return o
+    end
+    local function hideDrawings(card)
+        for _, o in pairs(card.drawings) do
+            if o then pcall(function() o.Visible = false end) end
+        end
+        card.acc = math.huge
+    end
+    local function hideAllDrawings()
+        for _, card in ipairs(cards) do hideDrawings(card) end
+    end
+
+    local function mirror(card)
+        local mgr = config.espMgr
+        mgr.resolve()
+        local cm = mgr.cm
+        local origin = view.AbsolutePosition + excusemesir.GuiService:GetGuiInset()
+            + Vector2.new(config.drawOffX or 0, config.drawOffY or 0)
+        local size = view.AbsoluteSize
+        local function inView(v) return v.X >= 0 and v.Y >= 0 and v.X <= size.X and v.Y <= size.Y end
+        local function swap(comp, key, gui_, class, props)
+            if cm[comp] == "Drawing.New" and gui_.Visible then
+                props.Visible = true
+                if prim(card, key, class, props) then
+                    gui_.Visible = false
+                    return
+                end
+            end
+            if card.drawings[key] then card.drawings[key].Visible = false end
+        end
+        local function at(f) return origin + Vector2.new(f.Position.X.Offset, f.Position.Y.Offset) end
+        local function square(comp, key, f, color, trans, filled, z)
+            swap(comp, key, f, "Square", { Position = at(f), Size = Vector2.new(f.Size.X.Offset, f.Size.Y.Offset),
+                Color = color, Transparency = 1 - trans, Filled = filled, Thickness = 1, ZIndex = z })
+        end
+        square("box", "boxBg", card.boxBg, BLACK, card.boxBg.BackgroundTransparency, true, 1)
+        square("box", "box", card.box, card.boxStroke.Color, card.boxStroke.Transparency, false, 2)
+        square("health", "hpBack", card.hpBack, BLACK, card.hpBack.BackgroundTransparency, true, 1)
+        square("health", "hp", card.hp, card.hp.BackgroundColor3, 0, true, 2)
+        swap("text", "text", card.text, "Text", { Text = card.text.Text, Position = at(card.text) - Vector2.new(0, 16),
+            Color = card.text.TextColor3, Transparency = 1 - card.text.TextTransparency, Size = 13, Font = 2,
+            Center = true, Outline = true, OutlineColor = BLACK, ZIndex = 4 })
+        local drawn = card.drawings.text
+        if drawn and cm.text == "Drawing.New" then
+            drawn.Center = false
+            drawn.Position = at(card.text) - Vector2.new(#card.text.Text * 13 * 0.21, 16)
+        end
+        swap("dot", "dot", card.dot, "Circle", { Position = at(card.dot), Radius = 3, NumSides = 12, Filled = true,
+            Color = card.dot.BackgroundColor3, Transparency = 1 - card.dot.BackgroundTransparency, ZIndex = 3 })
+        local function segment(comp, key, f, ends, thick)
+            if not (ends and inView(ends[1]) and inView(ends[2])) then
+                if card.drawings[key] then card.drawings[key].Visible = false end
+                return
+            end
+            swap(comp, key, f, "Line", { From = origin + ends[1], To = origin + ends[2], Thickness = thick,
+                Color = f.BackgroundColor3, Transparency = 1 - f.BackgroundTransparency, ZIndex = 2 })
+        end
+        for i = 1, #card.bones do
+            segment("skeleton", "bone" .. i, card.bones[i], card.boneEnds[i], config.skeletonThickness or 1)
+        end
+        segment("tracer", "tracer", card.tracer, card.tracerEnds, config.lineThickness or 1)
+    end
+
+    local function drawEsp(card)
+        local kind, P, mgr = card.kind, card.parts, config.espMgr
+        local cat = kind.team and "Teams" or "Enemies"
+        local color, trans = mgr.catColor(cat) or WHITE, mgr.catTrans(cat)
+        if kind.wedge and config.espOutlineTrack then
+            color = config.espOutlineNpcC or Color3.fromRGB(255, 170, 60)
+        elseif config.espOutlineTrack then
+            color = config.espOutlinePlayerC or color
+            local me = Players.LocalPlayer
+            if kind.team and config.espOutlineTeamColor and me.Team then color = me.TeamColor.Color end
+        end
+        local size = view.AbsoluteSize
+        if size.X < 20 or size.Y < 20 then return end
+        local vpX, vpY = size.X, size.Y
+        local camCF, k = card.cam.CFrame, math.tan(math.rad(card.cam.FieldOfView) / 2)
+        local function project(p)
+            local rel = camCF:PointToObjectSpace(p)
+            local h = k * math.max(-rel.Z, 0.1)
+            return Vector2.new(vpX / 2 + rel.X / h * vpY / 2, vpY / 2 - rel.Y / h * vpY / 2), -rel.Z
+        end
+        local targetType = config.masterTarget or "Players"
+        local allowed
+        if kind.wedge then allowed = targetType == "NPCs" or targetType == "Both"
+        else allowed = targetType == "Players" or targetType == "Both" end
+        local why = not allowed and ("no ESP: TargetType is " .. tostring(targetType))
+        if allowed then
+            local team = teamPicks()
+            if kind.team then
+                if not (team.Teams or team["Specific Team"]) then
+                    allowed, why = false, "no ESP: TeamTarget has no teams"
+                end
+            elseif not (team.Enemies or team.All or team["Specific Team"]) then
+                allowed, why = false, "no ESP: TeamTarget has no enemies"
+            end
+        end
+        card.note.Visible = not allowed
+        card.note.Text = why or ""
+        local boxChams = config.prefChamsESP and config.chamsMethod ~= "Viewport"
+        local tint = allowed and (boxChams and 0.55 or (config.prefHighlightESP and 0.5)) or 0
+        for name, p in pairs(P) do p.Color = card.base[name]:Lerp(color, tint) end
+        local health = math.clamp(0.55 + 0.45 * math.sin(os.clock() * 0.8), 0.08, 1)
+        local hpColor = Color3.new(1 - health, health, 0)
+        local baseColor = color
+        if config.prefColorByHealth then color = hpColor end
+        local head, root = P.Head.Position, P.Torso.Position
+        local top, topZ = project(head + V3(0, 0.4, 0))
+        local bot, botZ = project(root - V3(0, 1, 0))
+        local rootAt, rootZ = project(root)
+        local inside = rootZ > 0 and rootAt.X >= 0 and rootAt.X <= vpX and rootAt.Y >= 0 and rootAt.Y <= vpY
+        local topY, botY = math.min(top.Y, bot.Y), math.max(top.Y, bot.Y)
+        local cx = (top.X + bot.X) / 2
+        local tall = math.max(botY - topY, 2)
+        local wide = math.clamp(tall * 0.45, 4, 400)
+        local onView = allowed and topZ > 0 and botZ > 0
+            and not (cx + wide < 0 or cx - wide > vpX or botY < 0 or topY > vpY)
+        local dist = math.floor((head - camCF.Position).Magnitude)
+        local showBox = onView and config.prefBoxESP or false
+        local h, w = math.min(tall, vpY), math.min(wide, vpX)
+        local bx = math.clamp(cx - wide / 2, 0, math.max(vpX - wide, 0))
+        local by = math.clamp(topY, 0, math.max(vpY - h, 0))
+        card.box.Visible, card.boxBg.Visible = showBox, showBox
+        card.box.Position, card.boxBg.Position = UDim2.fromOffset(bx, by), UDim2.fromOffset(bx, by)
+        card.box.Size, card.boxBg.Size = UDim2.fromOffset(w, h), UDim2.fromOffset(w, h)
+        card.boxStroke.LineJoinMode = config.espMethodBox == "Drawing.New" and Enum.LineJoinMode.Miter
+            or Enum.LineJoinMode.Round
+        card.text.Font = config.espMethodText == "Drawing.New" and Enum.Font.Code or Enum.Font.GothamBold
+        card.dotCorner.CornerRadius = UDim.new(config.espMethodDot == "Drawing.New" and 1 or 0, 0)
+        card.boxStroke.Color, card.boxStroke.Transparency = color, mgr.mixT(0.1, trans)
+        card.boxBg.BackgroundTransparency = mgr.mixT(0.7, trans)
+
+        card.text.Visible = onView and config.prefTextESP or false
+        card.text.Position = UDim2.fromOffset(math.clamp(cx, 10, vpX - 10), math.clamp(topY - 4, 10, vpY - 10))
+        local label = string.format("%s [%d]", kind.name, math.floor(health * 100))
+        if config.prefDistanceESP then label = label .. string.format(" [%dm]", dist) end
+        card.text.Text = label
+        card.text.TextColor3, card.text.TextTransparency = color, trans
+
+        local showHp = onView and config.prefHealthESP or false
+        local hx = math.clamp(cx + wide / 2 + 4, 0, vpX - 4)
+        card.hpBack.Visible, card.hp.Visible = showHp, showHp
+        card.hpBack.Position = UDim2.fromOffset(hx, by)
+        card.hpBack.Size = UDim2.fromOffset(4, h)
+        card.hpBack.BackgroundTransparency = 0.6
+        card.hp.Position = UDim2.fromOffset(hx, by + h - h * health)
+        card.hp.Size = UDim2.fromOffset(4, h * health)
+        card.hp.BackgroundColor3 = hpColor
+
+        local headAt, headZ = project(head)
+        card.dot.Visible = onView and config.prefHeadDotESP and headZ > 0 and headAt.X >= 0 and headAt.X <= vpX
+            and headAt.Y >= 0 and headAt.Y <= vpY or false
+        card.dot.Position = UDim2.fromOffset(math.clamp(headAt.X, 10, vpX - 10), math.clamp(headAt.Y, 10, vpY - 10))
+        card.dot.BackgroundColor3, card.dot.BackgroundTransparency = color, trans
+
+        local skel = allowed and config.prefSkeletonESP or false
+        local px, pz = {}, {}
+        for i, info in ipairs(POINTS) do
+            local part = P[info[1]]
+            px[i], pz[i] = project(part.Position + part.CFrame.UpVector * (info[2] * part.Size.Y * 0.5))
+        end
+        for i, bone in ipairs(BONES) do
+            local f, a, b = card.bones[i], bone[1], bone[2]
+            f.Visible = skel and pz[a] > 0 and pz[b] > 0
+            card.boneEnds[i] = { px[a], px[b] }
+            if f.Visible then
+                line(f, px[a], px[b], color, trans)
+                f.Size = UDim2.fromOffset((px[b] - px[a]).Magnitude, config.skeletonThickness or 1)
+            end
+        end
+
+        card.tracer.Visible = allowed and config.lineESPEnabled and not config.lineESPOnlyTarget and inside or false
+        if card.tracer.Visible then
+            local start = config.lineStartPosition
+            local from = (start == nil or start == "Fov Center") and Vector2.new(vpX / 2, vpY / 2)
+                or mgr.computeLineFrom(vpX, vpY)
+            card.tracerEnds = { from, rootAt }
+            line(card.tracer, from, rootAt, config.prefColorByHealth and hpColor or baseColor, trans)
+            card.tracer.Size = UDim2.fromOffset((rootAt - from).Magnitude, config.lineThickness or 1)
+        end
+
+        local arrows = allowed and config.prefOffscreenArrows and not inside or false
+        card.arrow.Visible = arrows
+        card.arrowDist.Visible = arrows and config.prefDistanceESP or false
+        if arrows then
+            local screen = gui.AbsoluteSize
+            local sz = math.min(config.offArrowSize or 18, 28)
+            local radius = math.clamp((config.offArrowRadius or 200) * vpY / math.max(screen.Y, 1) * 2,
+                20, math.max(math.min(vpX, vpY) / 2 - sz, 20))
+            local rel = camCF:PointToObjectSpace(root)
+            local d = Vector2.new(rel.X, -rel.Y)
+            if d.Magnitude < 1e-4 then d = Vector2.new(0, 1) end
+            d = d.Unit
+            local at = Vector2.new(vpX / 2, vpY / 2) + d * radius
+            card.arrow.TextSize = sz
+            card.arrow.Size = UDim2.fromOffset(sz * 1.5, sz * 1.5)
+            card.arrow.Position = UDim2.fromOffset(at.X, at.Y)
+            card.arrow.Rotation = math.deg(math.atan2(d.X, -d.Y))
+            card.arrow.TextColor3 = color
+            local dp = at - d * (sz * 1.1)
+            card.arrowDist.Position = UDim2.fromOffset(dp.X, dp.Y)
+            card.arrowDist.Text = dist .. "m"
+            card.arrowDist.TextColor3 = color
+        end
+    end
+    for i, info in ipairs(KINDS) do
+        local tab = make("TextButton", { Position = UDim2.new((i - 1) / 3, 0, 1, -24), Size = UDim2.new(1 / 3, 0, 0, 22),
+            BackgroundTransparency = 1, Font = Enum.Font.Code, TextSize = 11, TextColor3 = WHITE, Text = info.tab }, panel)
+        cards[i].tab = tab
+        tab.Activated:Connect(function()
+            if cur ~= i then dance(cards[i]) end
+            cur = i
+            pages:JumpTo(cards[i].holder)
+        end)
+    end
+    local pad = make("TextButton", { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 1, -48),
+        BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 6 }, panel)
+    local function smallButton(text, x)
+        return make("TextButton", { Position = UDim2.fromOffset(x, 3), Size = UDim2.fromOffset(38, 14),
+            BackgroundColor3 = BLACK, BackgroundTransparency = 0.3, BorderSizePixel = 0, Font = Enum.Font.Code,
+            TextSize = 9, TextColor3 = WHITE, Text = text, ZIndex = 7 }, pad)
+    end
+    local modeBtn, resetBtn = smallButton("look", 3), smallButton("reset", 45)
+    modeBtn.Activated:Connect(function()
+        camState.look = not camState.look
+        modeBtn.Text = camState.look and "orbit" or "look"
+    end)
+    resetBtn.Activated:Connect(function()
+        camState.yaw, camState.pitch, camState.dist, camState.lookX, camState.lookY = 0, 0.12, 11, 0, 0
+    end)
+    local fingers, pinch = {}, nil
+    local function turnBy(d)
+        if camState.look then
+            camState.lookX = camState.lookX + d.X * 0.008
+            camState.lookY = math.clamp(camState.lookY + d.Y * 0.008, -1.2, 1.2)
+        else
+            camState.yaw = camState.yaw - d.X * 0.012
+            camState.pitch = math.clamp(camState.pitch + d.Y * 0.012, -0.25, 1.35)
+        end
+    end
+    local function zoom(by) camState.dist = math.clamp(camState.dist * by, 5, 20) end
+    pad.InputBegan:Connect(function(input)
+        local t = input.UserInputType
+        if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1
+            or t == Enum.UserInputType.MouseButton2 then
+            fingers[input] = input.Position
+            pinch = nil
+        end
+    end)
+    pad.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseWheel then zoom(input.Position.Z > 0 and 0.9 or 1.1) end
+    end)
+    local drag, dragFrom, panelFrom, moved
+    header.InputBegan:Connect(function(input)
+        local t = input.UserInputType
+        if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 then
+            drag, dragFrom = input, input.Position
+            panelFrom = Vector2.new(panel.Position.X.Offset, panel.Position.Y.Offset)
+        end
+    end)
+    local UIS = excusemesir.UserInputService
+    table.insert(config.varibz.extraConns, UIS.InputChanged:Connect(function(input)
+        for key, last in pairs(fingers) do
+            local mouse = input.UserInputType == Enum.UserInputType.MouseMovement
+                and key.UserInputType ~= Enum.UserInputType.Touch
+            if key == input or mouse then
+                local others
+                for other, pos in pairs(fingers) do
+                    if other ~= key then others = pos end
+                end
+                if others then
+                    local gap = (input.Position - others).Magnitude
+                    if pinch and gap > 1 then zoom(pinch / gap) end
+                    pinch = gap
+                else
+                    turnBy(input.Position - last)
+                end
+                fingers[key] = input.Position
+                break
+            end
+        end
+        if drag and (input == drag or input.UserInputType == Enum.UserInputType.MouseMovement) then
+            local d = input.Position - dragFrom
+            moved = true
+            panel.Position = UDim2.fromOffset(panelFrom.X + d.X, panelFrom.Y + d.Y)
+        end
+    end))
+    table.insert(config.varibz.extraConns, UIS.InputEnded:Connect(function(input)
+        for key in pairs(fingers) do
+            if key == input or (input.UserInputType == key.UserInputType and key.UserInputType ~= Enum.UserInputType.Touch) then
+                fingers[key], pinch = nil, nil
+            end
+        end
+        if drag and (input == drag or input.UserInputType == Enum.UserInputType.MouseButton1) then drag = nil end
+    end))
+
+    local function windowMain()
+        local w = config.state.Window
+        if not w or w.Closed == true then return nil end
+        local m = w.UIElements and w.UIElements.Main
+        if m and m.Parent and m.Visible and m.AbsoluteSize.X > 40 then return m end
+    end
+    local function place(main)
+        local screen = gui.AbsoluteSize
+        local w = math.min(170, screen.X * 0.28)
+        local h = math.min(260, screen.Y * 0.75)
+        panel.Size = UDim2.fromOffset(w, minimized and 22 or h)
+        if moved then return end
+        local at, size = main.AbsolutePosition - gui.AbsolutePosition, main.AbsoluteSize
+        local x = at.X + size.X + 8
+        if x + w > screen.X then x = at.X - w - 8 end
+        if x < 0 then x = screen.X - w - 4 end
+        panel.Position = UDim2.fromOffset(x, math.clamp(at.Y, 0, math.max(screen.Y - h, 0)))
+    end
+
+    mini.Activated:Connect(function()
+        minimized = not minimized
+        mini.Text = minimized and "+" or "-"
+        view.Visible, pad.Visible = not minimized, not minimized
+        empty.Visible = false
+        for _, card in ipairs(cards) do card.tab.Visible = not minimized end
+    end)
+    local function onVisuals()
+        local tab = config.varibz.tabsByName and config.varibz.tabsByName.visuals
+        if not tab then return false end
+        if type(tab.Selected) == "boolean" then return tab.Selected end
+        local box = tab.UIElements and tab.UIElements.ContainerFrame
+        return box ~= nil and box.Visible
+    end
+    table.insert(config.varibz.extraConns, RS.RenderStepped:Connect(function(dt)
+        local main = config.espMasterEnabled and onVisuals() and windowMain()
+        panel.Visible = main and true or false
+        if not main then
+            table.clear(fingers)
+            hideAllDrawings()
+            return
+        end
+        place(main)
+        if minimized then hideAllDrawings() return end
+        local base = FOCUS + (CFrame.Angles(0, camState.yaw, 0) * CFrame.Angles(camState.pitch, 0, 0))
+            :VectorToWorldSpace(V3(0, 0, -camState.dist))
+        local camCF = CFrame.lookAt(base, FOCUS) * CFrame.Angles(0, camState.lookX, 0)
+            * CFrame.Angles(camState.lookY, 0, 0)
+        local picked = {}
+        for _, name in ipairs(type(config.espTargets) == "table" and config.espTargets or config.espMgr.defaultTargets) do
+            picked[name] = true
+        end
+        local open = {}
+        for i, card in ipairs(cards) do
+            local on
+            if card.kind.team then
+                on = true
+            else
+                on = picked.Enemies == true
+            end
+            if card.holder.Visible ~= on then card.holder.Visible = on end
+            card.tab.Visible = on
+            if on then open[#open + 1] = i end
+        end
+        for n, i in ipairs(open) do
+            cards[i].tab.Position = UDim2.new((n - 1) / #open, 0, 1, -24)
+            cards[i].tab.Size = UDim2.new(1 / #open, 0, 0, 22)
+        end
+        empty.Visible = #open == 0
+        if #open == 0 then hideAllDrawings() return end
+        if not cards[cur].holder.Visible then cur = open[1] end
+        if pages.CurrentPage ~= cards[cur].holder then pages:JumpTo(cards[cur].holder) end
+        local bg, border = config.funcs.themeColors()
+        local ink = (bg.R * 0.299 + bg.G * 0.587 + bg.B * 0.114) > 0.55 and BLACK or WHITE
+        panel.BackgroundColor3, panelStroke.Color = bg, border
+        view.BackgroundColor3 = bg:Lerp(ink, 0.07)
+        header.TextColor3, mini.TextColor3, empty.TextColor3 = ink, ink, ink
+        for _, b in ipairs({ modeBtn, resetBtn }) do b.BackgroundColor3, b.TextColor3 = bg, ink end
+        local page = pages.CurrentPage
+        local hz = config.esphertz or 100
+        if config.espLOD then
+            for _, tier in ipairs(config.espLODTiers) do
+                if camState.dist <= tier[1] then hz = hz * tier[2] break end
+            end
+        end
+        local interval = (config.perf and config.perf.scale or 1) / math.max(hz, 1)
+        for i, card in ipairs(cards) do
+            card.tab.TextColor3 = i == cur and border:Lerp(ink, 0.35) or ink
+            card.tab.TextTransparency = i == cur and 0 or 0.55
+            card.cam.CFrame = camCF
+            local dx = card.holder.AbsolutePosition.X - view.AbsolutePosition.X
+            if card.holder == page or math.abs(dx) < view.AbsoluteSize.X - 1 then
+                local ready = retarget(card)
+                card.over.Visible = ready
+                card.acc = card.acc + dt
+                if ready and card.acc >= interval then
+                    card.acc = 0
+                    drawEsp(card)
+                    if Drawing and Drawing.new and card.holder == page and math.abs(dx) < 1 then
+                        mirror(card)
+                    else
+                        hideDrawings(card)
+                        card.acc = 0
+                    end
+                elseif math.abs(dx) >= 1 then
+                    hideDrawings(card)
+                end
+            else
+                hideDrawings(card)
+            end
+        end
+    end))
+    config.varibz.previewStop = function()
+        alive = false
+        for _, card in ipairs(cards) do
+            for _, o in pairs(card.drawings) do
+                if o then config.espMgr.dKill(o) end
+            end
+            table.clear(card.drawings)
+        end
+        gui:Destroy()
+    end
+end
+function config.funcs.fovApply()
+    local RS = excusemesir.RunService
+    local want = config.customFOVEnabled and true or false
+    if want == (config.varibz.fovBind ~= nil) then return end
+    if not want then
+        config.funcs.fovUnbind()
+        return
+    end
+    local cam0 = excusemesir.Workspace.CurrentCamera
+    if cam0 and config.varibz.orgfov == nil then config.varibz.orgfov = cam0.FieldOfView end
+    local name = config.rngifynames.instname("widefov")
+    config.varibz.fovBind = name
+    local squished = false
+    RS:BindToRenderStep(name, Enum.RenderPriority.Last.Value + 1, function()
+        local cam = excusemesir.Workspace.CurrentCamera
+        if not cam then return end
+        local fov = math.clamp(tonumber(config.customFOVValue) or 70, 1, 1000)
+        cam.FieldOfView = math.min(fov, 120)
+        local k = fov <= 100 and 1 or 1 - math.clamp((fov - 100) / 900, 0, 1) * 0.99
+        if k < 1 then
+            cam.CFrame = cam.CFrame:Orthonormalize() * CFrame.new(0, 0, 0, k, 0, 0, 0, k, 0, 0, 0, 1)
+            squished = true
+        elseif squished then
+            cam.CFrame = cam.CFrame:Orthonormalize()
+            squished = false
+        end
+    end)
+end
+function config.funcs.fovUnbind()
+    if not config.varibz.fovBind then return end
+    excusemesir.RunService:UnbindFromRenderStep(config.varibz.fovBind)
+    config.varibz.fovBind = nil
+    local cam = excusemesir.Workspace.CurrentCamera
+    if cam then
+        cam.CFrame = cam.CFrame:Orthonormalize()
+        if config.varibz.orgfov then cam.FieldOfView = config.varibz.orgfov end
+    end
+end
+config.funcs.fovApply()
+
+function config.funcs.stopExtras()
+    Gloader.monitorKill = true
+    config.funcs.fovUnbind()
+    if config.varibz.previewStop then config.varibz.previewStop() end
+    for _, c in ipairs(config.varibz.extraConns) do c:Disconnect() end
+    table.clear(config.varibz.extraConns)
+    config.varibz.platform, config.varibz.platformAsked = nil, nil
+end
+end
 pcall(config.funcs.awaitPrewarm)
 Gloader.set(0.95, "running code", "finishing things")
 Gloader.set(0.98, "running code", "finishing things")
 getgenv().destroyInitGui()
 config.funcs.Grint("Gravel", "loaded successfully :3")
 task.spawn(Gloader.finish)
+task.spawn(config.funcs.startEspPreview)
+task.spawn(config.funcs.autoCalibrate)
+task.spawn(config.funcs.watchPlatform)
 task.wait(2.5)
 config.funcs._0x5f3a()
 return config
