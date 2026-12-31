@@ -133,6 +133,6 @@ local function dodacalc()
     lp_info.lp_isitretroslop = score >= 67
 end
 
-dodacalc()
+task.spawn(dodacalc)
 return lp_info
 -- fin
