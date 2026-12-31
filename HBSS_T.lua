@@ -7,11 +7,23 @@ if getgenv().Graaaaaaaaaaaaaaaaaaaaaaavel_ then
 end
 
 --me wants 2 choose dat a 1
-local TweenService = game:GetService("TweenService")
-local CoreGui = game:GetService("CoreGui")
-local Lighting = game:GetService("Lighting")
-local TextService = game:GetService("TextService")
-local RunService = game:GetService("RunService")
+local excusemesir = setmetatable({}, {
+    __index = function(t, name)
+        local svc = game:GetService(name)
+        if cloneref then
+            local ok, ref = pcall(cloneref, svc)
+            if ok and ref then svc = ref end
+        end
+        rawset(t, name, svc)
+        return svc
+    end,
+})
+local TweenService = excusemesir.TweenService
+local CoreGui = excusemesir.CoreGui
+local Lighting = excusemesir.Lighting
+local TextService = excusemesir.TextService
+local RunService = excusemesir.RunService
+local ContentProvider = excusemesir.ContentProvider
 local normiee = "rbxassetid://107415934558527"
 local glitchy = {
     "rbxassetid://126903901230171",
@@ -37,6 +49,9 @@ local rngTitles = {
     "gravel cute :3", "gravel go brr",
     "shovel upgrade 1+", "crushed rocks simulator", "the gravel experience"
 }
+-- only one selector at a time: a second copy would grab the camera mid-turn and leave it stuck
+local shared_ = getgenv and getgenv()
+if shared_ and shared_.HBSS_Selector and shared_.HBSS_Selector.Parent then return end
 local ScreenGui = Instance.new("ScreenGui")
 local blur = Instance.new("BlurEffect")
 local bg = Instance.new("Frame")
@@ -46,7 +61,12 @@ ScreenGui.Name = "option"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.DisplayOrder = 2147483646
+-- cover the notch too
+pcall(function() ScreenGui.ScreenInsets = Enum.ScreenInsets.None end)
+pcall(function() ScreenGui.ClipToDeviceSafeArea = false end)
+pcall(function() ScreenGui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None end)
 ScreenGui.Parent = CoreGui
+if shared_ then shared_.HBSS_Selector = ScreenGui end
 blur.Size = 0
 blur.Parent = Lighting
 bg.Size = UDim2.fromScale(1, 1)
@@ -439,9 +459,220 @@ task.spawn(function()
         task.wait(1.5)
     end
 end)
+-- ===== intro: camera turns around (or noclips into the backrooms) =====
+local WALL_URL = "https://raw.githubusercontent.com/hm5650/HBSS_C/refs/heads/main/assets/imgs/occlusionwall.png"
+local WALL_PATH = "Gravel_Saves/assets/imgs/occlusionwall.png"
+local wallId
+task.spawn(function()
+    pcall(function()
+        local gca = getcustomasset or getsynasset
+        if not (gca and writefile and isfile and isfolder and makefolder) then return end
+        for _, d in ipairs({"Gravel_Saves", "Gravel_Saves/assets", "Gravel_Saves/assets/imgs"}) do
+            if not isfolder(d) then makefolder(d) end
+        end
+        if not isfile(WALL_PATH) then
+            local body = game:HttpGet(WALL_URL)
+            if body:sub(1, 4) ~= "\137PNG" then return end
+            writefile(WALL_PATH, body)
+        end
+        wallId = gca(WALL_PATH)
+    end)
+end)
+
+-- one half of the wall image = one soft edge. its thickness never changes, only the length
+local function makeEdge(parent, rightSide)
+    local edge
+    if wallId then
+        edge = Instance.new("ImageLabel")
+        edge.Image = wallId
+        edge.ImageRectSize = Vector2.new(512, 1024)
+        edge.ImageRectOffset = Vector2.new(rightSide and 512 or 0, 0)
+        edge.BackgroundTransparency = 1
+        pcall(function() ContentProvider:PreloadAsync({edge}) end)
+    else
+        edge = Instance.new("Frame")
+        edge.BackgroundColor3 = Color3.new(0, 0, 0)
+        local g = Instance.new("UIGradient")
+        g.Transparency = NumberSequence.new(rightSide and 0 or 1, rightSide and 1 or 0)
+        g.Parent = edge
+    end
+    edge.BorderSizePixel = 0
+    edge.AnchorPoint = Vector2.new(0.5, 0.5)
+    edge.ZIndex = 200
+    edge.Parent = parent
+    return edge
+end
+local function block(parent, color, z)
+    local f = Instance.new("Frame")
+    f.BackgroundColor3 = color
+    f.BorderSizePixel = 0
+    f.ZIndex = z
+    f.Parent = parent
+    return f
+end
+
+-- drives the real camera for `length` seconds, pose(a) gets 0..1
+local function animate(length, step)
+    local t = 0
+    while t < length do
+        t = t + math.min(RunService.RenderStepped:Wait(), 1 / 20)
+        step(math.min(t / length, 1))
+    end
+end
+local function ease(a) return a < 0.5 and 4 * a * a * a or 1 - (-2 * a + 2) ^ 3 / 2 end
+
+local function intro()
+    bg.BackgroundTransparency = 1
+    blur.Size = 0
+    mainImg.Visible = false -- no clicking the selector before you can see it
+    local t0 = os.clock()
+    while not wallId and os.clock() - t0 < 2.5 do task.wait() end
+
+    local test = getgenv().HBSS_TransitionTest
+    local backrooms = test == "backrooms" or (test ~= "turn" and math.random() < 0.25)
+    local screen = ScreenGui.AbsoluteSize
+    local W, H = screen.X, screen.Y
+    local stage = Instance.new("Frame")
+    stage.BackgroundTransparency = 1
+    stage.Size = UDim2.fromScale(1, 1)
+    stage.ZIndex = 200
+    stage.Parent = ScreenGui
+    local cam = excusemesir.Workspace.CurrentCamera
+    local oldType, start = nil, nil
+    local pose
+    local bindName = tostring(math.random(1e8, 9e8))
+    if cam then
+        oldType, start = cam.CameraType, cam.CFrame
+        cam.CameraType = Enum.CameraType.Scriptable
+        pose = start
+        RunService:BindToRenderStep(bindName, Enum.RenderPriority.Camera.Value + 10, function() cam.CFrame = pose end)
+    end
+    local function restore()
+        if not start then return end
+        RunService:UnbindFromRenderStep(bindName)
+        cam.CFrame = start
+        cam.CameraType = oldType
+        start = nil
+    end
+    local function turned(yaw)
+        return CFrame.new(start.Position) * CFrame.Angles(0, yaw, 0) * (start - start.Position)
+    end
+
+    local ok, err = pcall(function()
+        if not backrooms then
+            -- soft edge + solid middle + soft edge, sweeping across with the turn
+            local thick, body = H / 2, W + 160
+            local bar = Instance.new("Frame")
+            bar.BackgroundTransparency = 1
+            bar.Size = UDim2.fromOffset(body, H + 160)
+            bar.ZIndex = 200
+            bar.Parent = stage
+            local solid = block(bar, Color3.new(0, 0, 0), 200)
+            solid.Size = UDim2.fromScale(1, 1)
+            for side = 1, 2 do
+                local edge = makeEdge(bar, side == 2)
+                edge.Size = UDim2.fromOffset(thick, H + 160)
+                edge.Position = UDim2.new(side == 1 and 0 or 1, side == 1 and -thick / 2 + 1 or thick / 2 - 1, 0.5, 0)
+            end
+            local from, mid, to = W + thick, -80, -body - thick
+            bar.Position = UDim2.fromOffset(from, -80)
+            playGlitch()
+            animate(0.9, function(a)
+                local e = ease(a)
+                if start then pose = turned(math.pi * e) end
+                bar.Position = UDim2.fromOffset(from + (mid - from) * e, -80)
+                blur.Size = 16 * math.sin(a * math.pi)
+            end)
+            bg.BackgroundTransparency = 0
+            restore()
+            mainImg.Visible = true
+            mainImg.ImageTransparency = 0 -- the selector is already standing there behind the wall
+            animate(0.7, function(a)
+                bar.Position = UDim2.fromOffset(mid + (to - mid) * ease(a), -80)
+            end)
+        else
+            -- noclip: the floor line climbs the screen as the camera goes under it
+            local floorY, floorColor = nil, Color3.fromRGB(115, 105, 0)
+            if start then
+                local params = RaycastParams.new()
+                params.FilterType = Enum.RaycastFilterType.Exclude
+                local me = excusemesir.Players.LocalPlayer.Character
+                params.FilterDescendantsInstances = me and {me} or {}
+                local hit = excusemesir.Workspace:Raycast(start.Position, Vector3.new(0, -500, 0), params)
+                if hit then
+                    floorY = hit.Position.Y
+                    local c = hit.Instance:IsA("Terrain") and hit.Instance:GetMaterialColor(hit.Material) or hit.Instance.Color
+                    floorColor = Color3.new(c.R * 0.75, c.G * 0.75, c.B * 0.75)
+                end
+                floorY = floorY or start.Position.Y - 8
+            end
+
+            local band = H * 0.45
+            local ground = Instance.new("Frame")
+            ground.BackgroundTransparency = 1
+            ground.Size = UDim2.fromOffset(W + 160, H * 3)
+            ground.Position = UDim2.fromOffset(-80, H + 100)
+            ground.ZIndex = 200
+            ground.Parent = stage
+            local lip = block(ground, Color3.new(0, 0, 0), 200) -- faint shade on the surface
+            lip.Size = UDim2.new(1, 0, 0, H * 0.07)
+            lip.Position = UDim2.fromOffset(0, -H * 0.07)
+            local shade = Instance.new("UIGradient")
+            shade.Rotation = 90
+            shade.Transparency = NumberSequence.new(1, 0.85)
+            shade.Parent = lip
+            local cut = block(ground, floorColor, 200) -- the inside of the floor
+            cut.Size = UDim2.new(1, 0, 0, band)
+            local dark = makeEdge(ground, false) -- occlusion wall on its side: light dies with depth
+            dark.Rotation = 90
+            dark.ZIndex = 201
+            dark.Size = UDim2.fromOffset(band, W + 160)
+            dark.Position = UDim2.new(0.5, 0, 0, band / 2)
+            local below = block(ground, Color3.new(0, 0, 0), 202)
+            below.Size = UDim2.new(1, 0, 0, H * 2.5)
+            below.Position = UDim2.fromOffset(0, band - 1)
+
+            playGlitch()
+            animate(0.7, function(a)
+                if not start then return end
+                local k = 0.04 + 0.3 * a
+                pose = start * CFrame.new((math.random() - 0.5) * k, (math.random() - 0.5) * k, 0)
+                    * CFrame.Angles(0, 0, (math.random() - 0.5) * k * 0.15)
+            end)
+            playGlitch()
+            local flat, level
+            if start then
+                flat = Vector3.new(start.LookVector.X, 0, start.LookVector.Z)
+                flat = flat.Magnitude > 0.05 and flat.Unit or Vector3.new(0, 0, -1)
+                level = CFrame.lookAt(start.Position, start.Position + flat).Rotation
+            end
+            animate(2.4, function(a)
+                if start then
+                    local f = math.min(a / 0.55, 1)
+                    local y = start.Position.Y + (floorY + 0.35 - start.Position.Y) * f * f
+                    pose = CFrame.new(start.Position.X, y, start.Position.Z)
+                        * start.Rotation:Lerp(level, math.min(a * 3, 1))
+                end
+                local p = math.clamp((a - 0.38) / 0.62, 0, 1)
+                p = p * p * (3 - 2 * p)
+                ground.Position = UDim2.fromOffset(-80, (H + 100) - p * (H + 100 + band + 100))
+            end)
+            bg.BackgroundTransparency = 0
+            restore()
+            task.wait(0.8) -- light never reaches you in here
+        end
+    end)
+    restore()
+    bg.BackgroundTransparency = 0
+    stage:Destroy()
+    mainImg.Visible = true
+    if not ok then warn("[HBSS] intro transition failed: " .. tostring(err)) end
+end
+
 local function idk()
+    intro()
     blur.Size = 24
-    glitchFrame.BackgroundTransparency = 0
+    glitchFrame.BackgroundTransparency = mainImg.ImageTransparency == 0 and 1 or 0
     task.wait(0.05)
     for i = 1, 6 do
         glitch(random(4, 12))
