@@ -49,7 +49,6 @@ local rngTitles = {
     "gravel cute :3", "gravel go brr",
     "shovel upgrade 1+", "crushed rocks simulator", "the gravel experience"
 }
--- only one selector at a time: a second copy would grab the camera mid-turn and leave it stuck
 local shared_ = getgenv and getgenv()
 if shared_ and shared_.HBSS_Selector and shared_.HBSS_Selector.Parent then return end
 local ScreenGui = Instance.new("ScreenGui")
@@ -61,7 +60,6 @@ ScreenGui.Name = "option"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.DisplayOrder = 2147483646
--- cover the notch too
 pcall(function() ScreenGui.ScreenInsets = Enum.ScreenInsets.None end)
 pcall(function() ScreenGui.ClipToDeviceSafeArea = false end)
 pcall(function() ScreenGui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None end)
@@ -283,24 +281,34 @@ local testBtn, lTest1, lTest2 = makeOptionButton(
 )
 lTest2.TextColor3 = Color3.fromRGB(255, 170, 60)
 
-local function readIndex(file)
-    local n = 0
-    pcall(function()
-        if writefile and isfile and not isfile(file) then
-            writefile(file, "0")
-        end
-        if isfile and isfile(file) then
-            n = tonumber((readfile(file):match("%d+"))) or 0
-        end
-    end)
-    return n
+local function readRemote(url, name)
+    local pattern = "local%s+" .. name .. "%s*=%s*\"([%d%.]+)\""
+    local found
+    local req = (syn and syn.request) or http_request or request
+    if type(req) == "function" then
+        local ok, res = pcall(req, { Url = url, Method = "GET", Headers = { Range = "bytes=0-16383" } })
+        if ok and type(res) == "table" and type(res.Body) == "string" then found = res.Body:match(pattern) end
+    end
+    if not found then
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if ok and type(body) == "string" then found = body:match(pattern) end
+    end
+    return found
 end
-local newIndex = readIndex("Index.grvl")
-local testIndex = readIndex("Index.tstgrvl")
-print(("[HBSS] Index.grvl is %d | Index.tstgrvl is %d"):format(newIndex, testIndex))
-local newUpdated = newIndex > testIndex
-local testUpdated = testIndex > newIndex
-print(newUpdated and "[HBSS] New Version is the recently updated one" or testUpdated and "[HBSS] Testing Version is the recently updated one" or "[HBSS] no version is ahead of the other")
+
+local function hasUpdate(file, url, name)
+    local old = 0
+    pcall(function()
+        if isfile and isfile(file) then old = tonumber((readfile(file):match("%d+"))) or 0 end
+    end)
+    if old == 0 then return false end
+    local remote = readRemote(url, name)
+    local major = remote and tonumber((remote:match("^%d+"))) or 0
+    return major > old
+end
+
+local newUpdated = hasUpdate("Index.grvl", "https://raw.githubusercontent.com/hm5650/HBSS/refs/heads/main/HBSS_New.lua", "Index")
+local testUpdated = hasUpdate("Index.tstgrvl", "https://raw.githubusercontent.com/hm5650/HBSS_C/refs/heads/main/HBSS_C.lua", "Index_C")
 
 local BADGE_TEXT = "[ UPD ]"
 local BADGE_GLITCH = {"[ UP? ]", "[ #PD ]", "[ U_D ]", "[ UPD_", "[ 0PD ]", "[UPD  ]", "[ UP\\ ]", "[ !PD ]"}
@@ -459,7 +467,6 @@ task.spawn(function()
         task.wait(1.5)
     end
 end)
--- ===== intro: camera turns around (or noclips into the backrooms) =====
 local WALL_URL = "https://raw.githubusercontent.com/hm5650/HBSS_C/refs/heads/main/assets/imgs/occlusionwall.png"
 local WALL_PATH = "Gravel_Saves/assets/imgs/occlusionwall.png"
 local wallId
@@ -478,8 +485,6 @@ task.spawn(function()
         wallId = gca(WALL_PATH)
     end)
 end)
-
--- one half of the wall image = one soft edge. its thickness never changes, only the length
 local function makeEdge(parent, rightSide)
     local edge
     if wallId then
@@ -510,8 +515,6 @@ local function block(parent, color, z)
     f.Parent = parent
     return f
 end
-
--- drives the real camera for `length` seconds, pose(a) gets 0..1
 local function animate(length, step)
     local t = 0
     while t < length do
@@ -520,14 +523,12 @@ local function animate(length, step)
     end
 end
 local function ease(a) return a < 0.5 and 4 * a * a * a or 1 - (-2 * a + 2) ^ 3 / 2 end
-
 local function intro()
     bg.BackgroundTransparency = 1
     blur.Size = 0
-    mainImg.Visible = false -- no clicking the selector before you can see it
+    mainImg.Visible = false
     local t0 = os.clock()
     while not wallId and os.clock() - t0 < 2.5 do task.wait() end
-
     local test = getgenv().HBSS_TransitionTest
     local backrooms = test == "backrooms" or (test ~= "turn" and math.random() < 0.25)
     local screen = ScreenGui.AbsoluteSize
@@ -557,10 +558,8 @@ local function intro()
     local function turned(yaw)
         return CFrame.new(start.Position) * CFrame.Angles(0, yaw, 0) * (start - start.Position)
     end
-
     local ok, err = pcall(function()
         if not backrooms then
-            -- soft edge + solid middle + soft edge, sweeping across with the turn
             local thick, body = H / 2, W + 160
             local bar = Instance.new("Frame")
             bar.BackgroundTransparency = 1
@@ -586,12 +585,11 @@ local function intro()
             bg.BackgroundTransparency = 0
             restore()
             mainImg.Visible = true
-            mainImg.ImageTransparency = 0 -- the selector is already standing there behind the wall
+            mainImg.ImageTransparency = 0
             animate(0.7, function(a)
                 bar.Position = UDim2.fromOffset(mid + (to - mid) * ease(a), -80)
             end)
         else
-            -- noclip: the floor line climbs the screen as the camera goes under it
             local floorY, floorColor = nil, Color3.fromRGB(115, 105, 0)
             if start then
                 local params = RaycastParams.new()
@@ -614,16 +612,16 @@ local function intro()
             ground.Position = UDim2.fromOffset(-80, H + 100)
             ground.ZIndex = 200
             ground.Parent = stage
-            local lip = block(ground, Color3.new(0, 0, 0), 200) -- faint shade on the surface
+            local lip = block(ground, Color3.new(0, 0, 0), 200)
             lip.Size = UDim2.new(1, 0, 0, H * 0.07)
             lip.Position = UDim2.fromOffset(0, -H * 0.07)
             local shade = Instance.new("UIGradient")
             shade.Rotation = 90
             shade.Transparency = NumberSequence.new(1, 0.85)
             shade.Parent = lip
-            local cut = block(ground, floorColor, 200) -- the inside of the floor
+            local cut = block(ground, floorColor, 200)
             cut.Size = UDim2.new(1, 0, 0, band)
-            local dark = makeEdge(ground, false) -- occlusion wall on its side: light dies with depth
+            local dark = makeEdge(ground, false)
             dark.Rotation = 90
             dark.ZIndex = 201
             dark.Size = UDim2.fromOffset(band, W + 160)
@@ -659,7 +657,7 @@ local function intro()
             end)
             bg.BackgroundTransparency = 0
             restore()
-            task.wait(0.8) -- light never reaches you in here
+            task.wait(0.8)
         end
     end)
     restore()
